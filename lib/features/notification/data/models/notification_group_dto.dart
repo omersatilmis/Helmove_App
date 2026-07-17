@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../domain/entities/notification_group_entity.dart';
 
 class NotificationGroupDto {
@@ -37,7 +38,72 @@ class NotificationGroupDto {
     int parseInt(dynamic v, int fallback) {
       if (v == null) return fallback;
       if (v is int) return v;
-      return int.tryParse(v.toString()) ?? fallback;
+      final parsed = int.tryParse(v.toString());
+      if (parsed != null) return parsed;
+      final s = v.toString().toLowerCase().trim();
+      switch (s) {
+        case 'general':
+          return 0;
+        case 'friendrequest':
+        case 'friend_request':
+          return 1;
+        case 'follow':
+          return 2;
+        case 'like':
+          return 3;
+        case 'comment':
+          return 4;
+        case 'voicesessioninvite':
+        case 'voice_session_invite':
+        case 'voicesession_invite':
+          return 5;
+        case 'grouprideinvite':
+        case 'group_ride_invite':
+        case 'groupride_invite':
+        case 'group_invite':
+          return 9;
+        case 'directmessage':
+        case 'direct_message':
+        case 'chat':
+          return 14;
+        default:
+          return fallback;
+      }
+    }
+
+    String? normalizeLatestDataJson(Map<String, dynamic> source) {
+      final raw = source['latestDataJson'] ?? source['dataJson'];
+      if (raw is String) {
+        final text = raw.trim();
+        if (text.isNotEmpty && text != 'null') {
+          return text;
+        }
+      } else if (raw != null) {
+        try {
+          return jsonEncode(raw);
+        } catch (_) {}
+      }
+
+      final fallbackPayload = <String, dynamic>{};
+      final sessionId = parseNullableInt(
+        source['sessionId'] ?? source['voiceSessionId'],
+      );
+      final rideId = parseNullableInt(
+        source['rideId'] ?? source['groupRideId'],
+      );
+      final groupName = source['groupName']?.toString();
+
+      if (sessionId != null) {
+        fallbackPayload['sessionId'] = sessionId;
+      }
+      if (rideId != null) {
+        fallbackPayload['rideId'] = rideId;
+      }
+      if (groupName != null && groupName.trim().isNotEmpty) {
+        fallbackPayload['groupName'] = groupName.trim();
+      }
+
+      return fallbackPayload.isEmpty ? null : jsonEncode(fallbackPayload);
     }
 
     return NotificationGroupDto(
@@ -49,7 +115,7 @@ class NotificationGroupDto {
       latestNotificationId: parseInt(json['latestNotificationId'], 0),
       latestTitle: json['latestTitle']?.toString() ?? '',
       latestBody: json['latestBody']?.toString(),
-      latestDataJson: json['latestDataJson']?.toString(),
+      latestDataJson: normalizeLatestDataJson(json),
       isRead: json['isRead'] == true,
       lastActivityAt: json['lastActivityAt'] != null
           ? DateTime.tryParse(json['lastActivityAt'].toString()) ?? DateTime.now()

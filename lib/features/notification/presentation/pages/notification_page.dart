@@ -356,6 +356,7 @@ class _NotificationGroupTile extends StatelessWidget {
       voiceBloc: voiceBloc,
       sessionId: sessionId,
       l10n: l10n,
+      autoAccept: true,
     );
   }
 
@@ -416,6 +417,7 @@ class _NotificationGroupTile extends StatelessWidget {
       voiceBloc: voiceBloc,
       sessionId: sessionId,
       l10n: l10n,
+      autoAccept: false,
     );
   }
 
@@ -425,6 +427,7 @@ class _NotificationGroupTile extends StatelessWidget {
     required VoiceSessionBloc voiceBloc,
     required int? sessionId,
     required AppLocalizations l10n,
+    bool autoAccept = true,
   }) async {
     final rideId = group.rideId;
     final validSession = (sessionId != null && sessionId > 0) ? sessionId : null;
@@ -435,7 +438,7 @@ class _NotificationGroupTile extends StatelessWidget {
       return;
     }
 
-    if (validSession != null && !voiceBloc.isClosed) {
+    if (autoAccept && validSession != null && !voiceBloc.isClosed) {
       final accepted = await _acceptAndWait(
         voiceBloc: voiceBloc,
         sessionId: validSession,

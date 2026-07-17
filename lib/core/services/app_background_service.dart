@@ -4,9 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-import '../di/background_injection.dart';
 import '../utils/app_logger.dart';
 
 @pragma('vm:entry-point')
@@ -86,7 +85,7 @@ class AppBackgroundService {
     }
   }
 
-  /// Start foreground service and acquire wakelock. Must run on UI isolate.
+  /// Start foreground service and request battery optimization ignore. Must run on UI isolate.
   static Future<void> start() async {
     if (!Platform.isAndroid) return;
     if (!_isMainIsolate) {
@@ -102,6 +101,19 @@ class AppBackgroundService {
     final completer = Completer<void>();
     _startCompleter = completer;
     try {
+      // ── Pil Optimizasyonu Muafiyeti (Doze Mode Koruması) ──
+      // Arka planda ağ erişiminin (SignalR/WebRTC) kopmasını engellemek için
+      // pil tasarrufu listesinden çıkarılma (Ignore Battery Optimizations) talep edilir.
+      try {
+        final status = await Permission.ignoreBatteryOptimizations.status;
+        if (!status.isGranted) {
+          AppLogger.info('BackgroundService: Requesting ignoreBatteryOptimizations.');
+          await Permission.ignoreBatteryOptimizations.request();
+        }
+      } catch (e) {
+        AppLogger.warning('BackgroundService: battery optimization request failed: $e');
+      }
+
       if (!_isConfigured) {
         await initialize();
       }
@@ -110,16 +122,6 @@ class AppBackgroundService {
       if (!await service.isRunning()) {
         AppLogger.info('BackgroundService: starting foreground service.');
         await service.startService();
-      }
-
-      try {
-        final alreadyEnabled = await WakelockPlus.enabled;
-        if (!alreadyEnabled) {
-          await WakelockPlus.enable();
-          AppLogger.info('BackgroundService: PARTIAL_WAKE_LOCK acquired.');
-        }
-      } catch (e) {
-        AppLogger.warning('BackgroundService: wakelock enable failed: $e');
       }
 
       completer.complete();
@@ -131,7 +133,7 @@ class AppBackgroundService {
     }
   }
 
-  /// Stop foreground service and release wakelock. Must run on UI isolate.
+  /// Stop foreground service. Must run on UI isolate.
   static Future<void> stop() async {
     if (!Platform.isAndroid) return;
     if (!_isMainIsolate) {
@@ -139,16 +141,6 @@ class AppBackgroundService {
         'AppBackgroundService.stop ignored: not on main isolate.',
       );
       return;
-    }
-
-    try {
-      final isEnabled = await WakelockPlus.enabled;
-      if (isEnabled) {
-        await WakelockPlus.disable();
-        AppLogger.info('BackgroundService: PARTIAL_WAKE_LOCK released.');
-      }
-    } catch (e) {
-      AppLogger.warning('BackgroundService: wakelock disable failed: $e');
     }
 
     final service = FlutterBackgroundService();
@@ -161,11 +153,8 @@ class AppBackgroundService {
   /// Background isolate entrypoint. Use only ServiceInstance here.
   @pragma('vm:entry-point')
   static void _onStart(ServiceInstance service) async {
-    try {
-      await initBackgroundDi();
-    } catch (e) {
-      AppLogger.warning('BackgroundService: background DI init failed: $e');
-    }
+    // [CLEANUP] Arka plan isolate'inde herhangi bir iş mantığı veya API isteği
+    // çalışmadığı için gereksiz bellek tüketimini önlemek adına DI kaydı kaldırıldı.
 
     if (service is AndroidServiceInstance) {
       service.on('setAsForeground').listen((_) {

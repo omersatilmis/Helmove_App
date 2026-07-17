@@ -143,8 +143,7 @@ class VoiceSessionState extends Equatable {
           (p) =>
               p.status == 'Joined' ||
               p.status == 'Accepted' ||
-              p.status == 'Disconnected' ||
-              p.status == 'Invited',
+              p.status == 'Disconnected',
         )
         .toList();
   }

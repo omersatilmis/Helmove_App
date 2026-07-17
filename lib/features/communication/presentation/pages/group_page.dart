@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:helmove/features/intercom/domain/intercom_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +20,6 @@ import '../../../../core/services/connectivity_watcher_service.dart';
 // --- BACKEND BLOC & ENTITY İMPORTLARI ---
 import '../../../voice_session/domain/entities/voice_session_entity.dart';
 
-import '../../../voice_session/domain/enums/rtc_state.dart';
 import '../../../voice_session/presentation/bloc/voice_session_bloc.dart';
 import '../../../voice_session/presentation/bloc/voice_session_event.dart';
 import '../../../voice_session/presentation/bloc/voice_session_state.dart';
@@ -56,13 +54,6 @@ class _GroupPageState extends State<GroupPage>
   bool _isLoadingSession = false;
   bool _isLoadingRide = false;
   bool _isResolvingRideId = false;
-  // --- RTC & LIVEKIT STATE (Bloc'tan aynalanan) ---
-  RtcConnectionStatus _rtcStatus = RtcConnectionStatus.disconnected;
-  bool _isMicOn = true;
-  // [ODA MODELİ] Kullanıcı ses kanalına katıldı mı (bloc'tan aynalanır).
-  bool _isInVoiceChannel = false;
-  Set<String> _activeSpeakers = {};
-  Map<int, IntercomConnectionQuality> _participantQualities = {};
   StreamSubscription<ConnectionStatus>? _connectivityWatcherSub;
   Timer? _refreshCooldownTimer;
   bool _isRefreshDisabled = false;
@@ -579,13 +570,7 @@ class _GroupPageState extends State<GroupPage>
                 _lastVoiceInfoMessage = null;
               }
 
-              setState(() {
-                _rtcStatus = state.rtcStatus;
-                _isMicOn = state.isMicOn;
-                _isInVoiceChannel = state.isInVoiceChannel;
-                _activeSpeakers = state.activeSpeakers.toSet();
-                _participantQualities = state.participantQualities;
-              });
+              // High-frequency state variables are built reactively via BlocBuilders below
 
               if (state.liveKitError != null && !_didNavigateAway) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -705,14 +690,22 @@ class _GroupPageState extends State<GroupPage>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                GroupHeaderSection(
-                                  data: widget.data,
-                                  rideDetails: _rideDetails,
-                                  sessionDetails: _sessionDetails,
-                                  isLoadingRide: _isLoadingRide,
-                                  rtcStatus: _rtcStatus,
-                                  isInVoice: _isInVoiceChannel,
-                                  onBack: _handleBack,
+                                BlocBuilder<VoiceSessionBloc, VoiceSessionState>(
+                                  buildWhen: (previous, current) =>
+                                      previous.rtcStatus != current.rtcStatus ||
+                                      previous.isInVoiceChannel != current.isInVoiceChannel ||
+                                      previous.session != current.session,
+                                  builder: (context, voiceState) {
+                                    return GroupHeaderSection(
+                                      data: widget.data,
+                                      rideDetails: _rideDetails,
+                                      sessionDetails: voiceState.session,
+                                      isLoadingRide: _isLoadingRide,
+                                      rtcStatus: voiceState.rtcStatus,
+                                      isInVoice: voiceState.isInVoiceChannel,
+                                      onBack: _handleBack,
+                                    );
+                                  },
                                 ),
                                 GroupLifecycleSection(
                                   rideDetails: _rideDetails,
@@ -722,39 +715,47 @@ class _GroupPageState extends State<GroupPage>
                                   _buildInviteBanner(colorScheme),
                                   const SizedBox(height: 16),
                                 ],
-                                GroupParticipantsSection(
-                                  data: widget.data,
-                                  sessionDetails: _sessionDetails,
-                                  isLoadingSession: _isLoadingSession,
-                                  currentUserId: currentUserId,
-                                  showSettingsButton: showSettingsButton,
-                                  activeSpeakers: _activeSpeakers,
-                                  participantQualities: _participantQualities,
-                                  isCurrentUserMicOn: _isMicOn,
-                                  isInVoice: _isInVoiceChannel,
-                                  onToggleMic: _handleToggleMic,
-                                  onRefresh: _isRefreshDisabled
-                                      ? null
-                                      : _handleRefresh,
-                                  onInvite: _handleInvite,
-                                  onSettings: _handleOpenSettings,
-                                  onKickUser: _kickUser,
-                                  onMuteUser: _muteUser,
-                                  onTransferHost: _transferHost,
-                                  onPromote: _promoteUser,
-                                  onDemote: _demoteUser,
-                                  // Organizatör → katılım istekleri sayı rozeti
-                                  // (başlıkta; tıklayınca modal'dan onay/ret).
-                                  joinRequestsButton: _isRideOrganizer(
-                                    currentUserId,
-                                  )
-                                      ? JoinRequestsBadge(
-                                          key: ValueKey(
-                                            'join-requests-$_effectiveRideId',
-                                          ),
-                                          rideId: _effectiveRideId,
-                                        )
-                                      : null,
+                                BlocBuilder<VoiceSessionBloc, VoiceSessionState>(
+                                  buildWhen: (previous, current) =>
+                                      previous.session != current.session ||
+                                      previous.activeSpeakers != current.activeSpeakers ||
+                                      previous.participantQualities != current.participantQualities ||
+                                      previous.isMicOn != current.isMicOn ||
+                                      previous.isInVoiceChannel != current.isInVoiceChannel,
+                                  builder: (context, voiceState) {
+                                    return GroupParticipantsSection(
+                                      data: widget.data,
+                                      sessionDetails: voiceState.session,
+                                      isLoadingSession: _isLoadingSession,
+                                      currentUserId: currentUserId,
+                                      showSettingsButton: showSettingsButton,
+                                      activeSpeakers: voiceState.activeSpeakers.toSet(),
+                                      participantQualities: voiceState.participantQualities,
+                                      isCurrentUserMicOn: voiceState.isMicOn,
+                                      isInVoice: voiceState.isInVoiceChannel,
+                                      onToggleMic: _handleToggleMic,
+                                      onRefresh: _isRefreshDisabled
+                                          ? null
+                                          : _handleRefresh,
+                                      onInvite: _handleInvite,
+                                      onSettings: _handleOpenSettings,
+                                      onKickUser: _kickUser,
+                                      onMuteUser: _muteUser,
+                                      onTransferHost: _transferHost,
+                                      onPromote: _promoteUser,
+                                      onDemote: _demoteUser,
+                                      joinRequestsButton: _isRideOrganizer(
+                                        currentUserId,
+                                      )
+                                          ? JoinRequestsBadge(
+                                              key: ValueKey(
+                                                'join-requests-$_effectiveRideId',
+                                              ),
+                                              rideId: _effectiveRideId,
+                                            )
+                                          : null,
+                                    );
+                                  },
                                 ),
                                 if (_effectiveRideId > 0) ...[
                                   const SizedBox(height: 16),
@@ -799,15 +800,24 @@ class _GroupPageState extends State<GroupPage>
                       ],
                     ),
                   ),
-                  // [ODA MODELİ] Ses kontrol barı — her zaman erişilebilir.
-                  VoiceControlBar(
-                    isInVoiceChannel: _isInVoiceChannel,
-                    isMicOn: _isMicOn,
-                    rtcStatus: _rtcStatus,
-                    activeSpeakerCount: _activeSpeakers.length,
-                    onJoinVoice: _handleJoinVoice,
-                    onLeaveVoice: _handleLeaveVoice,
-                    onToggleMic: _handleToggleMic,
+                  // [ODA MODEL] Ses kontrol barı — her zaman erişilebilir.
+                  BlocBuilder<VoiceSessionBloc, VoiceSessionState>(
+                    buildWhen: (previous, current) =>
+                        previous.isInVoiceChannel != current.isInVoiceChannel ||
+                        previous.isMicOn != current.isMicOn ||
+                        previous.rtcStatus != current.rtcStatus ||
+                        previous.activeSpeakers != current.activeSpeakers,
+                    builder: (context, voiceState) {
+                      return VoiceControlBar(
+                        isInVoiceChannel: voiceState.isInVoiceChannel,
+                        isMicOn: voiceState.isMicOn,
+                        rtcStatus: voiceState.rtcStatus,
+                        activeSpeakerCount: voiceState.activeSpeakers.length,
+                        onJoinVoice: _handleJoinVoice,
+                        onLeaveVoice: _handleLeaveVoice,
+                        onToggleMic: _handleToggleMic,
+                      );
+                    },
                   ),
                   GroupFooterSection(
                     colorScheme: colorScheme,

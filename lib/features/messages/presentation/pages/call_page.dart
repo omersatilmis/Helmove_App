@@ -850,49 +850,106 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
             ],
           ),
         ),
-        // Speaker (placeholder)
-        GestureDetector(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            context.read<CallBloc>().add(const CallToggleSpeaker());
-          },
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: state.isSpeakerOn
-                      ? const Color(0xFF22C55E).withValues(alpha: 0.25)
-                      : Colors.white.withValues(alpha: 0.1),
-                  border: Border.all(
-                    color: state.isSpeakerOn
-                        ? const Color(0xFF22C55E)
-                        : Colors.white24,
-                    width: 1.5,
+        // Speaker & Bluetooth Column
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Bluetooth Toggle Button
+            GestureDetector(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                context.read<CallBloc>().add(const CallToggleBluetooth());
+              },
+              child: Column(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: state.isBluetoothOn
+                          ? const Color(0xFF22C55E).withValues(alpha: 0.25)
+                          : Colors.white.withValues(alpha: 0.1),
+                      border: Border.all(
+                        color: state.isBluetoothOn
+                            ? const Color(0xFF22C55E)
+                            : Colors.white24,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(
+                      state.isBluetoothOn
+                          ? Icons.bluetooth_connected
+                          : Icons.bluetooth_disabled,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Bluetooth',
+                    style: TextStyle(
+                      color: state.isBluetoothOn
+                          ? const Color(0xFF86EFAC)
+                          : Colors.white60,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Speaker/Ahize Button
+            Opacity(
+              opacity: state.isBluetoothOn ? 0.35 : 1.0,
+              child: IgnorePointer(
+                ignoring: state.isBluetoothOn,
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    context.read<CallBloc>().add(const CallToggleSpeaker());
+                  },
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: state.isSpeakerOn
+                              ? const Color(0xFF22C55E).withValues(alpha: 0.25)
+                              : Colors.white.withValues(alpha: 0.1),
+                          border: Border.all(
+                            color: state.isSpeakerOn
+                                ? const Color(0xFF22C55E)
+                                : Colors.white24,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          state.isSpeakerOn
+                              ? Icons.volume_up_rounded
+                              : Icons.hearing_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        state.isSpeakerOn ? 'Hoparlör' : 'Ahize',
+                        style: TextStyle(
+                          color: state.isSpeakerOn
+                              ? const Color(0xFF86EFAC)
+                              : Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Icon(
-                  state.isSpeakerOn
-                      ? Icons.volume_up_rounded
-                      : Icons.hearing_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Hoparlör',
-                style: TextStyle(
-                  color: state.isSpeakerOn
-                      ? const Color(0xFF86EFAC)
-                      : Colors.white60,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );

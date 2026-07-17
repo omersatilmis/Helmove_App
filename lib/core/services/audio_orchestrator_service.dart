@@ -283,25 +283,22 @@ class AudioOrchestratorService {
         ? null
         : now.difference(_lastRouteEventAt!);
 
-    // Periyodik doğrulama: route değişimi yokken de session'ı canlı tut.
-    try {
-      await _configureSession();
-      await _session!.setActive(true);
-      _sessionActive = true;
-    } catch (e) {
-      await _silentRouteRecovery(
-        reason: 'route_watchdog_config_failed',
-        preferSpeakerFallback: true,
-      );
-      return;
-    }
-
-    // Uzun süre route event yoksa hafif self-heal (sessiz reconnect).
-    if (sinceRouteEvent != null && sinceRouteEvent.inSeconds >= 45) {
-      await _silentRouteRecovery(
-        reason: 'route_watchdog_stale',
-        preferSpeakerFallback: false,
-      );
+    // Periyodik doğrulama: oturumun aktifliğini doğrula. Sadece sessionActive false ise
+    // yeniden aktifleştir/yapılandır. WebRTC/LiveKit zaten kendi capture bağlantılarıyla
+    // oturumu canlı tuttuğu için her 7 saniyede bir koşulsuz configureSession ve
+    // setActive(true) çağrıları seste mikro-kesilmelere (stutter) yol açar.
+    if (!_sessionActive) {
+      try {
+        await _configureSession();
+        await _session!.setActive(true);
+        _sessionActive = true;
+      } catch (e) {
+        await _silentRouteRecovery(
+          reason: 'route_watchdog_config_failed',
+          preferSpeakerFallback: true,
+        );
+        return;
+      }
     }
   }
 

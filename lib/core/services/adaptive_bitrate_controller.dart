@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:rxdart/rxdart.dart';
 import '../utils/app_logger.dart';
 import '../../features/intercom/domain/intercom_models.dart';
 
@@ -29,10 +30,9 @@ class AdaptiveBitrateController {
   IntercomConnectionQuality _lastQuality = IntercomConnectionQuality.unknown;
   IntercomConnectionQuality get lastQuality => _lastQuality;
 
-  /// Bitrate stream'i — sabit bitrate hiç değişmediği için hiçbir zaman
-  /// yeni değer yaymaz. Aboneler (WebRTC/LiveKit) yalnızca başlangıçtaki
-  /// ceiling değerini kullanır.
-  final _bitrateController = StreamController<int>.broadcast();
+  /// Bitrate stream'i — BehaviorSubject seeded ile oluşturulur, böylece her abone
+  /// başlangıçtaki sabit bitrate değerini (24 kbps) anında alır.
+  final _bitrateController = BehaviorSubject<int>.seeded(_fixedBitrate);
   Stream<int> get bitrate$ => _bitrateController.stream;
 
   AdaptiveBitrateController() {

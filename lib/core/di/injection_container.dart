@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:get_it/get_it.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -1745,7 +1745,7 @@ Future<void> initCore() async {
       sl.registerLazySingleton(() => PermissionsService());
     }
     if (!sl.isRegistered<WebRTCService>()) {
-      sl.registerLazySingleton(() => WebRTCService());
+      sl.registerFactory(() => WebRTCService());
     }
     if (!sl.isRegistered<LiveKitApi>()) {
       sl.registerLazySingleton(() => LiveKitApi(sl<Dio>()));

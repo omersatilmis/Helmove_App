@@ -13,6 +13,9 @@ import '../../domain/entities/call_entities.dart';
 import '../../domain/usecases/call_usecases.dart';
 import 'call_event.dart';
 import 'call_state.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../features/voice_session/presentation/bloc/voice_session_bloc.dart';
+import '../../../../features/voice_session/presentation/bloc/voice_session_event.dart';
 
 class CallBloc extends Bloc<CallEvent, CallState> {
   final SignalRService signalRService;
@@ -84,6 +87,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     on<CallEndedByRemote>(_onCallEndedByRemote);
     on<CallToggleMicrophone>(_onToggleMicrophone);
     on<CallToggleSpeaker>(_onToggleSpeaker);
+    on<CallToggleBluetooth>(_onToggleBluetooth);
     on<CallConnectionStateChanged>(_onConnectionStateChanged);
     on<CallSignalingFailed>(_onCallSignalingFailed);
     on<CallOutgoingTimeoutReached>(_onCallOutgoingTimeoutReached);
@@ -294,6 +298,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     );
 
     try {
+      _disconnectVoiceSessionIfActive();
       AppLogger.info('CallBloc: Starting call -> ${event.targetUserId}');
       if (!signalRService.isConnected) {
         await signalRService.init();
@@ -391,6 +396,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       return;
     }
 
+    _disconnectVoiceSessionIfActive();
     _remoteUserId = event.callerId;
     _resetSignalingSessionState();
 
@@ -910,6 +916,29 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     }
   }
 
+  Future<void> _onToggleBluetooth(
+    CallToggleBluetooth event,
+    Emitter<CallState> emit,
+  ) async {
+    if (state is! CallActive) return;
+
+    final current = state as CallActive;
+    final nextBluetoothState = !current.isBluetoothOn;
+
+    try {
+      if (nextBluetoothState) {
+        // Bluetooth secildiginde: hoparloru kapatip bluetooth/ahize moduna gonder
+        await webRTCService.setSpeakerphone(false);
+      } else {
+        // Bluetooth iptal edildiginde: hoparlor secimine gore yonlendir
+        await webRTCService.setSpeakerphone(current.isSpeakerOn);
+      }
+      emit(current.copyWith(isBluetoothOn: nextBluetoothState));
+    } catch (e) {
+      AppLogger.warning('CallBloc: Bluetooth toggle failed: $e');
+    }
+  }
+
   Future<void> _onConnectionStateChanged(
     CallConnectionStateChanged event,
     Emitter<CallState> emit,
@@ -1321,5 +1350,19 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     await _signalDeliveryFailedSub?.cancel();
 
     return super.close();
+  }
+
+  void _disconnectVoiceSessionIfActive() {
+    try {
+      if (sl.isRegistered<VoiceSessionBloc>()) {
+        final voiceSessionBloc = sl<VoiceSessionBloc>();
+        if (voiceSessionBloc.state.isInVoiceChannel) {
+          AppLogger.info('CallBloc: Active voice session detected. Disconnecting to prevent conflict.');
+          voiceSessionBloc.add(const DisconnectFromLiveKitEvent());
+        }
+      }
+    } catch (e) {
+      AppLogger.warning('CallBloc: Failed to disconnect active voice session: $e');
+    }
   }
 }

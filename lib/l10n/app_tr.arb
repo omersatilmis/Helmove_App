@@ -513,6 +513,7 @@
     "could_not_join_room": "Odaya katılınamadı.",
     "successfully_joined_room": "Odaya başarıyla katılındı",
     "leaving_session": "Oturumdan ayrılınıyor...",
+    "leave_session_failed_retry": "Oturumdan ayrılınamadı, lütfen tekrar deneyin.",
     "successfully_left_session": "Oturumdan başarıyla ayrıldınız",
     "session_terminated_error": "Oturum sonlandırıldı (Hata: {error})",
     "@session_terminated_error": {

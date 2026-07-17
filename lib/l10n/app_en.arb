@@ -513,6 +513,7 @@
     "could_not_join_room": "Could not join the room.",
     "successfully_joined_room": "Successfully joined the room",
     "leaving_session": "Leaving session...",
+    "leave_session_failed_retry": "Leave session failed, please try again.",
     "successfully_left_session": "Successfully left the session",
     "session_terminated_error": "Session terminated (Error: {error})",
     "@session_terminated_error": {

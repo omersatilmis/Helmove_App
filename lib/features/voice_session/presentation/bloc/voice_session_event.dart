@@ -212,15 +212,6 @@ class VoiceSessionHostChanged extends VoiceSessionEvent {
 // LiveKit SFU Events (Faz 3)
 // ============================================================
 
-/// LiveKit room'a bağlan (token al + room.connect).
-/// [roomName] — VoiceSessionEntity.roomName
-class ConnectToLiveKitEvent extends VoiceSessionEvent {
-  final String roomName;
-  final String? displayName;
-  const ConnectToLiveKitEvent(this.roomName, {this.displayName});
-  @override
-  List<Object?> get props => [roomName, displayName];
-}
 
 /// LiveKit room'dan bağlantıyı kes.
 class DisconnectFromLiveKitEvent extends VoiceSessionEvent {
