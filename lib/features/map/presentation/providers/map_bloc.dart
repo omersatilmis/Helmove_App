@@ -80,9 +80,12 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     on<MapAddStopRequested>(_onAddStopRequested);
     on<MapStopsReordered>(_onStopsReordered);
     on<MapAutoFillStartFromGps>(_onAutoFillStartFromGps);
+    on<MapUseCurrentLocationAsStart>(_onUseCurrentLocationAsStart);
     on<MapStartNavigationPressed>(_onStartNavigation);
     on<MapStopNavigationPressed>(_onStopNavigation);
     on<MapRideSaveAcknowledged>((_, emit) => emit(state.copyWith(clearRideSaved: true)));
+    on<MapStartFreeRide>(_onStartFreeRide);
+    on<MapStopFreeRide>(_onStopFreeRide);
   }
 
   @override
@@ -835,19 +838,16 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     }
   }
 
-  Future<void> _onAutoFillStartFromGps(
-    MapAutoFillStartFromGps event,
-    Emitter<MapState> emit,
-  ) async {
-    if (state.startPoint != null) return;
-
+  /// GPS konumunu alır, reverse geocode dener; başarısız olursa koordinat label ile döner.
+  /// Servis/izin yoksa null döner.
+  Future<LocationEntity?> _fetchCurrentGpsLocation() async {
     try {
       final serviceEnabled = await geo.Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) { return; }
+      if (!serviceEnabled) return null;
 
       final permission = await geo.Geolocator.checkPermission();
       if (permission == geo.LocationPermission.denied ||
-          permission == geo.LocationPermission.deniedForever) { return; }
+          permission == geo.LocationPermission.deniedForever) return null;
 
       final position = await geo.Geolocator.getCurrentPosition(
         locationSettings: const geo.LocationSettings(
@@ -865,17 +865,47 @@ class MapBloc extends Bloc<MapEvent, MapState> {
         location = await _reverseGeocode(point);
       } catch (_) {}
 
-      location ??= LocationEntity(
-        point: point,
-        label:
-            '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}',
-      );
-
-      if (!isClosed && state.startPoint == null) {
-        emit(state.copyWith(startPoint: location, status: MapStatus.success));
-      }
+      return location ??
+          LocationEntity(
+            point: point,
+            label:
+                '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}',
+          );
     } catch (_) {
-      // GPS auto-fill is best-effort; silently ignore
+      return null;
+    }
+  }
+
+  Future<void> _onAutoFillStartFromGps(
+    MapAutoFillStartFromGps event,
+    Emitter<MapState> emit,
+  ) async {
+    // Sayfa ilk açılışında: startPoint henüz seçilmemişse GPS'ten doldur.
+    if (state.startPoint != null) return;
+
+    final location = await _fetchCurrentGpsLocation();
+    if (!isClosed && location != null && state.startPoint == null) {
+      emit(state.copyWith(startPoint: location, status: MapStatus.success));
+    }
+  }
+
+  Future<void> _onUseCurrentLocationAsStart(
+    MapUseCurrentLocationAsStart event,
+    Emitter<MapState> emit,
+  ) async {
+    // Kullanıcı "Konumunuz" butonuna bastı — mevcut GPS'i başlangıç yap.
+    final location = await _fetchCurrentGpsLocation();
+    if (!isClosed && location != null) {
+      emit(state.copyWith(
+        startPoint: location,
+        status: MapStatus.success,
+        isRouteActive: false,
+        routeOptions: const [],
+        selectedRouteIndex: 0,
+        clearSelectedStepIndex: true,
+        routePois: const [],
+        clearSelectedPoiIndex: true,
+      ));
     }
   }
 
@@ -884,6 +914,20 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     Emitter<MapState> emit,
   ) async {
     if (state.isNavigating) return;
+
+    // Navigasyon her zaman gerçek GPS konumundan başlar.
+    // Kullanıcı özel bir başlangıç noktası seçmiş olsa bile (örn. "Gebze"),
+    // fiziksel konumu nereyse oradan rota hesaplanır.
+    final gpsLocation = await _fetchCurrentGpsLocation();
+    if (isClosed) return;
+
+    if (gpsLocation != null) {
+      emit(state.copyWith(startPoint: gpsLocation));
+      // GPS'e göre rotayı yeniden hesapla; bitiş noktası aynı kalır.
+      await _maybeRequestRoutes(emit);
+      if (isClosed) return;
+    }
+
     navigationModeNotifier.value = true;
     emit(state.copyWith(isNavigating: true));
     try {
@@ -900,12 +944,45 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     if (!state.isNavigating) return;
     navigationModeNotifier.value = false;
     emit(state.copyWith(isNavigating: false, clearCurrentSpeedKmh: true));
+    await _stopAndPersistRecording(emit);
+  }
+
+  // ── Serbest sürüş (navigasyonsuz tek tuşla rota kaydı) ─────────────────────
+
+  Future<void> _onStartFreeRide(
+    MapStartFreeRide event,
+    Emitter<MapState> emit,
+  ) async {
+    if (state.isNavigating || state.isFreeRiding) return;
+    emit(state.copyWith(isFreeRiding: true));
+    try {
+      await _recordingService.start();
+    } catch (e) {
+      debugPrint('RideRecordingService.start (free ride) error: $e');
+      if (!isClosed) emit(state.copyWith(isFreeRiding: false));
+    }
+  }
+
+  Future<void> _onStopFreeRide(
+    MapStopFreeRide event,
+    Emitter<MapState> emit,
+  ) async {
+    if (!state.isFreeRiding) return;
+    emit(state.copyWith(isFreeRiding: false, clearCurrentSpeedKmh: true));
+    await _stopAndPersistRecording(emit);
+  }
+
+  /// Kaydı durdurur, backend'e yazar; kaydedilen sürüşü (id'li) state'e koyar
+  /// ki UI "rotayı paylaş" prompt'unu gösterebilsin.
+  Future<void> _stopAndPersistRecording(Emitter<MapState> emit) async {
     try {
       final ride = await _recordingService.stop();
       if (ride != null && !isClosed) {
         try {
-          await _rideRepository.createRide(ride);
-          if (!isClosed) emit(state.copyWith(rideSaved: true));
+          final saved = await _rideRepository.createRide(ride);
+          if (!isClosed) {
+            emit(state.copyWith(rideSaved: true, lastSavedRide: saved));
+          }
         } catch (e) {
           debugPrint('Failed to save ride: $e');
           if (!isClosed) emit(state.copyWith(rideSaved: false));

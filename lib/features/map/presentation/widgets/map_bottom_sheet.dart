@@ -48,6 +48,7 @@ class MapBottomSheet extends StatelessWidget {
                     ),
                 isLoading: state.isGeocoding,
                 canRoute: false,
+                isRouting: state.isRouting,
                 isSelectionMode: true,
                 startPoint: state.startPoint,
                 endPoint: state.endPoint,
@@ -68,6 +69,7 @@ class MapBottomSheet extends StatelessWidget {
                     : MapBottomSheetDestination(
                         location: location!,
                         isLoading: state.isGeocoding,
+                        isRouting: state.isRouting,
                         canRoute:
                             state.startPoint != null && state.endPoint != null,
                         startPoint: state.startPoint,

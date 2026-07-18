@@ -8,6 +8,8 @@ import '../network/network_module.dart';
 import '../utils/app_logger.dart';
 import '../../features/auth/data/datasources/auth_local_data_source.dart';
 import 'communication_baseline_tracker.dart';
+import 'models/live_share_payloads.dart';
+import 'models/roam_payloads.dart';
 import 'models/signalr_payloads.dart';
 
 class SignalRService {
@@ -64,6 +66,36 @@ class SignalRService {
       StreamController<RideParticipantEventPayload>.broadcast();
   final _rideParticipantLocationStoppedController =
       StreamController<RideParticipantEventPayload>.broadcast();
+
+  // ── Gezinti Modu (Roaming — sosyal presence) ─────────────────────────────
+  final _roamSnapshotController =
+      StreamController<RoamSnapshotPayload>.broadcast();
+  final _roamRiderUpdatedController =
+      StreamController<RoamRiderPayload>.broadcast();
+  final _roamRiderLeftController =
+      StreamController<RoamRiderLeftPayload>.broadcast();
+
+  Stream<RoamSnapshotPayload> get roamSnapshotStream =>
+      _roamSnapshotController.stream;
+  Stream<RoamRiderPayload> get roamRiderUpdatedStream =>
+      _roamRiderUpdatedController.stream;
+  Stream<RoamRiderLeftPayload> get roamRiderLeftStream =>
+      _roamRiderLeftController.stream;
+
+  // ── Canlı Konum Paylaşımı (Live Share — premium) ─────────────────────────
+  final _shareSnapshotController =
+      StreamController<LiveShareLocationPayload>.broadcast();
+  final _shareLocationUpdateController =
+      StreamController<LiveShareLocationPayload>.broadcast();
+  final _shareEndedController =
+      StreamController<LiveShareEndedPayload>.broadcast();
+
+  Stream<LiveShareLocationPayload> get shareSnapshotStream =>
+      _shareSnapshotController.stream;
+  Stream<LiveShareLocationPayload> get shareLocationUpdateStream =>
+      _shareLocationUpdateController.stream;
+  Stream<LiveShareEndedPayload> get shareEndedStream =>
+      _shareEndedController.stream;
 
   Stream<RideJoinSnapshotPayload> get rideJoinSnapshotStream =>
       _rideJoinSnapshotController.stream;
@@ -445,6 +477,85 @@ class SignalRService {
       );
       if (payload == null) return;
       _rideParticipantLocationStoppedController.add(payload);
+    });
+
+    // ── Gezinti Modu (Roaming) ────────────────────────────────────────────
+
+    _hubConnection!.on("RoamSnapshot", (arguments) {
+      _trackSignalREvent('RoamSnapshot');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = RoamSnapshotPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      AppLogger.info(
+        "SignalR: RoamSnapshot -> riders:${payload.riders.length}",
+      );
+      _roamSnapshotController.add(payload);
+    });
+
+    _hubConnection!.on("RoamRiderUpdated", (arguments) {
+      _trackSignalREvent('RoamRiderUpdated');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = RoamRiderPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      _roamRiderUpdatedController.add(payload);
+    });
+
+    _hubConnection!.on("RoamRiderLeft", (arguments) {
+      _trackSignalREvent('RoamRiderLeft');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = RoamRiderLeftPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      _roamRiderLeftController.add(payload);
+    });
+
+    // ── Canlı Konum Paylaşımı (Live Share) ────────────────────────────────
+
+    _hubConnection!.on("ShareSnapshot", (arguments) {
+      _trackSignalREvent('ShareSnapshot');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = LiveShareLocationPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      _shareSnapshotController.add(payload);
+    });
+
+    _hubConnection!.on("ShareLocationUpdate", (arguments) {
+      _trackSignalREvent('ShareLocationUpdate');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = LiveShareLocationPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      _shareLocationUpdateController.add(payload);
+    });
+
+    _hubConnection!.on("ShareEnded", (arguments) {
+      _trackSignalREvent('ShareEnded');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final payload = LiveShareEndedPayload.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (payload == null) return;
+      _shareEndedController.add(payload);
     });
 
     _hubConnection!.on("RideTerminated", (arguments) {
@@ -1792,6 +1903,148 @@ class SignalRService {
       AppLogger.info("SetRideLocationSharing -> ride:$rideId share:$share");
     } catch (e) {
       AppLogger.error("Error setting ride location sharing", e);
+    }
+  }
+
+  // ── Gezinti Modu (Roaming) actions ────────────────────────────────────────
+
+  /// Gezinti modunu başlatır. Backend presence kaydı oluşturur, geohash
+  /// gruplarına ekler ve çağırana `RoamSnapshot` yayar.
+  Future<bool> startRoaming({
+    required double lat,
+    required double lng,
+    required RoamVisibility visibility,
+    bool isGhost = false,
+    String? motoType,
+    String? ridingStyle,
+  }) async {
+    if (!isConnected) return false;
+    try {
+      await _hubConnection!.invoke(
+        "StartRoaming",
+        args: [
+          <String, dynamic>{
+            'lat': lat,
+            'lng': lng,
+            'visibility': visibility.wireValue,
+            'isGhost': isGhost,
+            if (motoType != null) 'motoType': motoType,
+            if (ridingStyle != null) 'ridingStyle': ridingStyle,
+          },
+        ],
+      );
+      AppLogger.info(
+        "SignalR: StartRoaming -> visibility:${visibility.wireValue} ghost:$isGhost",
+      );
+      return true;
+    } catch (e) {
+      AppLogger.error("SignalR: StartRoaming hatası", e);
+      return false;
+    }
+  }
+
+  /// Gezinti modunu kapatır; backend hücreye `RoamRiderLeft` yayar.
+  Future<void> stopRoaming() async {
+    if (!isConnected) return;
+    try {
+      await _hubConnection!.invoke("StopRoaming");
+      AppLogger.info("SignalR: StopRoaming");
+    } catch (e) {
+      AppLogger.error("SignalR: StopRoaming hatası", e);
+    }
+  }
+
+  /// Gezinti konumunu günceller. Yüksek frekanslı — sessiz başarısızlık.
+  /// Sunucu grid-snap uygulayıp hücreye `RoamRiderUpdated` yayar; hücre
+  /// değişiminde grup üyeliklerini taşır ve yeni `RoamSnapshot` gönderir.
+  Future<void> updateRoamLocation(
+    double lat,
+    double lng, {
+    double? heading,
+    double? speedKmh,
+  }) async {
+    if (!isConnected) return;
+    try {
+      final args = <Object>[lat, lng];
+      if (heading != null || speedKmh != null) {
+        args.add(heading ?? 0.0);
+        args.add(speedKmh ?? 0.0);
+      }
+      await _hubConnection!.invoke("UpdateRoamLocation", args: args);
+    } catch (e) {
+      // Bir sonraki tick'te düzelir; log spam yok.
+    }
+  }
+
+  // ── Canlı Konum Paylaşımı (Live Share — premium) actions ──────────────────
+
+  /// Yayıncı tarafı: bir paylaşım oturumunu (REST'ten alınan [sessionId])
+  /// callhub'da aktifleştirir; sunucu `share:{token}` grubunu oluşturur.
+  Future<bool> startLocationShare(String sessionId) async {
+    if (!isConnected) return false;
+    try {
+      await _hubConnection!.invoke("StartLocationShare", args: [sessionId]);
+      AppLogger.info("SignalR: StartLocationShare -> $sessionId");
+      return true;
+    } catch (e) {
+      AppLogger.error("SignalR: StartLocationShare hatası", e);
+      return false;
+    }
+  }
+
+  /// Yayıncı tarafı: paylaşımı durdurur; sunucu `share:{token}` grubuna
+  /// `ShareEnded` yayar.
+  Future<void> stopLocationShare(String sessionId) async {
+    if (!isConnected) return;
+    try {
+      await _hubConnection!.invoke("StopLocationShare", args: [sessionId]);
+      AppLogger.info("SignalR: StopLocationShare -> $sessionId");
+    } catch (e) {
+      AppLogger.error("SignalR: StopLocationShare hatası", e);
+    }
+  }
+
+  /// Yayıncı tarafı: konum günceller. Yüksek frekanslı — sessiz başarısızlık.
+  Future<void> updateShareLocation(
+    String sessionId,
+    double lat,
+    double lng, {
+    double? heading,
+    double? speedKmh,
+  }) async {
+    if (!isConnected) return;
+    try {
+      await _hubConnection!.invoke(
+        "UpdateShareLocation",
+        args: [sessionId, lat, lng, heading ?? 0.0, speedKmh ?? 0.0],
+      );
+    } catch (e) {
+      // Bir sonraki tick'te düzelir; log spam yok.
+    }
+  }
+
+  /// Takipçi tarafı: `helmove://track/{token}` linkinden gelen izleyici,
+  /// yayıncının `share:{token}` grubuna katılır ve `ShareSnapshot` alır.
+  Future<bool> joinShareGroup(String token) async {
+    if (!isConnected) return false;
+    try {
+      await _hubConnection!.invoke("JoinShareGroup", args: [token]);
+      AppLogger.info("SignalR: JoinShareGroup -> $token");
+      return true;
+    } catch (e) {
+      AppLogger.error("SignalR: JoinShareGroup hatası", e);
+      return false;
+    }
+  }
+
+  /// Takipçi tarafı: izlemeyi bırakır.
+  Future<void> leaveShareGroup(String token) async {
+    if (!isConnected) return;
+    try {
+      await _hubConnection!.invoke("LeaveShareGroup", args: [token]);
+      AppLogger.info("SignalR: LeaveShareGroup -> $token");
+    } catch (e) {
+      AppLogger.error("SignalR: LeaveShareGroup hatası", e);
     }
   }
 

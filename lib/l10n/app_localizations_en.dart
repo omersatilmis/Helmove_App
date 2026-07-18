@@ -2133,6 +2133,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bottomNavDiscover => 'Discover';
 
   @override
+  String get bottomNavRoutes => 'Routes';
+
+  @override
   String get bottomNavCommunication => 'Voice';
 
   @override

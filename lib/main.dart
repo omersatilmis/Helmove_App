@@ -21,6 +21,7 @@ import 'package:helmove/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
 import 'package:helmove/features/ride_history/presentation/providers/ride_history_provider.dart';
+import 'package:helmove/features/my_routes/presentation/providers/saved_route_provider.dart';
 
 import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
 import 'package:helmove/features/auth/domain/repositories/auth_repository.dart';
@@ -206,6 +207,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   void _handleIncomingUri(Uri uri) {
+    // Universal/App Link: https://api.helmove.com/track/{token}
+    // (WhatsApp vb. yalnızca http(s) linklerini tıklanabilir yaptığı için
+    // paylaşım linki https'tir; uygulama yüklüyse doğrudan buraya düşer.)
+    if (uri.scheme == 'https' && uri.host == 'api.helmove.com') {
+      if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'track') {
+        final token = uri.pathSegments[1];
+        if (token.isNotEmpty) {
+          _router.push('/track/$token');
+        }
+      }
+      return;
+    }
+
     if (uri.scheme != 'helmove') {
       return;
     }
@@ -213,6 +227,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (uri.host == 'share') {
       DeepLinkStore.instance.push(uri);
       _router.go('/map');
+      return;
+    }
+
+    // helmove://track/{token} — https linkindeki fallback sayfasının
+    // "Uygulamada aç" butonu da bu scheme'i kullanır.
+    if (uri.host == 'track') {
+      final token = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+      if (token != null && token.isNotEmpty) {
+        _router.push('/track/$token');
+      }
       return;
     }
 
@@ -339,6 +363,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _languageProvider),
         ChangeNotifierProvider.value(value: sl<ProfileProvider>()),
         ChangeNotifierProvider.value(value: sl<RideHistoryProvider>()),
+        ChangeNotifierProvider.value(value: sl<SavedRouteProvider>()),
       ],
       child: MaterialApp.router(
         title: 'Helmove',

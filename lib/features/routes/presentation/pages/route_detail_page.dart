@@ -1,0 +1,952 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
+import 'package:share_plus/share_plus.dart';
+
+import 'package:helmove/core/di/injection_container.dart';
+import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/core/utils/image_url_extensions.dart';
+import 'package:helmove/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:helmove/features/map/domain/entities/location_entity.dart';
+import 'package:helmove/features/map/presentation/models/route_plan_result.dart';
+import 'package:helmove/features/map/presentation/models/route_planner_args.dart';
+import 'package:helmove/features/my_routes/domain/entities/saved_route_entity.dart';
+import 'package:helmove/features/my_routes/presentation/providers/saved_route_provider.dart';
+import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
+import 'package:helmove/features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
+import 'package:helmove/features/routes/presentation/widgets/edit_route_sheet.dart';
+import 'package:helmove/features/routes/presentation/widgets/route_stats_grid.dart';
+
+/// [Rotalar] Paylaşılan rota detayı — kapak galerisi (harita + fotoğraflar,
+/// kaydırmalı, tam ekran zoom), istatistikler, rota sahibi kartı,
+/// "Bu Rotayı Planla".
+///
+/// extra ile summary gelirse kapak/başlık anında çizilir; tam veri
+/// (riderStats vb.) RouteDetailBloc'un GET'i ile tamamlanır.
+class RouteDetailPage extends StatefulWidget {
+  final int routeId;
+  final SharedRouteEntity? summary;
+
+  const RouteDetailPage({super.key, required this.routeId, this.summary});
+
+  @override
+  State<RouteDetailPage> createState() => _RouteDetailPageState();
+}
+
+class _RouteDetailPageState extends State<RouteDetailPage> {
+  int? _myUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    sl<AuthLocalDataSource>().getUserId().then((id) {
+      if (mounted) setState(() => _myUserId = id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<RouteDetailBloc, RouteDetailState>(
+      listener: (context, state) {
+        if (state.status == RouteDetailStatus.deleted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Rota kaldırıldı.')),
+          );
+          context.pop(true); // feed'e "silindi" bilgisi döner
+        } else if (state.error != null &&
+            state.status != RouteDetailStatus.failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.error!),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      },
+      builder: (context, state) {
+        final route = state.route ?? widget.summary;
+        final isOwner = route != null &&
+            _myUserId != null &&
+            route.owner.id == _myUserId;
+
+        return Scaffold(
+          body: route == null
+              ? _buildLoadingOrError(state)
+              : _buildContent(context, route, state, isOwner),
+        );
+      },
+    );
+  }
+
+  Widget _buildLoadingOrError(RouteDetailState state) {
+    if (state.status == RouteDetailStatus.failure) {
+      return SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(height: 12),
+                Text(state.error ?? 'Rota yüklenemedi.'),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => context.read<RouteDetailBloc>().add(
+                    RouteDetailRequested(widget.routeId),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Tekrar dene'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return const Center(child: CircularProgressIndicator());
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    SharedRouteEntity route,
+    RouteDetailState state,
+    bool isOwner,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return CustomScrollView(
+      slivers: [
+        _CoverAppBar(
+          imageUrl: route.routeImageUrl,
+          photos: route.photos,
+          actions: [
+            if (isOwner)
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  if (v == 'edit') _editRoute(context, route);
+                  if (v == 'delete') _confirmDelete(context);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_rounded, size: 20),
+                        SizedBox(width: 8),
+                        Text('Düzenle'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline_rounded, size: 20),
+                        SizedBox(width: 8),
+                        Text('Rotayı Kaldır'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            // Alt boşluk: bottom bar (extendBody) içeriğin üzerine çizildiği
+            // için MediaQuery bottom padding'i + ekstra nefes payı gerekir —
+            // yoksa "Bu Rotayı Planla" butonu barın altında kalır.
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              24 + MediaQuery.paddingOf(context).bottom + 72,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTitleBlock(colorScheme, route),
+                const SizedBox(height: 12),
+                _buildActionRow(context, colorScheme, route),
+                const SizedBox(height: 14),
+                _RatingSection(route: route, isOwner: isOwner),
+                const SizedBox(height: 16),
+                RouteStatsGrid(route: route),
+                const SizedBox(height: 16),
+                _OwnerCard(route: route),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _planThisRoute(context, route),
+                    icon: const Icon(Icons.alt_route_rounded),
+                    label: const Text('Bu Rotayı Planla'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTitleBlock(ColorScheme colorScheme, SharedRouteEntity route) {
+    final label = route.routeLabel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          route.title,
+          style: AppTextStyles.h2.copyWith(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Icon(Icons.route_outlined, size: 15, color: colorScheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                [
+                  if (label.isNotEmpty) label,
+                  _formatDate(route.createdAt),
+                ].join(' · '),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (route.routeTypes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: route.routeTypes
+                .map(
+                  (t) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      t.label,
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+        if (route.description != null && route.description!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            route.description!,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: colorScheme.onSurface.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildActionRow(
+    BuildContext context,
+    ColorScheme colorScheme,
+    SharedRouteEntity route,
+  ) {
+    return Row(
+      children: [
+        _DetailAction(
+          icon: route.likedByMe
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          color: route.likedByMe ? Colors.redAccent : colorScheme.onSurfaceVariant,
+          label: route.likeCount > 0 ? '${route.likeCount}' : 'Beğen',
+          onTap: () => context.read<RouteDetailBloc>().add(
+            const RouteDetailLikeToggled(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _DetailAction(
+          icon: Icons.mode_comment_outlined,
+          color: colorScheme.onSurfaceVariant,
+          label: route.commentCount > 0 ? '${route.commentCount}' : 'Yorum',
+          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Yorumlar çok yakında!')),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _DetailAction(
+          icon: Icons.share_outlined,
+          color: colorScheme.onSurfaceVariant,
+          label: 'Paylaş',
+          onTap: () {
+            final label = route.routeLabel;
+            SharePlus.instance.share(
+              ShareParams(
+                text:
+                    '${route.title}${label.isNotEmpty ? ' ($label)' : ''} — '
+                    '${route.distanceFormatted}, ${route.durationFormatted}. '
+                    'helmove\'da keşfet!',
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  /// Paylaşılan rotanın başlangıç/bitişiyle rota planlayıcıyı açar.
+  /// Kullanıcı "Bu rotayı kullan" derse sonuç kaydedilir.
+  Future<void> _planThisRoute(BuildContext context, SharedRouteEntity route) async {
+    final args = RoutePlannerArgs(
+      start: LocationEntity(
+        point: Point(coordinates: Position(route.startLng, route.startLat)),
+        label: route.startCity ?? 'Başlangıç',
+      ),
+      end: LocationEntity(
+        point: Point(coordinates: Position(route.endLng, route.endLat)),
+        label: route.endCity ?? 'Varış',
+      ),
+    );
+    final result = await context.push<RoutePlanResult>(
+      '/communication/route-planner',
+      extra: args,
+    );
+    if (result == null || !context.mounted) return;
+
+    // Taslak (id: 0) — backend kaydedip id + routeImageUrl'lü halini döner.
+    final draft = SavedRouteEntity(
+      id: 0,
+      startLabel: result.startLabel,
+      startLat: result.startLat,
+      startLng: result.startLng,
+      endLabel: result.endLabel,
+      endLat: result.endLat,
+      endLng: result.endLng,
+      stops: result.stops
+          .map((s) => SavedRouteStop(lat: s.lat, lng: s.lng, label: s.label))
+          .toList(),
+      routeGeometry: result.routeGeometry,
+      distanceMeters: result.distanceMeters,
+      durationSeconds: result.durationSeconds,
+      savedAt: DateTime.now(),
+    );
+
+    try {
+      await context.read<SavedRouteProvider>().save(draft);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Rota kaydedildi. Rotalarım bölümünden ulaşabilirsin.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  /// Sahibi rota metaverisini düzenler (PATCH); güncel hali state'e yazılır.
+  Future<void> _editRoute(
+    BuildContext context,
+    SharedRouteEntity route,
+  ) async {
+    final bloc = context.read<RouteDetailBloc>();
+    final updated = await EditRouteSheet.show(context, route: route);
+    if (updated == null) return;
+    bloc.add(RouteDetailRouteUpdated(updated));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Rota güncellendi.')),
+      );
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final bloc = context.read<RouteDetailBloc>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rotayı Kaldır'),
+        content: const Text(
+          'Bu rota paylaşımı kalıcı olarak kaldırılacak. Emin misin?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Kaldır'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      bloc.add(const RouteDetailDeleteRequested());
+    }
+  }
+
+  static const _months = [
+    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
+    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
+  ];
+
+  static String _formatDate(DateTime d) {
+    final local = d.toLocal();
+    return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kapak galerisi — sayfa 0: harita, sayfa 1..n: kullanıcı fotoğrafları.
+// Sağa kaydırmalı, altta nokta göstergesi (foto yoksa tek sayfa, nokta yok).
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _CoverAppBar extends StatefulWidget {
+  final String? imageUrl;
+  final List<String> photos;
+  final List<Widget> actions;
+  const _CoverAppBar({
+    this.imageUrl,
+    this.photos = const [],
+    this.actions = const [],
+  });
+
+  @override
+  State<_CoverAppBar> createState() => _CoverAppBarState();
+}
+
+class _CoverAppBarState extends State<_CoverAppBar> {
+  final PageController _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final pageCount = 1 + widget.photos.length; // sayfa 0 = harita
+
+    final background = Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _controller,
+          itemCount: pageCount,
+          onPageChanged: (i) => setState(() => _page = i),
+          itemBuilder: (context, i) => i == 0
+              ? _buildMapPage(context, colorScheme)
+              : _buildPhotoPage(context, colorScheme, widget.photos[i - 1]),
+        ),
+        if (pageCount > 1)
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(pageCount, (i) {
+                final active = i == _page;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 18 : 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
+    );
+
+    return SliverAppBar(
+      pinned: true,
+      expandedHeight: 260,
+      backgroundColor: colorScheme.surface,
+      actions: widget.actions,
+      flexibleSpace: FlexibleSpaceBar(background: background),
+    );
+  }
+
+  Widget _buildMapPage(BuildContext context, ColorScheme colorScheme) {
+    final url = widget.imageUrl;
+    final hasImage = url != null && url.isNotEmpty;
+    if (!hasImage) {
+      return Container(
+        color: colorScheme.surfaceContainerHighest,
+        child: Icon(
+          Icons.motorcycle_rounded,
+          size: 64,
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
+      );
+    }
+    return GestureDetector(
+      onTap: () => _openFullScreenMap(context, url),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CachedNetworkImage(
+            imageUrl: url
+                .toMapboxStaticSize(width: 800, height: 420)
+                .toAbsoluteImageUrl(),
+            fit: BoxFit.cover,
+            placeholder: (_, _) =>
+                Container(color: colorScheme.surfaceContainerHighest),
+            errorWidget: (_, _, _) => Container(
+              color: colorScheme.surfaceContainerHighest,
+              child: Icon(
+                Icons.motorcycle_rounded,
+                size: 64,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 10,
+            bottom: 10,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.open_in_full_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoPage(
+    BuildContext context,
+    ColorScheme colorScheme,
+    String url,
+  ) {
+    return GestureDetector(
+      onTap: () => _openFullScreenPhoto(context, url),
+      child: CachedNetworkImage(
+        imageUrl: url.toAbsoluteImageUrl(),
+        fit: BoxFit.cover,
+        placeholder: (_, _) =>
+            Container(color: colorScheme.surfaceContainerHighest),
+        errorWidget: (_, _, _) => Container(
+          color: colorScheme.surfaceContainerHighest,
+          child: Icon(
+            Icons.broken_image_outlined,
+            size: 48,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openFullScreenMap(BuildContext context, String url) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        transitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (_, animation, _) => FadeTransition(
+          opacity: animation,
+          child: _FullScreenRouteMap(imageUrl: url),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tam ekran fotoğraf görüntüleyici (pinch-zoom). Kapak galerisindeki
+/// fotoğraf sayfalarından açılır.
+void _openFullScreenPhoto(BuildContext context, String url) {
+  Navigator.of(context).push(
+    PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (_, animation, _) => FadeTransition(
+        opacity: animation,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              InteractiveViewer(
+                maxScale: 5,
+                child: Center(
+                  child: CachedNetworkImage(
+                    imageUrl: url.toAbsoluteImageUrl(),
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tam ekran rota görüntüleyici — GroupRideDetailPage deseni
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _FullScreenRouteMap extends StatelessWidget {
+  final String imageUrl;
+  const _FullScreenRouteMap({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    // Mapbox Static Images tek boyut üst sınırı: 1280px.
+    final hiResUrl = imageUrl
+        .toMapboxStaticSize(width: 1280, height: 640)
+        .toAbsoluteImageUrl();
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 6.0,
+            child: Center(
+              child: CachedNetworkImage(
+                imageUrl: hiResUrl,
+                fit: BoxFit.contain,
+                placeholder: (_, _) => const Center(
+                  child: CircularProgressIndicator(color: Colors.white54),
+                ),
+                errorWidget: (_, _, _) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white38,
+                  size: 64,
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.pinch_rounded, color: Colors.white60, size: 14),
+                      SizedBox(width: 6),
+                      Text(
+                        'Yakınlaştırmak için sıkıştır',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rota sahibi kartı
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _OwnerCard extends StatelessWidget {
+  final SharedRouteEntity route;
+  const _OwnerCard({required this.route});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final owner = route.owner;
+    final stats = owner.riderStats;
+    final avatar = owner.avatarUrl;
+    final hasAvatar = avatar != null && avatar.isNotEmpty;
+
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: owner.id > 0
+            ? () => context.push('/profile/${owner.id}')
+            : null,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                backgroundImage: hasAvatar
+                    ? CachedNetworkImageProvider(avatar.toAbsoluteImageUrl())
+                    : null,
+                child: hasAvatar
+                    ? null
+                    : Icon(Icons.person_rounded, color: colorScheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      owner.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      stats != null ? stats.summaryLabel : 'Rota sahibi',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Yıldız değerlendirme — sahibin paylaşım anında verdiği puan, salt-okunur
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _RatingSection extends StatelessWidget {
+  final SharedRouteEntity route;
+
+  /// Yıldız, ROTA SAHİBİNİN kendi rotası hakkındaki değerlendirmesidir —
+  /// yalnızca paylaşım anında verilir, sonradan DEĞİŞTİRİLEMEZ. Bu bölüm
+  /// herkes için salt-okunurdur; diğer sürücülerin etkileşimi beğenidir.
+  final bool isOwner;
+
+  const _RatingSection({required this.route, required this.isOwner});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
+    // Sahibi paylaşırken verdiği yıldızı, diğerleri sahibin değerlendirmesini
+    // (averageRating ≈ sahibin puanı) görür.
+    final ownerStars = isOwner
+        ? (route.myRating ?? 0)
+        : (route.averageRating?.round() ?? 0);
+    final hasRating = ownerStars > 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          ...List.generate(5, (i) {
+            final star = i + 1;
+            final filled = star <= ownerStars;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Icon(
+                filled ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 26,
+                color: filled
+                    ? Colors.amber
+                    : colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+            );
+          }),
+          const Spacer(),
+          Flexible(
+            child: Text(
+              isOwner
+                  ? (hasRating ? 'Değerlendirmen' : 'Değerlendirilmemiş')
+                  : (hasRating
+                      ? 'Rota sahibinin puanı'
+                      : 'Değerlendirilmemiş'),
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailAction extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  const _DetailAction({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

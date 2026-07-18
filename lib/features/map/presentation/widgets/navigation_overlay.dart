@@ -407,7 +407,9 @@ class NavigationBottomHud extends StatelessWidget {
         final etaStr =
             '${eta.hour.toString().padLeft(2, '0')}:${eta.minute.toString().padLeft(2, '0')}';
 
-        final speed = currentSpeedKmh ?? 0;
+        final speedStr = currentSpeedKmh != null
+            ? currentSpeedKmh!.toStringAsFixed(0)
+            : '—';
         // Bottom bar navigasyonda gizli — HUD ekranın en altına yapışsın,
         // sadece home indicator (safe area) kadar iç boşluk bırak.
         final bottomSafe = MediaQuery.paddingOf(context).bottom;
@@ -435,7 +437,7 @@ class NavigationBottomHud extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _InfoPill(
-                          top: speed.toStringAsFixed(0),
+                          top: speedStr,
                           bottom: 'km/s',
                           icon: Icons.speed,
                         ),
@@ -603,11 +605,11 @@ class _NavMenuSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _NavTile(
-                icon: Icons.explore_outlined,
-                label: l10n.bottomNavDiscover,
+                icon: Icons.route_outlined,
+                label: l10n.bottomNavRoutes,
                 onTap: () {
                   Navigator.of(context).pop();
-                  router.go('/discover');
+                  router.go('/routes');
                 },
               ),
               const SizedBox(height: 8),

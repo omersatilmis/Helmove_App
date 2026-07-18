@@ -12,117 +12,119 @@ class LocationModel extends LocationEntity {
     super.context,
   });
 
+  // Mapbox Geocoding v6 response formatı:
+  // feature['properties']['coordinates'] → {longitude, latitude}
+  // feature['properties']['name'] → kısa yer adı
+  // feature['properties']['full_address'] / 'place_formatted' → tam adres
+  // feature['properties']['mapbox_id'] → id
+  // feature['properties']['feature_type'] → 'place', 'district', 'neighborhood', vb.
+  // feature['properties']['context'] → Map<String, dynamic> (dizi değil)
   factory LocationModel.fromJson(Map<String, dynamic> json) {
-    final center = json['center'] as List<dynamic>;
-    final lng = (center[0] as num).toDouble();
-    final lat = (center[1] as num).toDouble();
-    final placeName = json['text'] as String?;
-    final placeNameFull = json['place_name'] as String?;
-    final id = json['id'] as String? ?? '';
-    
-    final context = _parseContext(json['context']);
-    final country = _extractCountry(json['context']);
-    final subtitle = _buildSmartSubtitle(
-      id: id,
-      placeName: placeName,
-      placeNameFull: placeNameFull,
-      contextJson: json['context'],
-      fallbackSubtitle: _buildDefaultSubtitle(placeName, placeNameFull, context, country),
-    );
-    
+    final properties = (json['properties'] as Map?)?.cast<String, dynamic>() ?? {};
+    final coordsMap = (properties['coordinates'] as Map?)?.cast<String, dynamic>() ?? {};
+
+    final lng = (coordsMap['longitude'] as num?)?.toDouble() ?? 0.0;
+    final lat = (coordsMap['latitude'] as num?)?.toDouble() ?? 0.0;
+
+    final name = properties['name'] as String?;
+    final fullAddress = properties['full_address'] as String?;
+    final placeFormatted = properties['place_formatted'] as String?;
+    final mapboxId = properties['mapbox_id'] as String? ?? '';
+    final featureType = properties['feature_type'] as String? ?? '';
+    final contextMap = (properties['context'] as Map?)?.cast<String, dynamic>() ?? {};
+
+    final contextList = _parseContext(contextMap);
+    final country = _extractCountry(contextMap);
+
     final label = _resolveLabel(
-      placeNameFull: placeNameFull,
-      placeName: placeName,
+      fullAddress: fullAddress,
+      placeFormatted: placeFormatted,
+      name: name,
       lat: lat,
       lng: lng,
+    );
+
+    final fallbackSubtitle = _buildDefaultSubtitle(
+      name,
+      fullAddress ?? placeFormatted,
+      contextList,
+      country,
+    );
+
+    final subtitle = _buildSmartSubtitle(
+      featureType: featureType,
+      context: contextMap,
+      country: country,
+      label: label,
+      fallback: fallbackSubtitle,
     );
 
     return LocationModel(
       point: Point(coordinates: Position(lng, lat)),
       label: label,
-      id: id,
-      placeName: placeName,
+      id: mapboxId,
+      placeName: name,
       subtitle: subtitle,
       country: country,
-      context: context,
+      context: contextList,
     );
   }
 
   static String? _buildSmartSubtitle({
-    required String id,
-    required String? placeName,
-    required String? placeNameFull,
-    required dynamic contextJson,
-    required String? fallbackSubtitle,
+    required String featureType,
+    required Map<String, dynamic> context,
+    required String? country,
+    required String label,
+    required String? fallback,
   }) {
-    if (contextJson is! List) return fallbackSubtitle;
-
-    final country = _extractCountry(contextJson);
-
-    if (id.startsWith('place.')) {
-      // İl (City) seçilirse: sadece ülke (Almanya ve Amerika hariç)
+    if (featureType == 'place' || featureType == 'region' || featureType == 'country') {
       final isStateRequired = country == 'Germany' ||
           country == 'Almanya' ||
           country == 'USA' ||
           country == 'United States' ||
           country == 'Amerika Birleşik Devletleri';
-
       if (isStateRequired) {
-        final region = _findInContext(contextJson, 'region');
+        final region = _findInContext(context, 'region');
         if (region != null) {
           return country != null ? '$region, $country' : region;
         }
       }
       return country;
-    } else if (id.startsWith('district.')) {
-      // İlçe seçilirse: bağlı olduğu il ve ülke
-      final city =
-          _findInContext(contextJson, 'place') ?? _findInContext(contextJson, 'region');
+    } else if (featureType == 'district') {
+      final city = _findInContext(context, 'place') ?? _findInContext(context, 'region');
       if (city != null) {
         return country != null ? '$city, $country' : city;
       }
       return country;
-    } else if (id.startsWith('neighborhood.') ||
-        id.startsWith('locality.') ||
-        id.startsWith('suburb.') ||
-        id.startsWith('postcode.')) {
-      // Mahalle seçilirse: bağlı olduğu ilçe, il ve ülke
-      final district = _findInContext(contextJson, 'district');
-      final city =
-          _findInContext(contextJson, 'place') ?? _findInContext(contextJson, 'region');
-
+    } else if (featureType == 'neighborhood' ||
+        featureType == 'locality' ||
+        featureType == 'postcode') {
+      final district = _findInContext(context, 'district');
+      final city = _findInContext(context, 'place') ?? _findInContext(context, 'region');
       final parts = <String>[];
       if (district != null) parts.add(district);
       if (city != null && city != district) parts.add(city);
       if (country != null) parts.add(country);
-
       if (parts.isNotEmpty) return parts.join(', ');
-      return fallbackSubtitle;
+      return fallback;
     }
-
-    return fallbackSubtitle;
+    return fallback;
   }
 
-  static String? _findInContext(List<dynamic> context, String type) {
-    for (final entry in context) {
-      if (entry is Map<String, dynamic>) {
-        final id = entry['id'] as String? ?? '';
-        if (id.startsWith('$type.')) {
-          return entry['text'] as String?;
-        }
-      }
-    }
-    return null;
+  static String? _findInContext(Map<String, dynamic> context, String type) {
+    final entry = (context[type] as Map?)?.cast<String, dynamic>();
+    final name = entry?['name'] as String?;
+    return name?.trim().isNotEmpty == true ? name!.trim() : null;
   }
 
   static String? _buildDefaultSubtitle(
-    String? placeName,
-    String? placeNameFull,
+    String? name,
+    String? fullAddress,
     List<String>? context,
     String? country,
   ) {
-    final full = placeNameFull?.trim();
-    final short = placeName?.trim();
+    final full = fullAddress?.trim();
+    final short = name?.trim();
 
     if (full != null && full.isNotEmpty && short != null && short.isNotEmpty) {
       if (full.startsWith(short)) {
@@ -135,52 +137,39 @@ class LocationModel extends LocationEntity {
     }
 
     if (context != null && context.isNotEmpty) {
-      return context.join(', ');
+      return context.take(3).join(', ');
     }
 
     return country?.trim().isNotEmpty == true ? country!.trim() : null;
   }
 
   static String _resolveLabel({
-    required String? placeNameFull,
-    required String? placeName,
+    required String? fullAddress,
+    required String? placeFormatted,
+    required String? name,
     required double lat,
     required double lng,
   }) {
-    final full = placeNameFull?.trim();
+    final full = (fullAddress ?? placeFormatted)?.trim();
     if (full != null && full.isNotEmpty) return full;
-    final short = placeName?.trim();
+    final short = name?.trim();
     if (short != null && short.isNotEmpty) return short;
     return '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
   }
 
-  static List<String>? _parseContext(dynamic value) {
-    if (value is! List) return null;
+  // v6'da context bir Map — her key ('country', 'region', 'place', vb.) bir obje.
+  // Küçükten büyüğe: neighborhood → district → place → region → country.
+  static List<String>? _parseContext(Map<String, dynamic> context) {
+    const keys = ['neighborhood', 'locality', 'district', 'place', 'region', 'country'];
     final items = <String>[];
-    for (final entry in value) {
-      if (entry is Map<String, dynamic>) {
-        final text = entry['text'];
-        if (text is String && text.trim().isNotEmpty) {
-          items.add(text.trim());
-        }
-      }
+    for (final key in keys) {
+      final text = _findInContext(context, key);
+      if (text != null) items.add(text);
     }
     return items.isEmpty ? null : items;
   }
 
-  static String? _extractCountry(dynamic value) {
-    if (value is! List) return null;
-    for (final entry in value) {
-      if (entry is Map<String, dynamic>) {
-        final id = entry['id'];
-        if (id is String && id.startsWith('country.')) {
-          final text = entry['text'];
-          if (text is String && text.trim().isNotEmpty) {
-            return text.trim();
-          }
-        }
-      }
-    }
-    return null;
+  static String? _extractCountry(Map<String, dynamic> context) {
+    return _findInContext(context, 'country');
   }
 }

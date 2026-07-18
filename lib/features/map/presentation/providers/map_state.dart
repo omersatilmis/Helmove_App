@@ -1,4 +1,5 @@
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import '../../../ride_history/domain/entities/ride_entity.dart';
 import '../../domain/entities/location_entity.dart';
 import '../../domain/entities/route_entity.dart';
 
@@ -63,6 +64,13 @@ class MapState {
   final double? currentSpeedKmh;
   final bool? rideSaved;
 
+  /// Son kaydedilen sürüş (backend id'li) — kayıt sonrası "rotayı paylaş"
+  /// prompt'u için. [MapRideSaveAcknowledged] ile temizlenir.
+  final RideEntity? lastSavedRide;
+
+  /// Serbest sürüş kaydı (navigasyonsuz, tek tuşla rota kaydetme) aktif mi.
+  final bool isFreeRiding;
+
   const MapState({
     this.status = MapStatus.initial,
     this.startPoint,
@@ -93,6 +101,8 @@ class MapState {
     this.isNavigating = false,
     this.currentSpeedKmh,
     this.rideSaved,
+    this.lastSavedRide,
+    this.isFreeRiding = false,
   });
 
   MapState copyWith({
@@ -131,6 +141,8 @@ class MapState {
     bool clearCurrentSpeedKmh = false,
     bool? rideSaved,
     bool clearRideSaved = false,
+    RideEntity? lastSavedRide,
+    bool? isFreeRiding,
   }) {
     return MapState(
       status: status ?? this.status,
@@ -164,6 +176,9 @@ class MapState {
       isNavigating: isNavigating ?? this.isNavigating,
       currentSpeedKmh: clearCurrentSpeedKmh ? null : (currentSpeedKmh ?? this.currentSpeedKmh),
       rideSaved: clearRideSaved ? null : (rideSaved ?? this.rideSaved),
+      // rideSaved ile aynı yaşam döngüsü: acknowledge'da birlikte temizlenir.
+      lastSavedRide: clearRideSaved ? null : (lastSavedRide ?? this.lastSavedRide),
+      isFreeRiding: isFreeRiding ?? this.isFreeRiding,
     );
   }
 }

@@ -159,8 +159,20 @@ class MapToggleStopSelectionMode extends MapEvent {
 
 class MapAutoFillStartFromGps extends MapEvent {}
 
+/// Kullanıcı "Konumunuz" butonuna bastığında mevcut GPS konumunu başlangıç
+/// noktası olarak zorla set eder (startPoint dolu olsa bile geçersiz kılar).
+class MapUseCurrentLocationAsStart extends MapEvent {}
+
 class MapStartNavigationPressed extends MapEvent {}
 
 class MapStopNavigationPressed extends MapEvent {}
 
 class MapRideSaveAcknowledged extends MapEvent {}
+
+/// Serbest sürüş kaydı: navigasyon/hedef olmadan tek tuşla rota kaydetmeye
+/// başla (Rotalar sekmesindeki "Sürüşe Başla" FAB'ı tetikler).
+class MapStartFreeRide extends MapEvent {}
+
+/// Serbest sürüş kaydını bitir; sürüş kaydedilir ve paylaşma prompt'u
+/// için lastSavedRide state'e yazılır.
+class MapStopFreeRide extends MapEvent {}

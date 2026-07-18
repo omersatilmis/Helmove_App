@@ -183,27 +183,64 @@ class _MapDestinationSearchPageState extends State<MapDestinationSearchPage> {
   }
 
   Widget _buildEmptyPrompt(ThemeData theme, AppLocalizations l10n) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            widget.isStart ? Icons.my_location_outlined : Icons.search,
-            size: 56,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            widget.isStart
-                ? 'Başlangıç noktasını yazın'
-                : 'Gitmek istediğiniz yeri yazın',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Başlangıç arama ekranında "Mevcut Konumum" hızlı seçeneği
+        if (widget.isStart) ...[
+          ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.my_location_rounded,
+                color: theme.colorScheme.primary,
+                size: 20,
+              ),
             ),
-            textAlign: TextAlign.center,
+            title: const Text('Mevcut Konumum'),
+            subtitle: Text(
+              'GPS konumunuzu başlangıç noktası yap',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            onTap: () {
+              context.read<MapBloc>().add(MapUseCurrentLocationAsStart());
+              Navigator.of(context).pop();
+            },
           ),
+          Divider(height: 1, color: theme.colorScheme.outlineVariant),
         ],
-      ),
+        const SizedBox(height: 32),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                widget.isStart ? Icons.my_location_outlined : Icons.search,
+                size: 56,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                widget.isStart
+                    ? 'Başlangıç noktasını yazın'
+                    : 'Gitmek istediğiniz yeri yazın',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

@@ -6,9 +6,9 @@ import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
-import 'package:helmove/features/map/config/mapbox_config.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/ride_history/domain/repositories/ride_repository.dart';
+import 'package:helmove/features/routes/presentation/widgets/share_route_sheet.dart';
 import 'package:intl/intl.dart';
 
 class RideDetailPage extends StatefulWidget {
@@ -55,6 +55,21 @@ class _RideDetailPageState extends State<RideDetailPage> {
     }
   }
 
+  /// Sürüşü Rotalar feed'inde rota olarak paylaş.
+  Future<void> _shareAsRoute() async {
+    final route = await ShareRouteSheet.show(context, ride: _ride);
+    if (!mounted || route == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Rotan paylaşıldı!'),
+        action: SnackBarAction(
+          label: 'Gör',
+          onPressed: () => context.push('/routes/${route.id}', extra: route),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -62,7 +77,11 @@ class _RideDetailPageState extends State<RideDetailPage> {
       backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         slivers: [
-          _MapSliver(ride: _ride, loading: _loading),
+          _MapSliver(
+            ride: _ride,
+            loading: _loading,
+            onShare: _ride.id != null ? _shareAsRoute : null,
+          ),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -96,7 +115,8 @@ class _RideDetailPageState extends State<RideDetailPage> {
 class _MapSliver extends StatelessWidget {
   final RideEntity ride;
   final bool loading;
-  const _MapSliver({required this.ride, required this.loading});
+  final VoidCallback? onShare;
+  const _MapSliver({required this.ride, required this.loading, this.onShare});
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +133,16 @@ class _MapSliver extends StatelessWidget {
           onTap: () => context.pop(),
         ),
       ),
+      actions: [
+        if (onShare != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: AppFrostedButton(
+              icon: Icons.ios_share_rounded,
+              onTap: onShare!,
+            ),
+          ),
+      ],
       flexibleSpace: FlexibleSpaceBar(
         background: hasPoints
             ? _RouteMapView(points: ride.points)
@@ -207,7 +237,6 @@ class _RouteMapViewState extends State<_RouteMapView> {
 
   Future<void> _onMapCreated(MapboxMap mapboxMap) async {
     _map = mapboxMap;
-    MapboxOptions.setAccessToken(MapboxConfig.accessToken);
     await mapboxMap.scaleBar
         .updateSettings(ScaleBarSettings(enabled: false));
     await mapboxMap.compass.updateSettings(CompassSettings(enabled: false));
@@ -281,6 +310,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
       null,
       null,
     );
+    if (!mounted) return;
     await map.setCamera(camera);
   }
 

@@ -1,0 +1,75 @@
+import 'package:dartz/dartz.dart';
+
+import '../../../../core/error/failures.dart';
+import '../entities/shared_route_entity.dart';
+
+/// Feed sıralaması. Faz 2'de `popular` aktifleşir.
+enum RoutesSort { newest, popular }
+
+/// Sayfalı feed sonucu.
+class SharedRoutesPage {
+  final List<SharedRouteEntity> items;
+  final int total;
+  final int page;
+  final bool hasMore;
+
+  const SharedRoutesPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.hasMore,
+  });
+}
+
+abstract class RoutesRepository {
+  Future<Either<Failure, SharedRoutesPage>> getSharedRoutes({
+    int page,
+    int limit,
+    RoutesSort sort,
+    String? query,
+    double? minKm,
+    double? maxKm,
+  });
+
+  Future<Either<Failure, List<SharedRouteEntity>>> getNearbyRoutes({
+    required double lat,
+    required double lng,
+    double radiusKm,
+  });
+
+  Future<Either<Failure, SharedRouteEntity>> getRouteDetail(int id);
+
+  /// Kayıtlı bir sürüşü rota olarak paylaşır. Aynı ride ikinci kez
+  /// paylaşılırsa backend 409 döner → [Failure.message] kullanıcıya gösterilir.
+  /// [stars] sahibin rotasına verdiği puan (1-5, zorunlu) — yalnızca paylaşım
+  /// anında verilir, sonradan değiştirilemez.
+  Future<Either<Failure, SharedRouteEntity>> shareRide({
+    required int rideId,
+    required String title,
+    required int stars,
+    String? description,
+    List<String> photos,
+    List<RouteType> routeTypes,
+    bool isPublic,
+    bool showStats,
+  });
+
+  /// Sahibi rota metaverisini düzenler (PATCH — geometri değişmez);
+  /// güncel rota DTO'su döner. null parametre = alan değişmez.
+  Future<Either<Failure, SharedRouteEntity>> updateRoute(
+    int id, {
+    String? title,
+    String? description,
+    List<String>? photos,
+    List<RouteType>? routeTypes,
+    bool? isPublic,
+    bool? showStats,
+  });
+
+  Future<Either<Failure, void>> deleteRoute(int id);
+
+  /// true → beğen, false → beğeniyi geri al.
+  Future<Either<Failure, void>> setLike(int id, bool liked);
+
+  Future<Either<Failure, SharedRoutesPage>> getMyRoutes({int page, int limit});
+}

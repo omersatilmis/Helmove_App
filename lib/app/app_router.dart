@@ -22,8 +22,12 @@ import 'package:helmove/features/onboarding/presentation/pages/onboarding_page.d
 import 'package:helmove/features/homepage/presentation/pages/home_page.dart';
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_bloc.dart';
 import 'package:helmove/features/discover/presentation/bloc/discover_bloc.dart';
-import 'package:helmove/features/discover/presentation/pages/discover_page.dart';
 import 'package:helmove/features/discover/presentation/pages/discover_search_page.dart';
+import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
+import 'package:helmove/features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
+import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_bloc.dart';
+import 'package:helmove/features/routes/presentation/pages/route_detail_page.dart';
+import 'package:helmove/features/routes/presentation/pages/routes_page.dart';
 import 'package:helmove/features/addpost/presentation/pages/add_post_page.dart';
 import 'package:helmove/features/map/presentation/pages/map_page.dart';
 import 'package:helmove/features/map/presentation/providers/map_bloc.dart';
@@ -53,6 +57,8 @@ import 'package:helmove/features/settings/presentation/pages/my_garage_page.dart
 import 'package:helmove/features/ride_history/presentation/pages/ride_history_page.dart';
 import 'package:helmove/features/ride_history/presentation/pages/ride_detail_page.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
+import 'package:helmove/features/my_routes/presentation/pages/my_routes_page.dart';
+import 'package:helmove/features/live_share/presentation/pages/live_track_page.dart';
 import 'package:helmove/features/settings/presentation/pages/support/feedback_page.dart';
 import 'package:helmove/core/presentation/pages/web_view_page.dart';
 import 'package:helmove/features/settings/presentation/pages/blocked_users_page.dart';
@@ -295,6 +301,15 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
         builder: (context, state) => const RideHistoryPage(),
       ),
       GoRoute(
+        path: '/my-routes',
+        builder: (context, state) => const MyRoutesPage(),
+      ),
+      GoRoute(
+        path: '/track/:token',
+        builder: (context, state) =>
+            LiveTrackPage(token: state.pathParameters['token']!),
+      ),
+      GoRoute(
         path: '/ride-history/:id',
         builder: (context, state) {
           final ride = state.extra as RideEntity;
@@ -435,19 +450,42 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
               ),
             ],
           ),
-          // Şube 2: Keşfet (YENİLENDİ)
+          // Şube 2: Rotalar (paylaşılan rotalar — eski Keşfet'in yerine)
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/discover',
-                builder: (context, state) => const DiscoverPage(),
+                path: '/routes',
+                builder: (context, state) => BlocProvider(
+                  create: (_) => sl<RoutesFeedBloc>(),
+                  child: const RoutesPage(),
+                ),
                 routes: [
+                  // Kullanıcı arama (eski Keşfet'ten taşındı — aynı sayfa).
                   GoRoute(
-                    path: 'search',
+                    path: 'user-search',
                     builder: (context, state) => BlocProvider(
                       create: (context) => sl<DiscoverBloc>(),
                       child: const DiscoverSearchPage(),
                     ),
+                  ),
+                  // Rota detayı. extra: SharedRouteEntity (kapağı anında
+                  // çizmek için, opsiyonel — tam veri bloc ile gelir).
+                  GoRoute(
+                    path: ':routeId',
+                    builder: (context, state) {
+                      final id = int.tryParse(
+                            state.pathParameters['routeId'] ?? '',
+                          ) ??
+                          0;
+                      final summary = state.extra is SharedRouteEntity
+                          ? state.extra as SharedRouteEntity
+                          : null;
+                      return BlocProvider(
+                        create: (_) => sl<RouteDetailBloc>()
+                          ..add(RouteDetailRequested(id)),
+                        child: RouteDetailPage(routeId: id, summary: summary),
+                      );
+                    },
                   ),
                 ],
               ),

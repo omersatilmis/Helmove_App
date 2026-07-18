@@ -4112,6 +4112,12 @@ abstract class AppLocalizations {
   /// **'Discover'**
   String get bottomNavDiscover;
 
+  /// No description provided for @bottomNavRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Routes'**
+  String get bottomNavRoutes;
+
   /// No description provided for @bottomNavCommunication.
   ///
   /// In en, this message translates to:

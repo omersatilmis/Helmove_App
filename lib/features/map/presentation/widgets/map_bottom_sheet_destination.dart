@@ -13,6 +13,7 @@ class MapBottomSheetDestination extends StatelessWidget {
   final LocationEntity location;
   final bool isLoading;
   final bool canRoute;
+  final bool isRouting;
   final LocationEntity? startPoint;
   final LocationEntity? endPoint;
   final List<LocationEntity> stops;
@@ -23,6 +24,7 @@ class MapBottomSheetDestination extends StatelessWidget {
     required this.location,
     this.isLoading = false,
     required this.canRoute,
+    this.isRouting = false,
     this.startPoint,
     this.endPoint,
     this.stops = const [],
@@ -158,7 +160,7 @@ class MapBottomSheetDestination extends StatelessWidget {
               Expanded(
                 child: AppFrostedTextButton(
                   text: l10n.map_get_directions,
-                  onPressed: canRoute
+                  onPressed: (canRoute && !isRouting)
                       ? () => context.read<MapBloc>().add(MapRouteRequested())
                       : null,
                   height: 48,
@@ -183,10 +185,19 @@ class MapBottomSheetDestination extends StatelessWidget {
                       : theme.colorScheme.onSurfaceVariant.withValues(
                           alpha: 0.15,
                         ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(l10n.map_get_directions),
-                  ),
+                  child: isRouting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(l10n.map_get_directions),
+                        ),
                 ),
               ),
             ],
@@ -261,8 +272,9 @@ class MapBottomSheetDestination extends StatelessWidget {
   }
 
   bool _isSamePoint(LocationEntity a, LocationEntity b) {
-    return a.point.coordinates.lng == b.point.coordinates.lng &&
-        a.point.coordinates.lat == b.point.coordinates.lat;
+    const eps = 0.00001; // ~1 metre tolerans
+    return (a.point.coordinates.lng - b.point.coordinates.lng).abs() < eps &&
+        (a.point.coordinates.lat - b.point.coordinates.lat).abs() < eps;
   }
 
   String _buildLocationShareLink() {

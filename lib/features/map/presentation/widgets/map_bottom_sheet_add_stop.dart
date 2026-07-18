@@ -37,8 +37,8 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
   void _onFocusChange() {
     if (_focusNode.hasFocus) {
       final stateProvider = BottomSheetStateProvider.of(context);
-      if (stateProvider != null && stateProvider.snapIndex != 2) {
-        stateProvider.setSnapIndex(2);
+      if (stateProvider != null && stateProvider.snapIndex != 1) {
+        stateProvider.setSnapIndex(1);
       }
     }
   }
@@ -191,7 +191,7 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
                                     ),
                                   ),
                                   const Spacer(),
-                                  if (snapIndex == 2)
+                                  if (snapIndex >= 1)
                                     Icon(
                                       _isBusinessesExpanded
                                           ? Icons.expand_less

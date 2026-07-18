@@ -11,7 +11,10 @@ enum AppFeature {
   inAppNavigation(UserTier.pro),
 
   /// Advanced analytics/ride history
-  advancedStats(UserTier.pro);
+  advancedStats(UserTier.pro),
+
+  /// Sharing a live-location link so others can follow the ride on a map
+  liveLocationSharing(UserTier.plus);
 
   final UserTier minTier;
   const AppFeature(this.minTier);

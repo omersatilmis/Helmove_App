@@ -12,6 +12,13 @@ class RideEntity {
   final List<RidePoint> points;
   final String? polyline;
 
+  /// Backend'in rota geometrisinden ürettiği statik harita görseli
+  /// (Rotalarım kartlarının kapağı). Backend henüz döndürmüyorsa null.
+  final String? routeImageUrl;
+
+  /// Bu sürüş rota olarak paylaşıldıysa SharedRoute id'si (backend eklenince).
+  final int? sharedRouteId;
+
   const RideEntity({
     this.id,
     required this.title,
@@ -25,6 +32,8 @@ class RideEntity {
     this.endCity,
     this.points = const [],
     this.polyline,
+    this.routeImageUrl,
+    this.sharedRouteId,
   });
 
   Duration get duration => Duration(seconds: durationSeconds);

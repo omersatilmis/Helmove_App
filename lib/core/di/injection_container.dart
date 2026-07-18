@@ -52,6 +52,11 @@ import '../../features/discover/data/api/discover_api.dart';
 import '../../features/discover/data/datasources/discover_remote_datasource.dart';
 import '../../features/discover/data/repositories/discover_repository_impl.dart';
 import '../../features/discover/domain/repositories/discover_repository.dart';
+import '../../features/routes/data/api/routes_api.dart';
+import '../../features/routes/data/repositories/routes_repository_impl.dart';
+import '../../features/routes/domain/repositories/routes_repository.dart';
+import '../../features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
+import '../../features/routes/presentation/bloc/routes_feed/routes_feed_bloc.dart';
 
 import 'package:helmove/features/interaction/data/datasources/comment_remote_datasource.dart';
 import 'package:helmove/features/interaction/data/repositories/comment_repository_impl.dart';
@@ -157,6 +162,12 @@ import '../../features/group_ride/domain/usecases/get_nearby_group_rides_usecase
 import '../../features/group_ride/presentation/bloc/discover_rides/discover_rides_bloc.dart';
 import '../../features/group_ride/presentation/bloc/group_ride_bloc.dart';
 import '../../features/group_ride/presentation/live_ride/live_ride_controller.dart';
+import '../../features/roaming/data/api/roaming_api.dart';
+import '../../features/roaming/data/repositories/roaming_repository_impl.dart';
+import '../../features/roaming/domain/repositories/roaming_repository.dart';
+import '../../features/roaming/presentation/controller/roaming_controller.dart';
+import '../../features/live_share/data/api/live_share_api.dart';
+import '../../features/live_share/presentation/controller/live_share_controller.dart';
 import '../../features/attendance_management/domain/usecases/leave_group_ride_usecase.dart';
 import '../../features/attendance_management/domain/usecases/join_group_ride_usecase.dart';
 import '../../features/attendance_management/domain/usecases/approve_participant_usecase.dart';
@@ -302,6 +313,13 @@ import '../../features/ride_history/data/services/ride_recording_service_impl.da
 import '../../features/ride_history/domain/repositories/ride_repository.dart';
 import '../../features/ride_history/domain/services/ride_recording_service.dart';
 import '../../features/ride_history/presentation/providers/ride_history_provider.dart';
+
+// My Routes Feature
+import '../../features/my_routes/data/datasources/saved_route_local_datasource.dart';
+import '../../features/my_routes/data/datasources/saved_route_remote_datasource.dart';
+import '../../features/my_routes/data/repositories/saved_route_repository_impl.dart';
+import '../../features/my_routes/domain/repositories/saved_route_repository.dart';
+import '../../features/my_routes/presentation/providers/saved_route_provider.dart';
 
 final sl = GetIt.instance;
 bool _coreInitialized = false;
@@ -562,6 +580,24 @@ Future<void> resetOnLogout() async {
     sl.unregister<DiscoverApi>();
   }
 
+  // 6b. Routes Feature Resets
+  if (sl.isRegistered<RoutesRepository>()) {
+    sl.unregister<RoutesRepository>();
+  }
+  if (sl.isRegistered<RoutesApi>()) {
+    sl.unregister<RoutesApi>();
+  }
+  // Saved routes: provider main.dart'ta .value ile bağlı — unregister etme,
+  // önceki kullanıcının kayıtları bellekte kalmasın diye temizle.
+  if (sl.isRegistered<SavedRouteProvider>()) {
+    sl<SavedRouteProvider>().clear();
+  }
+  // Canlı konum paylaşımı: map_page.dart `late final` ile bağlı, unregister
+  // etme — aktif yayın varsa GPS/SignalR durumunu yerel olarak temizle.
+  if (sl.isRegistered<LiveShareController>()) {
+    sl<LiveShareController>().clear();
+  }
+
   // 7. Jots Feature Resets
   if (sl.isRegistered<JotsRemoteDataSource>()) {
     sl.unregister<JotsRemoteDataSource>();
@@ -714,6 +750,23 @@ void _registerCoreFeatureSingletons() {
   }
   if (!sl.isRegistered<RideHistoryProvider>()) {
     sl.registerLazySingleton(() => RideHistoryProvider(sl()));
+  }
+  if (!sl.isRegistered<SavedRouteLocalDatasource>()) {
+    sl.registerLazySingleton(() => SavedRouteLocalDatasource(sl()));
+  }
+  if (!sl.isRegistered<SavedRouteRemoteDatasource>()) {
+    sl.registerLazySingleton(() => SavedRouteRemoteDatasource(sl()));
+  }
+  if (!sl.isRegistered<SavedRouteRepository>()) {
+    sl.registerLazySingleton<SavedRouteRepository>(
+      () => SavedRouteRepositoryImpl(
+        sl<SavedRouteRemoteDatasource>(),
+        sl<SavedRouteLocalDatasource>(),
+      ),
+    );
+  }
+  if (!sl.isRegistered<SavedRouteProvider>()) {
+    sl.registerLazySingleton(() => SavedRouteProvider(sl()));
   }
 
   // Messages core path (only unread count path for startup badge fallback)
@@ -1276,6 +1329,22 @@ void _registerFeatureSingletons() {
         likePost: sl<LikePostUseCase>(),
       ),
     );
+  }
+
+  // Routes Feature (paylaşılan rotalar)
+  if (!sl.isRegistered<RoutesApi>()) {
+    sl.registerLazySingleton(() => RoutesApi(sl()));
+  }
+  if (!sl.isRegistered<RoutesRepository>()) {
+    sl.registerLazySingleton<RoutesRepository>(
+      () => RoutesRepositoryImpl(sl<RoutesApi>()),
+    );
+  }
+  if (!sl.isRegistered<RoutesFeedBloc>()) {
+    sl.registerFactory(() => RoutesFeedBloc(sl<RoutesRepository>()));
+  }
+  if (!sl.isRegistered<RouteDetailBloc>()) {
+    sl.registerFactory(() => RouteDetailBloc(sl<RoutesRepository>()));
   }
 
   // Media Feature
@@ -1916,6 +1985,34 @@ Future<void> initCore() async {
           sl<AuthLocalDataSource>(),
           sl<GroupRideRepository>(),
         ),
+      );
+    }
+    // --- Gezinti Modu (Roaming) ---
+    if (!sl.isRegistered<RoamingApi>()) {
+      sl.registerLazySingleton(() => RoamingApi(sl()));
+    }
+    if (!sl.isRegistered<RoamingRepository>()) {
+      sl.registerLazySingleton<RoamingRepository>(
+        () => RoamingRepositoryImpl(sl<RoamingApi>()),
+      );
+    }
+    if (!sl.isRegistered<RoamingController>()) {
+      sl.registerLazySingleton<RoamingController>(
+        () => RoamingController(
+          sl<SignalRService>(),
+          sl<AuthLocalDataSource>(),
+          sl<RoamingRepository>(),
+          sl<LiveRideController>(),
+        ),
+      );
+    }
+    // --- Canlı Konum Paylaşımı (Live Share — premium) ---
+    if (!sl.isRegistered<LiveShareApi>()) {
+      sl.registerLazySingleton(() => LiveShareApi(sl()));
+    }
+    if (!sl.isRegistered<LiveShareController>()) {
+      sl.registerLazySingleton<LiveShareController>(
+        () => LiveShareController(sl<SignalRService>(), sl<LiveShareApi>()),
       );
     }
     if (!sl.isRegistered<CreateGroupRideUseCase>()) {

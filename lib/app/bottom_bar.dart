@@ -8,13 +8,49 @@ import 'package:helmove/core/services/callkit_incoming_service.dart';
 import 'package:helmove/core/services/permissions_service.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/navigation_mode_notifier.dart';
+import 'package:helmove/core/utils/feed_fab_notifier.dart';
 import 'package:helmove/core/widgets/add_content_bottom_sheet.dart';
+import 'package:helmove/core/widgets/quick_actions_bottom_sheet.dart';
 import 'package:helmove/features/drawer/app_drawer.dart';
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_bloc.dart';
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_event.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
 final GlobalKey<ScaffoldState> mainScaffoldKey = GlobalKey<ScaffoldState>();
+
+/// Feed sayfasına ait FAB — dış Scaffold'da render edilir, böylece
+/// NavigationBar'ın üzerinde doğal olarak konumlanır.
+class _HomeFeedFab extends StatelessWidget {
+  final int currentBranchIndex;
+  const _HomeFeedFab({required this.currentBranchIndex});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: feedFabVisibleNotifier,
+      builder: (context, feedVisible, _) {
+        final show = currentBranchIndex == 0 && feedVisible;
+        return AnimatedSlide(
+          offset: show ? Offset.zero : const Offset(0, 2.5),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeInOutCubic,
+          child: AnimatedOpacity(
+            opacity: show ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 220),
+            child: GestureDetector(
+              onTap: show ? () => AddContentBottomSheet.show(context) : null,
+              child: Image.asset(
+                'assets/icons/ic_add2.png',
+                width: 54,
+                height: 54,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 class BottomBarWrapper extends StatelessWidget {
   static bool _communicationPermissionsBootstrapped = false;
@@ -120,6 +156,10 @@ class BottomBarWrapper extends StatelessWidget {
       extendBody: true,
       drawer: const AppDrawer(),
       body: navigationShell,
+      floatingActionButton: _HomeFeedFab(
+        currentBranchIndex: navigationShell.currentIndex,
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: (isNavigating && navigationShell.currentIndex == 2) ? null : NavigationBarTheme(
         data: NavigationBarThemeData(
           indicatorColor: Colors.transparent,
@@ -150,7 +190,7 @@ class BottomBarWrapper extends StatelessWidget {
               labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
               onDestinationSelected: (index) async {
                 if (index == 2) {
-                  AddContentBottomSheet.show(context);
+                  QuickActionsBottomSheet.show(context);
                   return;
                 }
 
@@ -189,6 +229,11 @@ class BottomBarWrapper extends StatelessWidget {
                   shellIndex--;
                 }
 
+                // Homepage'e dönünce FAB'ı tekrar göster
+                if (shellIndex == 0) {
+                  feedFabVisibleNotifier.value = true;
+                }
+
                 navigationShell.goBranch(
                   shellIndex,
                   initialLocation: shellIndex == navigationShell.currentIndex,
@@ -219,13 +264,14 @@ class BottomBarWrapper extends StatelessWidget {
                     width: iconSizeSelected,
                     height: iconSizeSelected,
                   ),
-                  label: l10n.bottomNavDiscover,
+                  label: l10n.bottomNavRoutes,
                 ),
                 NavigationDestination(
                   icon: Image.asset(
-                    'assets/icons/ic_add2.png',
+                    'assets/icons/ic_community.png',
                     width: addIconSize,
                     height: addIconSize,
+                    color: theme.colorScheme.primary,
                   ),
                   label: l10n.add,
                 ),

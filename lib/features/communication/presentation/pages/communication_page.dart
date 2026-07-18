@@ -687,8 +687,6 @@ class _CommunicationPageState extends State<CommunicationPage> {
                           SizedBox(height: isCompact ? 12 : 14),
                         ],
                         const ActiveSessionCard(),
-                        SizedBox(height: sectionSpacing),
-                        _buildDiscoverEntry(context, colorScheme),
                         SizedBox(height: isCompact ? 84 : 100),
                       ],
                     ),
@@ -698,49 +696,6 @@ class _CommunicationPageState extends State<CommunicationPage> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDiscoverEntry(BuildContext context, ColorScheme colorScheme) {
-    return InkWell(
-      onTap: () => context.push('/communication/discover'),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colorScheme.primary.withValues(alpha: 0.2)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.explore_rounded, color: colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Grup Turlarını Keşfet',
-                    style: AppTextStyles.regular.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Yakındaki ve yaklaşan turları ara',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: colorScheme.onSurfaceVariant),
-          ],
         ),
       ),
     );

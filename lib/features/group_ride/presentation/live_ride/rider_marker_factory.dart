@@ -16,7 +16,9 @@ class RiderMarkerFactory {
 
   static final Map<String, Uint8List> _avatarCache = {};
   static final Map<String, Uint8List> _arrowCache = {};
-  static final Map<String, ui.Image> _imageCache = {};
+  // Profil fotoğrafları Uint8List olarak saklanır; ui.Image dispose gerektirdiğinden
+  // kullanımdan sonra hemen dispose edilir, cache'e ham bytes tutulur.
+  static final Map<String, Uint8List> _imageCache = {};
 
   static const double _logicalSize = 54.0;
   static const double _dpr = 3.0;
@@ -60,7 +62,12 @@ class RiderMarkerFactory {
 
     ui.Image? image;
     if (photoUrl != null && photoUrl.trim().isNotEmpty) {
-      image = await _loadImage(photoUrl);
+      final imgBytes = await _loadImageBytes(photoUrl);
+      if (imgBytes != null) {
+        final codec = await ui.instantiateImageCodec(imgBytes);
+        final frame = await codec.getNextFrame();
+        image = frame.image;
+      }
     }
 
     if (image != null) {
@@ -77,6 +84,7 @@ class RiderMarkerFactory {
       final dst = Rect.fromCircle(center: center, radius: innerRadius);
       canvas.drawImageRect(image, src, _fitCover(src, dst), Paint());
       canvas.restore();
+      image.dispose();
     } else {
       // Baş harf fallback — isimden türetilmiş arka plan rengi
       final bg = _colorFromName(displayName);
@@ -143,7 +151,7 @@ class RiderMarkerFactory {
 
   // ── helpers ──────────────────────────────────────────────────────────────────
 
-  static Future<ui.Image?> _loadImage(String url) async {
+  static Future<Uint8List?> _loadImageBytes(String url) async {
     final cached = _imageCache[url];
     if (cached != null) return cached;
     try {
@@ -159,10 +167,9 @@ class RiderMarkerFactory {
         builder.add(chunk);
       }
       client.close();
-      final codec = await ui.instantiateImageCodec(builder.toBytes());
-      final frame = await codec.getNextFrame();
-      _imageCache[url] = frame.image;
-      return frame.image;
+      final bytes = builder.toBytes();
+      _imageCache[url] = bytes;
+      return bytes;
     } catch (_) {
       return null;
     }

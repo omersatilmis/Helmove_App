@@ -14,6 +14,8 @@ class RideModel extends RideEntity {
     super.endCity,
     super.points,
     super.polyline,
+    super.routeImageUrl,
+    super.sharedRouteId,
   });
 
   factory RideModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +34,8 @@ class RideModel extends RideEntity {
       startCity: json['startCity'] as String?,
       endCity: json['endCity'] as String?,
       polyline: json['polyline'] as String?,
+      routeImageUrl: json['routeImageUrl'] as String?,
+      sharedRouteId: (json['sharedRouteId'] as num?)?.toInt(),
       points: rawPoints
           .map((p) {
             final map = p as Map<String, dynamic>;

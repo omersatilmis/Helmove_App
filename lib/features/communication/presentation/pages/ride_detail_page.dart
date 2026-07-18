@@ -113,39 +113,177 @@ class _CoverAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final url = imageUrl;
+    final hasImage = url != null && url.isNotEmpty;
+
+    final background = hasImage
+        ? GestureDetector(
+            onTap: () => _openFullScreen(context, url!),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CachedNetworkImage(
+                  imageUrl: url!
+                      .toMapboxStaticSize(width: 800, height: 420)
+                      .toAbsoluteImageUrl(),
+                  fit: BoxFit.cover,
+                  placeholder: (_, _) =>
+                      Container(color: colorScheme.surfaceContainerHighest),
+                  errorWidget: (_, _, _) => Container(
+                    color: colorScheme.surfaceContainerHighest,
+                    child: Icon(
+                      Icons.motorcycle_rounded,
+                      size: 64,
+                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+                // Tıklanabilir olduğunu hissettiren hafif gradient + ikon
+                Positioned(
+                  right: 10,
+                  bottom: 10,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.open_in_full_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        : Container(
+            color: colorScheme.surfaceContainerHighest,
+            child: Icon(
+              Icons.motorcycle_rounded,
+              size: 64,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+            ),
+          );
+
     return SliverAppBar(
       pinned: true,
       expandedHeight: 200,
       backgroundColor: colorScheme.surface,
-      flexibleSpace: FlexibleSpaceBar(
-        background: (url == null || url.isEmpty)
-            ? Container(
-                color: colorScheme.surfaceContainerHighest,
-                child: Icon(
-                  Icons.motorcycle_rounded,
-                  size: 64,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+      flexibleSpace: FlexibleSpaceBar(background: background),
+    );
+  }
+
+  void _openFullScreen(BuildContext context, String url) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        transitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (_, animation, __) => FadeTransition(
+          opacity: animation,
+          child: _FullScreenRouteMap(imageUrl: url),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tam ekran rota haritası görüntüleyici
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _FullScreenRouteMap extends StatelessWidget {
+  final String imageUrl;
+  const _FullScreenRouteMap({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    // Tam ekran için Mapbox'ın izin verdiği en yüksek çözünürlüğe çık (1280px).
+    final hiResUrl = imageUrl
+        .toMapboxStaticSize(width: 1280, height: 640)
+        .toAbsoluteImageUrl();
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Zoom + pan
+          InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 6.0,
+            child: Center(
+              child: CachedNetworkImage(
+                imageUrl: hiResUrl,
+                fit: BoxFit.contain,
+                placeholder: (_, _) => const Center(
+                  child: CircularProgressIndicator(color: Colors.white54),
                 ),
-              )
-            : CachedNetworkImage(
-                // Kapak tam genişlik + 200px: kart için üretilen küçük Mapbox
-                // görüntüsü burada bulanık/zoomlu görünmesin diye boyut segmenti
-                // detay kapağına uygun (yaklaşık 2:1) yüksek çözünürlüğe çıkarılır.
-                imageUrl: url
-                    .toMapboxStaticSize(width: 800, height: 420)
-                    .toAbsoluteImageUrl(),
-                fit: BoxFit.cover,
-                placeholder: (_, _) =>
-                    Container(color: colorScheme.surfaceContainerHighest),
-                errorWidget: (_, _, _) => Container(
-                  color: colorScheme.surfaceContainerHighest,
-                  child: Icon(
-                    Icons.motorcycle_rounded,
-                    size: 64,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                errorWidget: (_, _, _) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white38,
+                  size: 64,
+                ),
+              ),
+            ),
+          ),
+          // Geri butonu
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
                   ),
                 ),
               ),
+            ),
+          ),
+          // Alt bilgi etiketi
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.pinch_rounded, color: Colors.white60, size: 14),
+                      SizedBox(width: 6),
+                      Text(
+                        'Yakınlaştırmak için sıkıştır',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

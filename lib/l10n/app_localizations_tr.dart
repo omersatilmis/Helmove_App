@@ -2130,6 +2130,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get bottomNavDiscover => 'Keşfet';
 
   @override
+  String get bottomNavRoutes => 'Rotalar';
+
+  @override
   String get bottomNavCommunication => 'İletişim';
 
   @override

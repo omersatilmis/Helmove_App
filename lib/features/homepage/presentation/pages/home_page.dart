@@ -9,6 +9,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 
 import 'package:helmove/app/bottom_bar.dart';
+import 'package:helmove/core/utils/feed_fab_notifier.dart';
 import 'package:helmove/core/widgets/app_background.dart';
 import 'package:helmove/core/di/injection_container.dart' as di;
 import 'package:helmove/features/auth/data/datasources/auth_local_data_source.dart'
@@ -462,9 +463,20 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
           isDark: isDark,
           colorScheme: colorScheme,
         ),
-        body: _isHomeBootstrapSettled
-            ? const HomeFeedTabs()
-            : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        body: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) {
+            final delta = n.scrollDelta ?? 0;
+            if (delta > 3 && feedFabVisibleNotifier.value) {
+              feedFabVisibleNotifier.value = false;
+            } else if (delta < -3 && !feedFabVisibleNotifier.value) {
+              feedFabVisibleNotifier.value = true;
+            }
+            return false;
+          },
+          child: _isHomeBootstrapSettled
+              ? const HomeFeedTabs()
+              : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
       ),
     );
   }

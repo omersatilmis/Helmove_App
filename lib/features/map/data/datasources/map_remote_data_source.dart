@@ -45,6 +45,7 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
     _ensureToken();
     try {
       final queryParams = <String, dynamic>{
+        'q': trimmed,
         'limit': 1,
         'language': MapboxConfig.language,
       };
@@ -55,7 +56,7 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
       }
 
       final response = await dio.get(
-        '/geocoding/v5/mapbox.places/${Uri.encodeComponent(trimmed)}.json',
+        '/search/geocode/v6/forward',
         queryParameters: queryParams,
       );
       final data = response.data;
@@ -92,8 +93,8 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
     _ensureToken();
     try {
       final queryParams = <String, dynamic>{
+        'q': trimmed,
         'limit': limit,
-        'autocomplete': true,
         'language': MapboxConfig.language,
       };
 
@@ -113,7 +114,7 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
       }
 
       final response = await dio.get(
-        '/geocoding/v5/mapbox.places/${Uri.encodeComponent(trimmed)}.json',
+        '/search/geocode/v6/forward',
         queryParameters: queryParams,
       );
       final data = response.data;
@@ -145,6 +146,8 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
     try {
       final coords = point.coordinates;
       final queryParams = <String, dynamic>{
+        'longitude': coords.lng,
+        'latitude': coords.lat,
         'limit': 1,
         'language': MapboxConfig.language,
       };
@@ -154,7 +157,7 @@ class MapRemoteDataSourceImpl implements MapRemoteDataSource {
       }
 
       final response = await dio.get(
-        '/geocoding/v5/mapbox.places/${coords.lng},${coords.lat}.json',
+        '/search/geocode/v6/reverse',
         queryParameters: queryParams,
       );
       final data = response.data;

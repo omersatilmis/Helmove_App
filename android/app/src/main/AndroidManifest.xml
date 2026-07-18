@@ -58,6 +58,22 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="helmove"/>
             </intent-filter>
+            <!-- App Links: https://api.helmove.com/track/{token} doğrudan uygulamayı açar
+                 (doğrulama için sunucu /.well-known/assetlinks.json yayınlar). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"
+                      android:host="api.helmove.com"
+                      android:pathPrefix="/track"/>
+            </intent-filter>
+            <!-- Flutter'ın built-in deep linking'i kapalı: URI'ler yalnızca app_links
+                 üzerinden işlenir. Açık kalırsa helmove://track/{token} doğrudan
+                 GoRouter'a düşer ve "no routes for location" hatası üretir. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
         </activity>
         
         <!--

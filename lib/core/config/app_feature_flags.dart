@@ -38,4 +38,8 @@ class AppFeatureFlags {
 
   // Messaging
   static const bool showMoreButton= false;
+
+  // Gezinti Modu (Roaming) — kod duruyor, arka plana alındı. Tekrar
+  // etkinleştirmek için true yap.
+  static const bool showRoamingMode = false;
 }

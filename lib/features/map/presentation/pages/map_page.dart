@@ -11,6 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/core/config/app_feature_flags.dart';
 import 'package:helmove/core/services/deep_link_store.dart';
+import 'package:helmove/core/enums/user_tier.dart';
+import 'package:helmove/core/utils/tier_limits.dart';
+import 'package:helmove/core/widgets/tier_upsell_sheet.dart';
+import 'package:share_plus/share_plus.dart' as share_plus;
 import '../../config/mapbox_config.dart';
 import '../../domain/entities/location_entity.dart';
 import '../../domain/entities/route_entity.dart';
@@ -18,10 +22,12 @@ import '../providers/map_bloc.dart';
 import '../providers/map_event.dart';
 import '../models/route_planner_args.dart';
 import '../models/route_plan_result.dart';
+import '../models/map_style_type.dart';
 import '../widgets/map_search_bar.dart';
 import '../widgets/map_bottom_sheet.dart';
 import '../widgets/route_poi_panel.dart';
 import '../widgets/navigation_overlay.dart';
+import '../widgets/map_settings_sheet.dart';
 import '../../../ride_history/domain/entities/ride_entity.dart';
 import '../../../ride_history/domain/repositories/ride_repository.dart';
 import '../../../ride_history/domain/services/ride_recording_service.dart';
@@ -30,6 +36,14 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/utils/polyline_codec.dart';
 import '../../../group_ride/presentation/live_ride/live_ride_controller.dart';
 import '../../../group_ride/presentation/live_ride/rider_marker_factory.dart';
+import '../../../roaming/presentation/controller/roaming_controller.dart';
+import '../../../roaming/presentation/map/roaming_map_layer.dart';
+import '../../../roaming/presentation/widgets/roam_mode_panel.dart';
+import '../../../routes/presentation/widgets/share_route_sheet.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../live_share/presentation/controller/live_share_controller.dart';
+import '../../../../core/utils/free_ride_notifier.dart';
+import '../../../../core/utils/map_route_preload_notifier.dart';
 
 class MapPage extends StatefulWidget {
   /// null ise normal harita sekmesi. Dolu ise [RoutePlannerArgs] ile "planlama
@@ -49,6 +63,12 @@ class _MapPageState extends State<MapPage> {
   static const String _dayStyleUri = 'mapbox://styles/mapbox/navigation-day-v1';
   static const String _nightStyleUri =
       'mapbox://styles/mapbox/navigation-night-v1';
+  // Modern stiller: 3D bina + dinamik ışık (lightPreset), tek URI — gündüz/gece
+  // geçişi stil reload gerektirmeden setStyleImportConfigProperty ile yapılır.
+  static const String _standardStyleUri = 'mapbox://styles/mapbox/standard';
+  static const String _standardSatelliteStyleUri =
+      'mapbox://styles/mapbox/standard-satellite';
+  static const String _prefsMapStyleType = 'map.styleType';
   static const int _diskQuotaBytes = 200 * 1024 * 1024;
   static const int _prefetchLowResDelta = 2;
   static const int _prefetchNormalDelta = 0;
@@ -111,6 +131,13 @@ class _MapPageState extends State<MapPage> {
   static const double _riderIconSize = 1 / 3.0;
   static const double _riderArrowOrbit = 30.0; // px, avatar çevresi
 
+  // Gezinti modu (yakındaki sürücüler)
+  late final RoamingController _roaming = sl<RoamingController>();
+  late final RoamingMapLayer _roamLayer = RoamingMapLayer(_roaming);
+
+  // Canlı Konum Paylaşımı (premium) — yayıncı taraf
+  late final LiveShareController _liveShare = sl<LiveShareController>();
+
   // Default Center: Istanbul / Turkey (longitude, latitude)
   final Point _defaultCenter = Point(coordinates: Position(28.9784, 41.0082));
   bool _didInitialGpsCenter = false;
@@ -122,6 +149,9 @@ class _MapPageState extends State<MapPage> {
   late final String _initialStyleUri;
   String? _currentStyleUri;
   bool _styleInitialized = false;
+  // Kullanıcının seçtiği harita türü (Modern/Uydu/Navigasyon) — kalıcı,
+  // SharedPreferences'tan async yüklenir (varsayılan: modern).
+  MapStyleType _mapStyleType = MapStyleType.modern;
 
   static const _prefsLastLat = 'map.last_camera.lat';
   static const _prefsLastLng = 'map.last_camera.lng';
@@ -137,8 +167,16 @@ class _MapPageState extends State<MapPage> {
     return brightness == Brightness.dark;
   }
 
-  String _resolveStyleUri() =>
-      _isDarkMode() ? _nightStyleUri : _dayStyleUri;
+  String _resolveStyleUri() {
+    switch (_mapStyleType) {
+      case MapStyleType.modern:
+        return _standardStyleUri;
+      case MapStyleType.satellite:
+        return _standardSatelliteStyleUri;
+      case MapStyleType.navigation:
+        return _isDarkMode() ? _nightStyleUri : _dayStyleUri;
+    }
+  }
 
   /// Planlama modu mu? (grup sürüşü rota planlayıcı olarak açıldıysa)
   bool get _isPlanning => widget.plannerArgs != null;
@@ -154,6 +192,7 @@ class _MapPageState extends State<MapPage> {
     MapboxMapsOptions.setTileStoreUsageMode(TileStoreUsageMode.READ_AND_UPDATE);
     _currentStyleUri = _resolveStyleUri();
     _initialStyleUri = _currentStyleUri!;
+    unawaited(_loadMapStyleType());
     _themeProvider.addListener(_onThemeChanged);
     _initTileStore();
     _initStylePack();
@@ -169,7 +208,46 @@ class _MapPageState extends State<MapPage> {
       _attachDeepLinkListener();
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkRideRecovery());
       _liveRide.addListener(_onLiveRideChanged);
+      if (AppFeatureFlags.showRoamingMode) {
+        _roaming.addListener(_onRoamingChanged);
+      }
+      _liveShare.addListener(_onLiveShareChanged);
+      // Rotalar sekmesindeki "Sürüşe Başla" isteği (haritaya geçişle gelir).
+      freeRideRequestNotifier.addListener(_onFreeRideRequested);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onFreeRideRequested());
+      // Rotalarım'daki "Haritada Aç" isteği — start/end önceden dolu.
+      mapRoutePreloadNotifier.addListener(_onRoutePreloadRequested);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onRoutePreloadRequested(),
+      );
     }
+  }
+
+  /// Rotalar sekmesinden gelen serbest sürüş kaydı isteğini işler.
+  void _onFreeRideRequested() {
+    if (!mounted || _isPlanning) return;
+    if (!freeRideRequestNotifier.value) return;
+    freeRideRequestNotifier.value = false;
+    context.read<MapBloc>().add(MapStartFreeRide());
+  }
+
+  /// Rotalarım'dan gelen "Haritada Aç" isteğini işler — planlama moduna
+  /// girmeden normal haritada rotayı yükler, böylece gerçek "Başlat" butonu
+  /// (navigasyon) görünür kalır.
+  void _onRoutePreloadRequested() {
+    if (!mounted || _isPlanning) return;
+    final args = mapRoutePreloadNotifier.value;
+    if (args == null || args.start == null || args.end == null) return;
+    mapRoutePreloadNotifier.value = null;
+    final bloc = context.read<MapBloc>();
+    bloc.add(MapClearRoutingRequested());
+    bloc.add(
+      MapSharedRouteLoaded(
+        start: args.start!,
+        end: args.end!,
+        stops: args.stops,
+      ),
+    );
   }
 
   @override
@@ -189,7 +267,46 @@ class _MapPageState extends State<MapPage> {
       // MapWidget.styleUri reactive değil — stili manuel reload et.
       unawaited(_mapboxMap?.loadStyleURI(resolved) ?? Future.value());
       setState(() {}); // FAB ikonu (gündüz/gece) güncellensin
+    } else if (_mapStyleType != MapStyleType.navigation) {
+      // Modern/Uydu tek URI kullanır — gündüz/gece geçişi tam reload
+      // gerektirmez, sadece ışık presetini güncelleriz.
+      unawaited(_applyLightPreset());
     }
+  }
+
+  /// Mapbox Standard/Standard-Satellite'in dinamik ışıklandırması —
+  /// `navigation-day/night-v1` gibi ayrı URI gerektirmez.
+  Future<void> _applyLightPreset() async {
+    final mapboxMap = _mapboxMap;
+    if (mapboxMap == null) return;
+    try {
+      await mapboxMap.style.setStyleImportConfigProperty(
+        'basemap',
+        'lightPreset',
+        _isDarkMode() ? 'night' : 'day',
+      );
+    } catch (_) {
+      // Stil henüz "basemap" import'unu yüklememiş olabilir — sessizce geç.
+    }
+  }
+
+  Future<void> _loadMapStyleType() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final saved = MapStyleType.fromName(prefs.getString(_prefsMapStyleType));
+    if (saved == _mapStyleType) return;
+    _mapStyleType = saved;
+    _maybeUpdateMapStyle();
+  }
+
+  /// Harita ayarları sheet'inden çağrılır — seçimi kalıcılaştırır ve haritayı
+  /// günceller.
+  Future<void> _applyMapStyleType(MapStyleType type) async {
+    if (type == _mapStyleType) return;
+    setState(() => _mapStyleType = type);
+    _maybeUpdateMapStyle();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsMapStyleType, type.name);
   }
 
   Future<void> _resolveInitialCamera() async {
@@ -286,6 +403,15 @@ class _MapPageState extends State<MapPage> {
     _deepLinkSub?.cancel();
     _recordingSub?.cancel();
     _liveRide.removeListener(_onLiveRideChanged);
+    if (AppFeatureFlags.showRoamingMode) {
+      _roaming.removeListener(_onRoamingChanged);
+    }
+    _liveShare.removeListener(_onLiveShareChanged);
+    freeRideRequestNotifier.removeListener(_onFreeRideRequested);
+    mapRoutePreloadNotifier.removeListener(_onRoutePreloadRequested);
+    _toastTimer?.cancel();
+    _toastEntry?.remove();
+    _toastEntry = null;
     super.dispose();
   }
 
@@ -409,7 +535,13 @@ class _MapPageState extends State<MapPage> {
 
   void _onMapLoaded(MapLoadedEventData _) {
     _mapboxMap?.setPrefetchZoomDelta(_prefetchNormalDelta);
-    unawaited(_disable3dBuildings());
+    // Navigasyon stilinde 3D bina kapatılır (yüksek kontrast); Modern/Uydu
+    // stillerin 3D binası korunur, onun yerine ışık presetini uygularız.
+    if (_mapStyleType == MapStyleType.navigation) {
+      unawaited(_disable3dBuildings());
+    } else {
+      unawaited(_applyLightPreset());
+    }
     unawaited(_setupMotorcyclePuck());
     if (!_didInitialGpsCenter) {
       _didInitialGpsCenter = true;
@@ -418,15 +550,20 @@ class _MapPageState extends State<MapPage> {
   }
 
   // Stil her yüklendiğinde tetiklenir. İlk yüklemeyi onMapCreated/onMapLoaded
-  // hallediyor; sonraki yüklemeler (gündüz/gece geçişi) annotation manager'ları
-  // ve puck'ı sıfırlar — bu yüzden yeniden kurup mevcut rotayı tekrar çiziyoruz.
+  // hallediyor; sonraki yüklemeler (gündüz/gece geçişi, map type değişimi)
+  // annotation manager'ları ve puck'ı sıfırlar — bu yüzden yeniden kurup
+  // mevcut rotayı tekrar çiziyoruz.
   Future<void> _onStyleLoaded(StyleLoadedEventData _) async {
     if (!_styleInitialized) {
       _styleInitialized = true;
       return;
     }
     await _initAnnotationManagers();
-    await _disable3dBuildings();
+    if (_mapStyleType == MapStyleType.navigation) {
+      await _disable3dBuildings();
+    } else {
+      unawaited(_applyLightPreset());
+    }
     await _setupMotorcyclePuck();
     _renderCurrentState();
   }
@@ -452,6 +589,21 @@ class _MapPageState extends State<MapPage> {
     if (!mounted) return;
     _scheduleLiveRideRender();
     setState(() {}); // overlay (sürücü sayısı, paylaşım toggle) tazelensin
+  }
+
+  // ── Gezinti modu (yakındaki sürücüler) ─────────────────────────────────────
+
+  void _onRoamingChanged() {
+    if (!mounted) return;
+    _roamLayer.scheduleRender();
+    setState(() {}); // panel (sürücü sayısı, durum) tazelensin
+  }
+
+  // ── Canlı Konum Paylaşımı (premium) ────────────────────────────────────────
+
+  void _onLiveShareChanged() {
+    if (!mounted) return;
+    setState(() {}); // "canlı yayında" rozeti tazelensin
   }
 
   /// Eşzamanlı render'ları serileştirir: bir render sürerken gelen istekler
@@ -764,6 +916,10 @@ class _MapPageState extends State<MapPage> {
     _lastSharedRouteGeometry = null;
     // Harita zaten aktif bir grup sürüşüyle açıldıysa canlı katmanı çiz.
     if (_liveRide.isActive) _scheduleLiveRideRender();
+    // Gezinti modu katmanı (kendi render'ını attach içinde tetikler).
+    if (AppFeatureFlags.showRoamingMode && !_isPlanning) {
+      await _roamLayer.attach(mapboxMap);
+    }
   }
 
   Future<void> _onMapTap(MapContentGestureContext gestureContext) async {
@@ -1571,11 +1727,69 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  // ── Harita içi bildirim (toast) ────────────────────────────────────────────
+  // SnackBar kullanılmıyor: harita sekmesi iç içe Scaffold + extendBody
+  // kombinasyonunda floating SnackBar alt menüden kopuk, ekranın ortasına
+  // yakın beliriyordu. Bu toast her zaman alt menünün hemen üstüne çizilir.
+  OverlayEntry? _toastEntry;
+  Timer? _toastTimer;
+
   void _showSnackBar(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    _toastTimer?.cancel();
+    _toastEntry?.remove();
+    _toastEntry = null;
+
+    final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
+    // Alt navigasyon barının gerçek yüksekliği (bottom_bar.dart navBarHeight
+    // ile aynı formül) — extendBody yüzünden safe-area'dan okunamıyor.
+    final scale = (media.size.width / 390).clamp(0.85, 1.2);
+    final navBarHeight = (50.0 * scale) +
+        (media.viewPadding.bottom > 0 ? media.viewPadding.bottom : 14.0);
+
+    final entry = OverlayEntry(
+      builder: (context) => Positioned(
+        left: 16,
+        right: 16,
+        bottom: navBarHeight + 12,
+        child: IgnorePointer(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, (1 - t) * 16),
+                child: child,
+              ),
+            ),
+            child: Material(
+              color: theme.colorScheme.inverseSurface,
+              borderRadius: BorderRadius.circular(12),
+              elevation: 6,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onInverseSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
+    _toastEntry = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      entry.remove();
+      if (_toastEntry == entry) _toastEntry = null;
+    });
   }
 
   // ── Motorcycle puck ─────────────────────────────────────────────────────────
@@ -1878,6 +2092,45 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
+  Widget _buildLiveShareBadge(ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFF2193b0).withValues(alpha: 0.4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFF2193b0),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Canlı yayında',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _checkRideRecovery() async {
     if (!mounted) return;
     final service = sl<RideRecordingService>();
@@ -1943,8 +2196,75 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  void _onLayersPressed() {
-    _showSnackBar(AppLocalizations.of(context)!.map_layers_coming_soon);
+  void _onMapSettingsPressed() {
+    MapSettingsSheet.show(
+      context,
+      currentType: _mapStyleType,
+      onTypeSelected: (type) => unawaited(_applyMapStyleType(type)),
+      isDarkMode: _isDarkMode(),
+      onDarkModeChanged: _setDarkMode,
+      liveShareSection: _buildLiveShareSection(),
+    );
+  }
+
+  Widget _buildLiveShareSection() {
+    return AnimatedBuilder(
+      animation: _liveShare,
+      builder: (rowContext, _) {
+        final isSharing = _liveShare.isSharing;
+        return LiveShareOption(
+          isSharing: isSharing,
+          onTap: () {
+            Navigator.of(rowContext).maybePop();
+            unawaited(_toggleLiveShare());
+          },
+        );
+      },
+    );
+  }
+
+  /// "Canlı konumumu paylaş" — premium (Plus+). Aktifse durdurur; değilse
+  /// tier kontrolü yapıp başlatır ve `helmove://track/{token}` linkini
+  /// paylaşım sheet'iyle gönderir.
+  Future<void> _toggleLiveShare() async {
+    if (_liveShare.isSharing) {
+      await _liveShare.stop();
+      if (mounted) _showSnackBar('Canlı konum paylaşımı durduruldu.');
+      return;
+    }
+
+    final tier = context.read<AuthProvider>().currentUser?.tier ?? UserTier.free;
+    if (!TierLimits.canShareLiveLocation(tier)) {
+      if (!mounted) return;
+      TierUpsellSheet.show(
+        context,
+        requiredTier: UserTier.plus,
+        featureTitle: 'Canlı konum paylaşımı Plus üyelere özel',
+        featureDescription:
+            'Sürüşünü linkle paylaşıp arkadaşlarının canlı takip etmesi için Plus üyeliğe geçmen gerekiyor.',
+        icon: Icons.share_location_rounded,
+      );
+      return;
+    }
+
+    await ensureCommunicationRuntimeStarted();
+    final ok = await _liveShare.start();
+    if (!mounted) return;
+    if (ok) {
+      final link = _liveShare.shareLink;
+      if (link != null) {
+        unawaited(
+          share_plus.SharePlus.instance.share(
+            share_plus.ShareParams(uri: Uri.parse(link)),
+          ),
+        );
+      }
+      _showSnackBar('Canlı konum paylaşımı başladı — iyi sürüşler!');
+    } else {
+      _showSnackBar(
+        'Canlı konum paylaşımı başlatılamadı. Bağlantını ve konum ayarlarını kontrol et.',
+      );
+    }
   }
 
   @override
@@ -1971,12 +2291,36 @@ class _MapPageState extends State<MapPage> {
             previous.routePois != current.routePois ||
             previous.selectedPoiIndex != current.selectedPoiIndex ||
             previous.isNavigating != current.isNavigating ||
+            previous.isFreeRiding != current.isFreeRiding ||
             previous.rideSaved != current.rideSaved,
         listener: (context, state) {
           if (state.rideSaved != null) {
-            _showSnackBar(
-              state.rideSaved! ? 'Sürüş kaydedildi.' : 'Sürüş kaydedilemedi.',
-            );
+            final savedRide = state.lastSavedRide;
+            if (state.rideSaved! && savedRide != null && savedRide.id != null) {
+              // Kayıt başarılı → rotayı paylaşma prompt'u.
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('Sürüş kaydedildi. Rotanı paylaşmak ister misin?'),
+                  duration: const Duration(seconds: 6),
+                  action: SnackBarAction(
+                    label: 'Paylaş',
+                    onPressed: () async {
+                      final route = await ShareRouteSheet.show(
+                        context,
+                        ride: savedRide,
+                      );
+                      if (route != null && mounted) {
+                        _showSnackBar('Rotan paylaşıldı!');
+                      }
+                    },
+                  ),
+                ),
+              );
+            } else {
+              _showSnackBar(
+                state.rideSaved! ? 'Sürüş kaydedildi.' : 'Sürüş kaydedilemedi.',
+              );
+            }
             context.read<MapBloc>().add(MapRideSaveAcknowledged());
           }
 
@@ -2022,16 +2366,19 @@ class _MapPageState extends State<MapPage> {
             _focusOnPoi(state.routePois[state.selectedPoiIndex!]);
           }
 
-          if (state.isNavigating) {
+          // Trail çizimi hem navigasyonda hem serbest sürüş kaydında aktif.
+          if (state.isNavigating || state.isFreeRiding) {
             _startRecordingSubscription(context.read<MapBloc>());
           } else {
             _stopRecordingSubscription();
           }
         },
         buildWhen: (previous, current) =>
-            previous.isNavigating != current.isNavigating,
+            previous.isNavigating != current.isNavigating ||
+            previous.isFreeRiding != current.isFreeRiding,
         builder: (context, state) {
           final isNavigating = state.isNavigating;
+          final isFreeRiding = state.isFreeRiding;
           return Stack(
             children: [
               Positioned.fill(
@@ -2099,11 +2446,45 @@ class _MapPageState extends State<MapPage> {
                   child: _buildLiveRidePanel(theme, context),
                 ),
 
+              // Gezinti modu paneli — live ride aktifken roaming askıda
+              // olduğundan iki panel çakışmaz.
+              if (AppFeatureFlags.showRoamingMode &&
+                  !isNavigating &&
+                  !_isPlanning &&
+                  _roaming.isActive &&
+                  !_liveRide.isActive)
+                Positioned(
+                  left: 16,
+                  top: topSafe + 12 + 52 + 16,
+                  child: RoamModePanel(controller: _roaming),
+                ),
+
+              // Canlı konum paylaşımı rozeti — live ride/roam paneliyle aynı
+              // köşeyi paylaştığından yalnızca ikisi de kapalıyken gösterilir.
+              if (!isNavigating &&
+                  _liveShare.isSharing &&
+                  !_liveRide.isActive &&
+                  !(AppFeatureFlags.showRoamingMode && _roaming.isActive))
+                Positioned(
+                  left: 16,
+                  top: topSafe + 12 + 52 + 16,
+                  child: _buildLiveShareBadge(theme),
+                ),
+
               if (_currentSpeedKmh != null && !isNavigating)
                 Positioned(
                   right: _fabRightPadding + 4,
                   bottom: _getBottomBarHeight(context) + 160,
                   child: _buildSpeedBadge(theme),
+                ),
+
+              // Serbest sürüş kaydı HUD'u (kayıt göstergesi + durdur).
+              if (isFreeRiding && !isNavigating)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: topSafe + 12 + 52 + 16,
+                  child: Center(child: _buildFreeRideHud(theme, context)),
                 ),
 
               if (!isNavigating)
@@ -2165,6 +2546,53 @@ class _MapPageState extends State<MapPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Serbest sürüş kayıt göstergesi: kırmızı nokta + anlık hız + durdur.
+  Widget _buildFreeRideHud(ThemeData theme, BuildContext context) {
+    final cs = theme.colorScheme;
+    final speed = _currentSpeedKmh;
+    return Material(
+      color: cs.surface.withValues(alpha: 0.92),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: const BoxDecoration(
+                color: Colors.redAccent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              speed != null
+                  ? 'Rota kaydediliyor · ${speed.toStringAsFixed(0)} km/s'
+                  : 'Rota kaydediliyor',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 4),
+            TextButton.icon(
+              onPressed: () =>
+                  context.read<MapBloc>().add(MapStopFreeRide()),
+              icon: const Icon(Icons.stop_circle_rounded, size: 20),
+              label: const Text('Bitir'),
+              style: TextButton.styleFrom(
+                foregroundColor: cs.error,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2349,23 +2777,18 @@ class _MapPageState extends State<MapPage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (AppFeatureFlags.showMapLayers) ...[
-          FloatingActionButton(
-            heroTag: 'mapLayersFab',
-            mini: true,
-            elevation: 6,
-            backgroundColor: theme.colorScheme.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            onPressed: _onLayersPressed,
-            child: Icon(
-              Icons.layers_outlined,
-              color: theme.colorScheme.onSurface,
-            ),
+        FloatingActionButton(
+          heroTag: 'mapSettingsFab',
+          mini: true,
+          elevation: 6,
+          backgroundColor: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
-          const SizedBox(height: _fabSpacing),
-        ],
+          onPressed: _onMapSettingsPressed,
+          child: Icon(Icons.tune_rounded, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: _fabSpacing),
         ValueListenableBuilder<bool>(
           valueListenable: _isLoadingLocation,
           builder: (context, isLoading, child) {
@@ -2409,23 +2832,6 @@ class _MapPageState extends State<MapPage> {
             ),
           ),
         ),
-        const SizedBox(height: _fabSpacing),
-        FloatingActionButton(
-          heroTag: 'mapDayNightFab',
-          mini: true,
-          elevation: 6,
-          backgroundColor: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          onPressed: _toggleDayNight,
-          child: Icon(
-            _isDarkMode()
-                ? Icons.light_mode_rounded
-                : Icons.dark_mode_rounded,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
       ],
     );
   }
@@ -2461,12 +2867,11 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  void _toggleDayNight() {
-    // Harita + tüm app teması tek kaynaktan (ThemeProvider) yönetilir, böylece
-    // her zaman ya tamamen gündüz ya tamamen gece olur.
-    _themeProvider.setThemeMode(
-      _isDarkMode() ? ThemeMode.light : ThemeMode.dark,
-    );
+  /// Harita ayarları sheet'indeki koyu tema anahtarı. Harita + tüm app teması
+  /// tek kaynaktan (ThemeProvider) yönetilir, böylece her zaman ya tamamen
+  /// gündüz ya tamamen gece olur.
+  void _setDarkMode(bool dark) {
+    _themeProvider.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   }
 
   double _getBottomBarHeight(BuildContext context) {
