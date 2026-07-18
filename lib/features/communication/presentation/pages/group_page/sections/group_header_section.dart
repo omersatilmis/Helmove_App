@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
 import 'package:helmove/core/theme/text_styles.dart';
@@ -8,7 +10,7 @@ import 'package:helmove/features/group_ride/presentation/models/group_ride_args.
 import 'package:helmove/features/voice_session/domain/entities/voice_session_entity.dart';
 import 'package:helmove/features/voice_session/domain/enums/rtc_state.dart';
 
-class GroupHeaderSection extends StatelessWidget {
+class GroupHeaderSection extends StatefulWidget {
   final GroupRideArgs data;
   final GroupRideEntity? rideDetails;
   final VoiceSessionEntity? sessionDetails;
@@ -32,6 +34,62 @@ class GroupHeaderSection extends StatelessWidget {
   });
 
   @override
+  State<GroupHeaderSection> createState() => _GroupHeaderSectionState();
+}
+
+class _GroupHeaderSectionState extends State<GroupHeaderSection> {
+  bool _isBluetoothConnected = false;
+  StreamSubscription? _routeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAudioSession();
+  }
+
+  Future<void> _initAudioSession() async {
+    try {
+      final session = await AudioSession.instance;
+      if (!mounted) return;
+      final devices = await session.getDevices();
+      _checkBluetooth(devices);
+      _routeSub = session.devicesChangedEventStream.listen((event) async {
+        if (!mounted) return;
+        final currentDevices = await session.getDevices();
+        _checkBluetooth(currentDevices);
+      });
+    } catch (_) {}
+  }
+
+  void _checkBluetooth(Iterable<AudioDevice> devices) {
+    bool found = false;
+    for (final d in devices) {
+      final desc = d.toString().toLowerCase();
+      if (desc.contains('bluetooth') ||
+          desc.contains('a2dp') ||
+          desc.contains('hfp') ||
+          desc.contains('headset') ||
+          desc.contains('helmic') ||
+          desc.contains('handsfree') ||
+          desc.contains('wireless')) {
+        found = true;
+        break;
+      }
+    }
+    if (_isBluetoothConnected != found) {
+      setState(() {
+        _isBluetoothConnected = found;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _routeSub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
@@ -40,7 +98,7 @@ class GroupHeaderSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildHeader(context, colorScheme),
-        if (isLoadingRide && rideDetails == null)
+        if (widget.isLoadingRide && widget.rideDetails == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8.0),
             child: LinearProgressIndicator(minHeight: 2),
@@ -53,7 +111,7 @@ class GroupHeaderSection extends StatelessWidget {
               child: _buildMetaItem(
                 context,
                 Icons.map,
-                l10n.routePrefix(rideDetails?.endLocation ?? data.destination ?? l10n.notAvailable),
+                l10n.routePrefix(widget.rideDetails?.endLocation ?? widget.data.destination ?? l10n.notAvailable),
                 flexible: true,
               ),
             ),
@@ -61,27 +119,27 @@ class GroupHeaderSection extends StatelessWidget {
             _buildMetaItem(
               context,
               Icons.bolt,
-              _getLocalizedOption(rideDetails?.ridingStyle ?? data.ridingStyle ?? 'Bilinmiyor', l10n),
+              _getLocalizedOption(widget.rideDetails?.ridingStyle ?? widget.data.ridingStyle ?? 'Bilinmiyor', l10n),
             ),
             _buildDivider(context),
             _buildMetaItem(
               context,
               Icons.bar_chart,
-              _getLocalizedOption(rideDetails?.difficulty ?? 'Bilinmiyor', l10n),
+              _getLocalizedOption(widget.rideDetails?.difficulty ?? 'Bilinmiyor', l10n),
             ),
             _buildDivider(context),
             _buildMetaItem(
               context,
-              (rideDetails?.isPrivate ?? (data.privacy == "Private"))
+              (widget.rideDetails?.isPrivate ?? (widget.data.privacy == "Private"))
                   ? Icons.lock
                   : Icons.public,
-              (rideDetails?.isPrivate ?? (data.privacy == "Private"))
+              (widget.rideDetails?.isPrivate ?? (widget.data.privacy == "Private"))
                   ? l10n.private
                   : l10n.public,
             ),
           ],
         ),
-        if (isInVoice) ...[
+        if (widget.isInVoice) ...[
           const SizedBox(height: 24),
           _buildIntercomBanner(context),
         ],
@@ -94,12 +152,12 @@ class GroupHeaderSection extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        AppFrostedButton(icon: Icons.arrow_back, size: 44, onTap: onBack),
+        AppFrostedButton(icon: Icons.arrow_back, size: 44, onTap: widget.onBack),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              rideDetails?.title ?? sessionDetails?.title ?? data.groupName,
+              widget.rideDetails?.title ?? widget.sessionDetails?.title ?? widget.data.groupName,
               style: AppTextStyles.h2.copyWith(color: colorScheme.onSurface),
               textAlign: TextAlign.right,
             ),
@@ -108,7 +166,7 @@ class GroupHeaderSection extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  data.sessionDuration ?? "00:00",
+                  widget.data.sessionDuration ?? "00:00",
                   style: AppTextStyles.bodySmall.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -122,7 +180,7 @@ class GroupHeaderSection extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  "${sessionDetails?.activeParticipantCount ?? (data.currentParticipants ?? 0)} / ${rideDetails?.maxParticipants ?? data.maxParticipants ?? 0}",
+                  "${widget.sessionDetails?.activeParticipantCount ?? (widget.data.currentParticipants ?? 0)} / ${widget.rideDetails?.maxParticipants ?? widget.data.maxParticipants ?? 0}",
                   style: AppTextStyles.bodySmall.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -138,15 +196,22 @@ class GroupHeaderSection extends StatelessWidget {
 
   Widget _buildIntercomBanner(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const intercomColor = Color(0xFF22C55E);
+    final isTurkish = Localizations.localeOf(context).languageCode == 'tr';
+
+    // Bluetooth durumuna gore intercom aktiflik kartini ozellestir
+    final Color intercomColor = _isBluetoothConnected ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
+    final String intercomText = _isBluetoothConnected
+        ? l10n.intercomActive
+        : (isTurkish ? "İnterkom Yok" : "No Intercom");
+    final IconData intercomIcon = _isBluetoothConnected ? Icons.bluetooth : Icons.bluetooth_disabled;
 
     final isP2P =
-        rtcStatus == RtcConnectionStatus.p2pConnected ||
-        rtcStatus == RtcConnectionStatus.p2pConnecting;
+        widget.rtcStatus == RtcConnectionStatus.p2pConnected ||
+        widget.rtcStatus == RtcConnectionStatus.p2pConnecting;
     final isSfu =
-        rtcStatus == RtcConnectionStatus.sfuConnected ||
-        rtcStatus == RtcConnectionStatus.sfuConnecting;
-    final isReconnecting = rtcStatus == RtcConnectionStatus.reconnecting;
+        widget.rtcStatus == RtcConnectionStatus.sfuConnected ||
+        widget.rtcStatus == RtcConnectionStatus.sfuConnecting;
+    final isReconnecting = widget.rtcStatus == RtcConnectionStatus.reconnecting;
 
     final Color connectionColor;
     final String connectionText;
@@ -154,13 +219,13 @@ class GroupHeaderSection extends StatelessWidget {
 
     if (isP2P) {
       connectionColor = const Color(0xFF3B82F6);
-      connectionText = rtcStatus == RtcConnectionStatus.p2pConnected
+      connectionText = widget.rtcStatus == RtcConnectionStatus.p2pConnected
           ? l10n.p2pConnected
           : l10n.p2pConnecting;
       connectionIcon = Icons.call;
     } else if (isSfu) {
       connectionColor = const Color(0xFF8B5CF6);
-      connectionText = rtcStatus == RtcConnectionStatus.sfuConnected
+      connectionText = widget.rtcStatus == RtcConnectionStatus.sfuConnected
           ? l10n.sfuConnected
           : l10n.sfuConnecting;
       connectionIcon = Icons.hub;
@@ -176,8 +241,8 @@ class GroupHeaderSection extends StatelessWidget {
 
     final intercomCard = _buildIntercomStatusCard(
       color: intercomColor,
-      icon: Icons.wifi_tethering,
-      title: l10n.intercomActive,
+      icon: intercomIcon,
+      title: intercomText,
     );
     final connectionCard = _buildIntercomStatusCard(
       color: connectionColor,
@@ -185,24 +250,13 @@ class GroupHeaderSection extends StatelessWidget {
       title: connectionText,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 360;
-        if (isCompact) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [intercomCard, const SizedBox(height: 8), connectionCard],
-          );
-        }
-
-        return Row(
-          children: [
-            Expanded(child: intercomCard),
-            const SizedBox(width: 12),
-            Expanded(child: connectionCard),
-          ],
-        );
-      },
+    // Her zaman yatayda yan yana yerlestir
+    return Row(
+      children: [
+        Expanded(child: intercomCard),
+        const SizedBox(width: 12),
+        Expanded(child: connectionCard),
+      ],
     );
   }
 
@@ -302,6 +356,6 @@ class GroupHeaderSection extends StatelessWidget {
         return l10n.notAvailable;
       default:
         return option;
+      }
     }
-  }
 }

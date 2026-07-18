@@ -92,6 +92,10 @@ class IntercomEngineImpl implements IntercomEngine {
   Future<void>? _sfuToP2pPrewarmFuture;
   Future<void>? _idlePrewarmFuture;
   bool _webRtcPrewarmed = false;
+  // [RACE-FIX] _cancelSfuToP2pPrewarm() çağrıldığında arka plandaki Future
+  // hâlâ çalışıyor olabilir. Bu bayrak, Future bittiğinde _webRtcPrewarmed=true
+  // yapmamasını sağlar.
+  bool _prewarmCancelled = false;
 
   // [NEW] Token Caching
   String? _cachedLiveKitToken;
@@ -124,7 +128,10 @@ class IntercomEngineImpl implements IntercomEngine {
   DateTime? _p2pAnswerReceivedAt;
   bool _disconnectP2pWhenSfuConnected = false;
   bool _disconnectSfuWhenP2pConnected = false;
-
+  int _transportGeneration = 0;
+  int _liveKitConnectionGen = 0;
+  int _webRtcConnectionGen = 0;
+  Future<void> _signalingQueue = Future.value();
   int _reconnectAttempt = 0;
   DateTime? _switchStartedAt;
   IntercomTransport? _switchFrom;
@@ -256,6 +263,7 @@ class IntercomEngineImpl implements IntercomEngine {
       return;
     }
 
+    _transportGeneration++;
     _context = context;
 
     // [ICE-REFRESH] Session'a bağlanılır bağlanılmaz ICE sunucularını arka planda
@@ -290,6 +298,7 @@ class IntercomEngineImpl implements IntercomEngine {
 
   @override
   Future<void> detachSession({bool stopAudio = true}) async {
+    _transportGeneration++;
     _context = null;
     _cancelTimers();
     _cancelReconnectWorkflow();
@@ -570,6 +579,8 @@ class IntercomEngineImpl implements IntercomEngine {
   void _subscribeLiveKit() {
     _lkConnectionSub?.cancel();
     _lkConnectionSub = liveKitRoomService.connectionStateStream.listen((state) {
+      if (_liveKitConnectionGen != _transportGeneration) return;
+
       if (state.name == 'connected') {
         _cancelReconnectWorkflow();
         _emitState(
@@ -586,10 +597,13 @@ class IntercomEngineImpl implements IntercomEngine {
           _transportOverlapTimer?.cancel();
           // [NEW] Echo Control: Immediately mute P2P audio to prevent double audio
           webRTCService.setRemoteAudioEnabled(false);
+          final currentGen = _transportGeneration;
           _transportOverlapTimer = Timer(
             const Duration(milliseconds: 1000),
             () {
-              _stopP2p();
+              if (currentGen == _transportGeneration) {
+                _stopP2p();
+              }
             },
           );
         }
@@ -604,6 +618,7 @@ class IntercomEngineImpl implements IntercomEngine {
       }
 
       if (state.name == 'disconnected') {
+        if (_state.transport != IntercomTransport.sfu) return;
         _enterReconnecting(
           reason: 'livekit.disconnected',
           failure: const IntercomFailure(
@@ -617,6 +632,8 @@ class IntercomEngineImpl implements IntercomEngine {
     _lkSpeakersSub?.cancel();
     _lkSpeakersSub = liveKitRoomService.activeSpeakersStream.listen((speakers) {
       final ids = speakers.map((s) => s.identity).toList();
+      if (_areStringListsEqual(_state.activeSpeakerIds, ids)) return;
+
       _emitState(_state.copyWith(activeSpeakerIds: ids));
       _emitTelemetry(
         IntercomTelemetryEvent.now(
@@ -629,6 +646,7 @@ class IntercomEngineImpl implements IntercomEngine {
 
     _lkMicSub?.cancel();
     _lkMicSub = liveKitRoomService.isMicEnabledStream.listen((enabled) {
+      if (_state.micEnabled == enabled) return;
       _emitState(_state.copyWith(micEnabled: enabled));
       _emitTelemetry(
         IntercomTelemetryEvent.now(
@@ -641,17 +659,24 @@ class IntercomEngineImpl implements IntercomEngine {
 
     _lkQualitySub?.cancel();
     _lkQualitySub = liveKitRoomService.qualityStream.listen((qualities) {
+      if (qualities.isEmpty) return;
+      var changed = false;
       final updatedParticipants = _state.participants.map((p) {
         final identity = p.userId.toString();
-        if (qualities.containsKey(identity)) {
-          return p.copyWith(
-            connectionQuality: _mapLiveKitQuality(qualities[identity]!),
-          );
+        final quality = qualities[identity];
+        if (quality != null) {
+          final mappedQuality = _mapLiveKitQuality(quality);
+          if (p.connectionQuality != mappedQuality) {
+            changed = true;
+            return p.copyWith(connectionQuality: mappedQuality);
+          }
         }
         return p;
       }).toList();
 
-      _emitState(_state.copyWith(participants: updatedParticipants));
+      if (changed) {
+        _emitState(_state.copyWith(participants: updatedParticipants));
+      }
 
       // Feed local participant quality to adaptive bitrate controller
       final localId = appSession.currentUserId?.toString();
@@ -703,6 +728,14 @@ class IntercomEngineImpl implements IntercomEngine {
     }
   }
 
+  bool _areStringListsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   void _subscribeSignalR() {
     _headlessRequestSub?.cancel();
     _headlessRequestSub = signalRService.headlessCallRequestStream.listen((
@@ -734,39 +767,48 @@ class IntercomEngineImpl implements IntercomEngine {
 
     _offerSub?.cancel();
     _offerSub = signalRService.offerStream.listen((payload) {
-      // Discord yaklaşımı: P2P aktifken VEYA P2P'ye geçiş sürecindeyken
-      // (evaluating/connecting) offer'ları kabul et. Bu sayede host'un
-      // gönderdiği ilk offer kaçırılmaz.
       if (_state.transport != IntercomTransport.p2p &&
           _state.phase != IntercomPhase.evaluating &&
-          _state.phase != IntercomPhase.connecting) {
+          _state.phase != IntercomPhase.connecting &&
+          _state.phase != IntercomPhase.reconnecting) {
         return;
       }
-      _onOffer(payload.userId, payload.sdp);
+      _enqueueSignaling(
+        'onOffer',
+        () => _onOffer(payload.userId, payload.sdp),
+      );
     });
 
     _answerSub?.cancel();
     _answerSub = signalRService.answerStream.listen((payload) {
       if (_state.transport != IntercomTransport.p2p &&
           _state.phase != IntercomPhase.evaluating &&
-          _state.phase != IntercomPhase.connecting) {
+          _state.phase != IntercomPhase.connecting &&
+          _state.phase != IntercomPhase.reconnecting) {
         return;
       }
-      _onAnswer(payload.userId, payload.sdp);
+      _enqueueSignaling(
+        'onAnswer',
+        () => _onAnswer(payload.userId, payload.sdp),
+      );
     });
 
     _iceSub?.cancel();
     _iceSub = signalRService.iceCandidateStream.listen((payload) {
       if (_state.transport != IntercomTransport.p2p &&
           _state.phase != IntercomPhase.evaluating &&
-          _state.phase != IntercomPhase.connecting) {
+          _state.phase != IntercomPhase.connecting &&
+          _state.phase != IntercomPhase.reconnecting) {
         return;
       }
-      _onIceCandidate(
-        payload.fromUserId,
-        payload.candidate,
-        payload.sdpMid,
-        payload.sdpMLineIndex,
+      _enqueueSignaling(
+        'onIceCandidate',
+        () => _onIceCandidate(
+          payload.fromUserId,
+          payload.candidate,
+          payload.sdpMid,
+          payload.sdpMLineIndex,
+        ),
       );
     });
 
@@ -808,6 +850,7 @@ class IntercomEngineImpl implements IntercomEngine {
 
     _webRtcConnectionSub?.cancel();
     _webRtcConnectionSub = webRTCService.connectionState$.listen((state) {
+      if (_webRtcConnectionGen != _transportGeneration) return;
       if (_state.transport != IntercomTransport.p2p) return;
       _emitP2pStep(
         'p2p_connection_state',
@@ -833,10 +876,13 @@ class IntercomEngineImpl implements IntercomEngine {
           // [NEW] Echo Control: Immediately mute SFU audio to prevent double audio
           liveKitRoomService.setIncomingAudioEnabled(false);
 
+          final currentGen = _transportGeneration;
           _transportOverlapTimer = Timer(
             const Duration(milliseconds: 1000),
             () {
-              _disconnectLiveKit();
+              if (currentGen == _transportGeneration) {
+                _disconnectLiveKit();
+              }
             },
           );
         }
@@ -1158,6 +1204,9 @@ class IntercomEngineImpl implements IntercomEngine {
       return;
     }
 
+    _transportGeneration++;
+    _liveKitConnectionGen = _transportGeneration;
+
     final previousTransport = _state.transport;
     _beginSwitchTelemetry(
       to: IntercomTransport.sfu,
@@ -1298,6 +1347,9 @@ class IntercomEngineImpl implements IntercomEngine {
       return;
     }
 
+    _transportGeneration++;
+    _webRtcConnectionGen = _transportGeneration;
+
     final previousTransport = _state.transport;
     _beginSwitchTelemetry(
       to: IntercomTransport.p2p,
@@ -1353,8 +1405,7 @@ class IntercomEngineImpl implements IntercomEngine {
       _webRtcPrewarmed = false;
     }
 
-    final localUserId = context.localUserId;
-    if (localUserId == context.adminId) {
+    if (_isLocalHost()) {
       final peerId = _resolveP2pPeerId(context);
       if (peerId == null) return;
       _p2pPeerUserId = peerId;
@@ -1489,6 +1540,23 @@ class IntercomEngineImpl implements IntercomEngine {
 
   Future<void> _onOffer(String userId, String sdp) async {
     _headlessCallTimeoutTimer?.cancel();
+
+    // [SECURITY] Offer'ı yalnızca mevcut session katılımcılarından kabul et.
+    // Başka bir odadan veya replay saldırısından gelen offer'lar
+    // _p2pPeerUserId'yi yanlış atamamalı.
+    final parsedUserId = int.tryParse(userId);
+    final ctx = _context;
+    if (ctx == null ||
+        parsedUserId == null ||
+        !ctx.activeParticipantUserIds.contains(parsedUserId)) {
+      _emitP2pStep(
+        'p2p_offer_rejected_unknown_peer',
+        level: IntercomTelemetryLevel.warning,
+        data: {'offererUserId': userId},
+      );
+      return;
+    }
+
     _p2pPeerUserId = userId;
     _emitP2pStep(
       'p2p_offer_received',
@@ -1610,13 +1678,23 @@ class IntercomEngineImpl implements IntercomEngine {
   void _startSfuToP2pPrewarm() {
     if (_sfuToP2pPrewarmFuture != null) return; // Zaten çalışıyor
     _webRtcPrewarmed = false;
+    _prewarmCancelled = false;
     _sfuToP2pPrewarmFuture = _runSfuToP2pPrewarm();
   }
 
   Future<void> _runSfuToP2pPrewarm() async {
     try {
       await _prepareWebRtcForOffer();
-      _webRtcPrewarmed = true;
+      // [RACE-FIX] Cancel sırasında null yapılan _sfuToP2pPrewarmFuture
+      // Future'ın bitmesini engellemez. Bayrak sayesinde iptal sonrası
+      // _webRtcPrewarmed yanlışlıkla true yapılmaz.
+      if (!_prewarmCancelled) {
+        _webRtcPrewarmed = true;
+      } else {
+        // İptal edildi — açık kalan donanımı kapat
+        await webRTCService.stopAll();
+        _webRtcPrewarmed = false;
+      }
     } catch (_) {
       // Hata sessizce yutulur.
       // _switchToP2p() _webRtcPrewarmed=false görünce _prepareWebRtcForOffer()'ı
@@ -1631,13 +1709,14 @@ class IntercomEngineImpl implements IntercomEngine {
   /// _cancelTimers() ve _cancelPendingSwitches() tarafından çağrılır:
   /// timer iptal edildiğinde boşta açık kalan donanım kapatılır.
   void _cancelSfuToP2pPrewarm() {
+    _prewarmCancelled = true;
     if (_webRtcPrewarmed) {
-      // Pre-warm tamamlandı ama switch iptal edildi → WebRTC'yi kapat
+      // Pre-warm zaten tamamlandı ve switch iptal edildi → WebRTC'yi kapat
       webRTCService.stopAll();
       _webRtcPrewarmed = false;
     }
-    // Future hâlâ sürüyorsa bitmesine izin ver; sonuç _webRtcPrewarmed=false
-    // ile bitecek — _cancelPendingSwitches sonrası if bloğu çalışmaz.
+    // Future hâlâ sürüyorsa _prewarmCancelled=true bayrağı görür ve
+    // _webRtcPrewarmed=true yapmadan kendi içinde stopAll() çağırır.
     _sfuToP2pPrewarmFuture = null;
   }
 
@@ -1712,10 +1791,34 @@ class IntercomEngineImpl implements IntercomEngine {
     await liveKitRoomService.disconnect();
   }
 
+  /// [HOST SEÇİM MANTIĞI & TRANSITION BELGELENDİRMESİ]
+  /// 
+  /// Bu metot P2P el sıkışmasını (SDP Offer gönderimini) kimin başlatacağını deterministik olarak seçer:
+  /// 1. Eğer admin/odanın kurucusu aktif katılımcılar arasındaysa, HOST her zaman Admin'dir.
+  /// 2. Eğer Admin odada değilse (örneğin kurucu koptuysa veya henüz girmediyse):
+  ///    Aktif 2 katılımcı arasından userId değeri küçük olan (`localUserId < peerUserId`) HOST seçilir.
+  /// 
+  /// [Admin Sonradan Katılırsa Ne Olur?]
+  /// * Eğer odada 2 kişi varken (A ve B, admin yok) P2P kurulmuşsa ve Admin sonradan katılırsa:
+  ///   Oda mevcudu 3'e çıkacağı için sistem `_evaluateTransport` tetiklendiğinde otomatik olarak SFU (LiveKit) moduna geçer.
+  /// * Eğer odada 1 kişi varken (A) Admin katılırsa veya A ile B konuşurken B kopup yerine Admin gelirse:
+  ///   Oda mevcudu yine 2 kalır ama activeIds kurucu adminId'yi içereceği için host seçimi dinamik olarak Admin'e kayar.
+  ///   Bu durumda yeni host (Admin) `_switchToP2p` akışında yeni bir P2P handshake (SDP Offer) başlatır.
   bool _isLocalHost() {
     final context = _context;
     if (context == null) return false;
-    return context.localUserId == context.adminId;
+
+    final activeIds = context.activeParticipantUserIds;
+    if (activeIds.contains(context.adminId)) {
+      return context.localUserId == context.adminId;
+    } else if (activeIds.length == 2) {
+      final peerId = _resolveP2pPeerId(context);
+      if (peerId != null) {
+        final peerUserId = int.tryParse(peerId) ?? 0;
+        return context.localUserId < peerUserId;
+      }
+    }
+    return false;
   }
 
   bool _allowOfferWithGuard(int sessionId, String peerId) {
@@ -1770,6 +1873,24 @@ class IntercomEngineImpl implements IntercomEngine {
 
     await signalRService.sendOffer(peerId, sdp);
     _emitP2pStep(step, data: {'peerId': peerId, 'sdpLen': sdp.length});
+  }
+
+  Future<void> _enqueueSignaling(String name, FutureOr<void> Function() action) {
+    _signalingQueue = _signalingQueue.then((_) async {
+      try {
+        await action();
+      } catch (e) {
+        _emitTelemetry(
+          IntercomTelemetryEvent.now(
+            level: IntercomTelemetryLevel.error,
+            command: IntercomCommand.attachSession,
+            name: 'signaling_queue_error',
+            data: {'step': name, 'error': e.toString()},
+          ),
+        );
+      }
+    });
+    return _signalingQueue;
   }
 
   /// ICE restart için offer gönderimi — host kısıtlaması yok.
@@ -1996,20 +2117,28 @@ class IntercomEngineImpl implements IntercomEngine {
 
   void _startReconnectRetry() {
     _reconnectRetryTimer?.cancel();
-    // _reconnectAttempt = 0; // Don't reset here, let it accumulate or reset in _enterReconnecting
-    _reconnectRetryTimer = Timer.periodic(
-      const Duration(seconds: 6),
-      (_) => _retryReconnect(),
-    );
+    _reconnectRetryTimer = null;
+    _reconnectAttempt = 0;
+    unawaited(_retryReconnect());
+  }
+
+  Duration _getReconnectDelay(int attempt) {
+    final seconds = (1 << (attempt - 1)).clamp(1, 6);
+    final jitterMs = DateTime.now().millisecond % 300;
+    return Duration(seconds: seconds, milliseconds: jitterMs);
   }
 
   Future<void> _retryReconnect() async {
     final context = _context;
     if (context == null) return;
 
-    // [FIX] Max Retries to prevent infinite loop
+    if (_state.rtcStatus == RtcConnectionStatus.p2pConnected ||
+        _state.rtcStatus == RtcConnectionStatus.sfuConnected) {
+      _cancelReconnectWorkflow();
+      return;
+    }
+
     if (_reconnectAttempt >= 5) {
-      // 5 * 6s = 30s timeout
       _emitTelemetry(
         IntercomTelemetryEvent.now(
           level: IntercomTelemetryLevel.error,
@@ -2028,7 +2157,6 @@ class IntercomEngineImpl implements IntercomEngine {
             name: 'reconnect_fallback_to_sfu',
           ),
         );
-        _cancelReconnectWorkflow();
         _switchToSfu(reason: IntercomDecisionReason.recovery);
         return;
       }
@@ -2040,12 +2168,6 @@ class IntercomEngineImpl implements IntercomEngine {
           recoverable: false,
         ),
       );
-      return;
-    }
-
-    if (_state.rtcStatus == RtcConnectionStatus.p2pConnected ||
-        _state.rtcStatus == RtcConnectionStatus.sfuConnected) {
-      _cancelReconnectWorkflow();
       return;
     }
 
@@ -2085,6 +2207,15 @@ class IntercomEngineImpl implements IntercomEngine {
         ),
       );
       _cancelReconnectWorkflow();
+    } else {
+      // Schedule next attempt using exponential backoff
+      _reconnectRetryTimer?.cancel();
+      final delay = _getReconnectDelay(_reconnectAttempt + 1);
+      _reconnectRetryTimer = Timer(delay, () async {
+        if (_state.rtcStatus == RtcConnectionStatus.reconnecting) {
+          await _retryReconnect();
+        }
+      });
     }
   }
 
@@ -2228,10 +2359,12 @@ class IntercomEngineImpl implements IntercomEngine {
     _sfuToP2pTimer?.cancel();
     _p2pDebounceTimer?.cancel();
     _p2pToSfuHysteresisTimer?.cancel();
+    _transportOverlapTimer?.cancel();
 
     _sfuToP2pTimer = null;
     _p2pDebounceTimer = null;
     _p2pToSfuHysteresisTimer = null;
+    _transportOverlapTimer = null;
 
     // Timer iptal edildi — arka planda ısınan WebRTC kaynaklarını temizle
     _cancelSfuToP2pPrewarm();

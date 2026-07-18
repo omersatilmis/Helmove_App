@@ -37,6 +37,10 @@ class CallToggleSpeaker extends CallEvent {
   const CallToggleSpeaker();
 }
 
+class CallToggleBluetooth extends CallEvent {
+  const CallToggleBluetooth();
+}
+
 class CallIncomingReceived extends CallEvent {
   final int callerId;
   final String? callerDisplayName;

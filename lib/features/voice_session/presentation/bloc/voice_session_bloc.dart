@@ -3,6 +3,7 @@ import 'package:rxdart/rxdart.dart';
 import '../../domain/enums/rtc_state.dart';
 import '../../domain/entities/voice_session_entity.dart';
 import '../../domain/entities/voice_session_participant_entity.dart';
+import '../../../attendance_management/domain/entities/group_role.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -73,6 +74,15 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
   /// intercom context'ini günceller (attach).
   bool _hasJoinedVoice = false;
 
+  /// [ODA MODELİ] Kullanıcının daveti kabul edip etmediği.
+  /// Eğer davet henüz kabul edilmediyse, backend veya SignalR'dan gelen
+  /// Joined/Accepted güncellemelerini filtreleyip 'Invited' olarak koruruz.
+  bool _hasAcceptedInvite = false;
+
+  /// [PERF] En son attachSession edilen intercom bağlamı.
+  /// Gereksiz attachSession çağrılarını engellemek (State Invariance) için kullanılır.
+  IntercomSessionContext? _lastAttachedContext;
+
   StreamSubscription? _realtimeSubscription;
   StreamSubscription? _refreshSubscription;
   StreamSubscription? _appSessionUserIdSubscription;
@@ -95,6 +105,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
 
   // Version Conflict Resolution: Session version tracking
   final Map<int, int> _lastSessionVersions = <int, int>{};
+  final Map<int, Timer> _delayedDetailsRefreshTimers = <int, Timer>{};
 
   void _startInFlightTimeout(String type) {
     if (type == 'join') {
@@ -364,7 +375,6 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     on<KickParticipantEvent>(_onKickParticipant);
     on<VoiceSessionHostChanged>(_onHostChanged);
 
-    on<ConnectToLiveKitEvent>(_onConnectToLiveKit);
     on<DisconnectFromLiveKitEvent>(_onDisconnectFromLiveKit);
     on<JoinVoiceChannelEvent>(_onJoinVoiceChannel);
     on<ToggleMicrophoneEvent>(_onToggleMicrophone);
@@ -397,6 +407,23 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     }
     _lastVoiceDetailsForwardAt[sessionId] = now;
     return false;
+  }
+
+  void _triggerThrottledDetailsRefresh(int sessionId) {
+    if (_shouldThrottleVoiceDetailsForward(sessionId)) {
+      // Throttled: schedule a delayed refresh to make sure we don't remain stale
+      _delayedDetailsRefreshTimers[sessionId]?.cancel();
+      _delayedDetailsRefreshTimers[sessionId] = Timer(const Duration(milliseconds: 500), () {
+        if (!isClosed) {
+          add(GetVoiceSessionDetailsEvent(sessionId, force: true));
+        }
+      });
+    } else {
+      // Not throttled: execute immediately and cancel any pending delayed refresh
+      _delayedDetailsRefreshTimers[sessionId]?.cancel();
+      _delayedDetailsRefreshTimers.remove(sessionId);
+      add(GetVoiceSessionDetailsEvent(sessionId, force: true));
+    }
   }
 
   void _onVoiceSessionMembershipDelta(
@@ -458,14 +485,14 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
           return false;
         }
 
-        // Version gap detected → force refresh
+        // Version gap detected → force refresh with throttle protection
         if (version > lastVersion + 1) {
           debugPrint(
             '[Realtime-F2][Bloc] Version gap detected: '
             'session=$sessionId lastVersion=$lastVersion → newVersion=$version. '
-            'Triggering force refresh.',
+            'Triggering throttled force refresh.',
           );
-          add(GetVoiceSessionDetailsEvent(sessionId, force: true));
+          _triggerThrottledDetailsRefresh(sessionId);
           _lastSessionVersions[sessionId] = version;
           return false; // Patch skip, refresh yapacak
         }
@@ -500,17 +527,33 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
             'user=$userId already $nextStatus in session=$sessionId v$eventVersionLabel',
           );
         } else {
-          patchedParticipants[participantIndex] = participant.copyWith(
-            status: nextStatus,
-          );
-          participantStatusChanged = true;
-          changed = true;
+          // Otomatik katılma/davet kabulünü önleme filtresi:
+          if (parsedUserId == state.currentUserId &&
+              !_hasAcceptedInvite &&
+              (nextStatus == 'Joined' || nextStatus == 'Accepted' || nextStatus == 'Disconnected')) {
+            patchedParticipants[participantIndex] = participant.copyWith(
+              status: 'Invited',
+            );
+          } else {
+            patchedParticipants[participantIndex] = participant.copyWith(
+              status: nextStatus,
+            );
+            participantStatusChanged = true;
+            changed = true;
+          }
         }
       } else if (nextStatus == 'Joined') {
         // Katılımcı listede yok ama join event geldi → placeholder ekle
-        patchedParticipants.add(
-          VoiceSessionParticipantEntity(userId: parsedUserId, status: 'Joined'),
-        );
+        final isMe = parsedUserId == state.currentUserId;
+        if (isMe && !_hasAcceptedInvite) {
+          patchedParticipants.add(
+            VoiceSessionParticipantEntity(userId: parsedUserId, status: 'Invited'),
+          );
+        } else {
+          patchedParticipants.add(
+            VoiceSessionParticipantEntity(userId: parsedUserId, status: 'Joined'),
+          );
+        }
         participantStatusChanged = true;
         changed = true;
         debugPrint(
@@ -635,6 +678,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
       }
 
       if (isClosed) return;
+      _hasAcceptedInvite = true;
       emit(state.copyWith(status: VoiceSessionStatus.loading));
 
       // ── 2. Backend Create API Call ──
@@ -775,6 +819,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
       }
 
       if (isClosed) return;
+      _hasAcceptedInvite = true;
       emit(state.copyWith(status: VoiceSessionStatus.loading));
 
       // ── 2. Backend Join API Call ──
@@ -820,15 +865,23 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
 
       // ── 4. CallKit Start (platform channel - can throw) ──
       try {
-        final uuid = callKitIncomingService.generateCallKitId();
-        _activeCallKitId = uuid;
-        await callKitIncomingService.startOutboundCall(
-          uuid: uuid,
-          handle: l10n.group_ride,
-          nameCaller: l10n.group_ride,
-        );
-        await Future.delayed(const Duration(milliseconds: 500));
-        await callKitIncomingService.markConnected(uuid);
+        final existingCallId = await callKitIncomingService.getActiveCallId();
+        if (existingCallId != null && existingCallId.isNotEmpty) {
+          _activeCallKitId = existingCallId;
+          debugPrint(
+            "ℹ️ [VoiceSessionBloc] CallKit already active (id=$existingCallId), reusing it.",
+          );
+        } else {
+          final uuid = callKitIncomingService.generateCallKitId();
+          _activeCallKitId = uuid;
+          await callKitIncomingService.startOutboundCall(
+            uuid: uuid,
+            handle: l10n.group_ride,
+            nameCaller: l10n.group_ride,
+          );
+          await Future.delayed(const Duration(milliseconds: 500));
+          await callKitIncomingService.markConnected(uuid);
+        }
       } catch (callKitError) {
         debugPrint(
           "⚠️ [VoiceSessionBloc] CallKit failed (non-fatal): $callKitError",
@@ -902,9 +955,11 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     _leaveInFlightSessionId = event.sessionId;
     _startInFlightTimeout('leave');
 
+    // Rollback için mevcut state'i sakla
+    final snapshotState = state;
+
     try {
       // ── Optimistic UI: Anında UI'ı güncelle, spinner yok ──
-      // mySessions'dan bu session'ı çıkar
       final optimisticMySessions = state.mySessions
           ?.where((s) => s.id != event.sessionId)
           .toList();
@@ -917,15 +972,13 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
           activeSpeakers: [],
           isLiveKitConnected: false,
           isMicOn: false,
+          isInVoiceChannel: false,
           mySessions: optimisticMySessions,
-          sessionOverride: () => null, // session'ı sıfırla
+          sessionOverride: () => null,
         ),
       );
 
       _stopSyncTimer();
-
-      // Clear related group ride data if needed
-      // (This will be done via synchronizing event dispatch in UI as per plan step 2)
 
       // ── Arka planda temizlik ve API çağrısı ──
       await _teardownLocalSession(
@@ -933,24 +986,72 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         leaveSignalRGroup: false,
       );
 
-      final result = await leaveVoiceSessionUseCase(event.sessionId);
+      // ── İlk deneme ──
+      var result = await leaveVoiceSessionUseCase(event.sessionId);
+      var apiSuccess = result.fold((_) => false, (_) => true);
+      var apiError = result.fold<String?>((f) => f.message, (_) => null);
+
+      // ── Geçici hata → 1 kez retry (404 değilse) ──
+      if (!apiSuccess && apiError != null && !_isNotFoundFailure(apiError)) {
+        debugPrint(
+          "⚠️ [VoiceSessionBloc] Leave API failed, retrying once: $apiError",
+        );
+        await Future.delayed(const Duration(seconds: 2));
+        if (!isClosed) {
+          result = await leaveVoiceSessionUseCase(event.sessionId);
+          apiSuccess = result.fold((_) => false, (_) => true);
+          apiError = result.fold<String?>((f) => f.message, (_) => null);
+        }
+      }
+
+      if (isClosed) return;
 
       await result.fold(
         (failure) async {
+          if (_isNotFoundFailure(failure.message)) {
+            // 404 → session backend'de zaten yok, UI left'te kalsın
+            debugPrint(
+              "ℹ️ [VoiceSessionBloc] Leave returned 404 — session already gone, keeping left state.",
+            );
+            await signalRService.leaveVoiceSessionGroup(
+              event.sessionId.toString(),
+            );
+            return;
+          }
+
+          // Geçici hata + retry de başarısız → Rollback
           debugPrint(
-            "❌ [VoiceSessionBloc] Backend leave failed (UI already updated): ${failure.message}",
+            "❌ [VoiceSessionBloc] Leave API failed after retry, rolling back: ${failure.message}",
           );
-          // UI zaten güncellendi, sadece SignalR temizliği yap
-          await signalRService.leaveVoiceSessionGroup(
-            event.sessionId.toString(),
-          );
+
+          // Ses bağlantısı teardown edilmişti; tam restore mümkün değil.
+          // Listeyi + session'ı geri yükle, kullanıcıya "Tekrar dene" mesajı ver.
+          if (!isClosed) {
+            emit(
+              snapshotState.copyWith(
+                status: VoiceSessionStatus.error,
+                message: l10n.leave_session_failed_retry,
+              ),
+            );
+            // Liste ve session'ı yenilemek için sunucudan çek
+            add(const GetMyVoiceSessionsEvent(force: true));
+            if (snapshotState.session?.id != null) {
+              add(
+                GetVoiceSessionDetailsEvent(
+                  snapshotState.session!.id,
+                  force: true,
+                ),
+              );
+            }
+          }
         },
         (_) async {
           await signalRService.leaveVoiceSessionGroup(
             event.sessionId.toString(),
           );
-          // Başarılı — sessizce mesajı güncelle
-          emit(state.copyWith(message: l10n.successfully_left_session));
+          if (!isClosed) {
+            emit(state.copyWith(message: l10n.successfully_left_session));
+          }
         },
       );
     } finally {
@@ -974,8 +1075,8 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         .firstWhere((p) => p?.userId == currentUserId, orElse: () => null);
 
     final isCaptainOrAdmin =
-        currentUserParticipant?.role.name == 'Captain' ||
-        currentUserParticipant?.role.name == 'Admin';
+        currentUserParticipant?.role == GroupRole.captain ||
+        currentUserParticipant?.role == GroupRole.admin;
 
     if (!isCaptainOrAdmin) {
       add(LeaveVoiceSessionEvent(event.sessionId));
@@ -1114,14 +1215,41 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
                 state.session?.participants ??
                 const <VoiceSessionParticipantEntity>[];
 
+            final currentUserId =
+                state.currentUserId ?? await _ensureCurrentUserId(emit);
+
+            // Sync accepted flag if they are the creator or if they are already accepted locally
+            if (currentUserId != null) {
+              if (session.adminId == currentUserId) {
+                _hasAcceptedInvite = true;
+              } else {
+                final localMe = state.session?.participants
+                    .where((p) => p.userId == currentUserId)
+                    .firstOrNull;
+                if (localMe != null && localMe.status != 'Invited') {
+                  _hasAcceptedInvite = true;
+                }
+              }
+            }
+
             final activeParticipants = session.participants
                 .where((p) => p.status != 'Left' && p.status != 'Rejected')
                 .map((p) {
-                  if (p.isRemoteMuted) return p;
+                  var updatedP = p;
+                  // Otomatik sese dalma önlemi:
+                  // Eğer kullanıcı henüz kabul etmediyse, durumu yerelde 'Invited' olarak koru
+                  if (currentUserId != null &&
+                      p.userId == currentUserId &&
+                      !_hasAcceptedInvite &&
+                      (p.status == 'Joined' || p.status == 'Accepted' || p.status == 'Disconnected')) {
+                    updatedP = p.copyWith(status: 'Invited');
+                  }
+
+                  if (updatedP.isRemoteMuted) return updatedP;
                   final wasMuted = previousParticipants.any(
-                    (prev) => prev.userId == p.userId && prev.isRemoteMuted,
+                    (prev) => prev.userId == updatedP.userId && prev.isRemoteMuted,
                   );
-                  return wasMuted ? p.copyWith(isRemoteMuted: true) : p;
+                  return wasMuted ? updatedP.copyWith(isRemoteMuted: true) : updatedP;
                 })
                 .toList();
 
@@ -1153,22 +1281,33 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
             // tazelenir; ama henüz sese katılmamış kullanıcı için oda UI'sı
             // güncellenir ve OTOMATİK SES BAĞLANTISI KURULMAZ. Sese katılım ve
             // CallKit yalnızca JoinVoiceChannelEvent ile başlatılır.
-            final currentUserId =
-                state.currentUserId ?? await _ensureCurrentUserId(emit);
             if (currentUserId != null && _hasJoinedVoice && attempt == 0) {
               final attachContext = _buildIntercomContext(
                 updatedSession,
                 currentUserId,
               );
               if (attachContext != null) {
-                // [PERF] attachSession LiveKit/P2P bağlantısını bekletebilir;
-                // handler asyncExpand ile serileştirildiği için bloklamamak
-                // adına arka planda çalıştır.
-                unawaited(
-                  intercomEngine.attachSession(attachContext).catchError((e) {
-                    debugPrint('VoiceSessionBloc: attachSession failed: $e');
-                  }),
-                );
+                // [PERF] State Invariance check:
+                final prev = _lastAttachedContext;
+                final isIdentical = prev != null &&
+                    prev.sessionId == attachContext.sessionId &&
+                    prev.adminId == attachContext.adminId &&
+                    prev.localUserId == attachContext.localUserId &&
+                    _areListsEqual(
+                      prev.activeParticipantUserIds,
+                      attachContext.activeParticipantUserIds,
+                    );
+
+                if (!isIdentical) {
+                  _lastAttachedContext = attachContext;
+                  unawaited(
+                    intercomEngine.attachSession(attachContext).catchError((e) {
+                      debugPrint('VoiceSessionBloc: attachSession failed: $e');
+                    }),
+                  );
+                } else {
+                  debugPrint('VoiceSessionBloc: attachSession skipped (identical context)');
+                }
               }
             }
           });
@@ -1354,6 +1493,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         );
       }
 
+      _hasAcceptedInvite = true;
       emit(
         state.copyWith(
           status: VoiceSessionStatus.inviteAccepted,
@@ -1457,6 +1597,8 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         return session.copyWith(participants: updatedParticipants);
       }).toList();
 
+      _hasAcceptedInvite = false;
+      _lastAttachedContext = null;
       emit(state.copyWith(mySessions: optimisticMySessions));
 
       // ── Arka planda API çağrısı ──
@@ -1734,6 +1876,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         activeSpeakers: const [],
         isLiveKitConnected: false,
         isMicOn: false,
+        isInVoiceChannel: false,
         session: null,
         mySessions: optimisticMySessions,
         sessionOverride: () => null,
@@ -1779,6 +1922,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         activeSpeakers: const [],
         isLiveKitConnected: false,
         isMicOn: false,
+        isInVoiceChannel: false,
         session: null,
         mySessions: optimisticMySessions,
         sessionOverride: () => null,
@@ -1801,6 +1945,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         activeSpeakers: const [],
         isLiveKitConnected: false,
         isMicOn: false,
+        isInVoiceChannel: false,
         participantQualities: const {},
         rtcStatus: RtcConnectionStatus.disconnected,
       ),
@@ -1825,6 +1970,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
           activeSpeakers: const [],
           isLiveKitConnected: false,
           isMicOn: false,
+          isInVoiceChannel: false,
           participantQualities: const {},
           rtcStatus: RtcConnectionStatus.disconnected,
         ),
@@ -1849,8 +1995,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         .where(
           (p) =>
               p.status == 'Joined' ||
-              p.status == 'Accepted' ||
-              p.status == 'Disconnected',
+              p.status == 'Accepted',
         )
         .map(
           (p) => IntercomParticipant(
@@ -1882,6 +2027,8 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     bool leaveSignalRGroup = true,
   }) async {
     _hasJoinedVoice = false;
+    _hasAcceptedInvite = false;
+    _lastAttachedContext = null;
     try {
       await intercomEngine.detachSession(stopAudio: true);
     } catch (e) {
@@ -1918,6 +2065,10 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     _joinFlightTimer?.cancel();
     _leaveFlightTimer?.cancel();
     _signalRDebounceTimer?.cancel();
+    for (final timer in _delayedDetailsRefreshTimers.values) {
+      timer.cancel();
+    }
+    _delayedDetailsRefreshTimers.clear();
     await _realtimeSubscription?.cancel();
     await _refreshSubscription?.cancel();
     await _errorSubscription?.cancel();
@@ -1947,6 +2098,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         activeSpeakers: const [],
         isLiveKitConnected: false,
         isMicOn: false,
+        isInVoiceChannel: false,
         participantQualities: const {},
         rtcStatus: RtcConnectionStatus.disconnected,
         message: event.message.isEmpty
@@ -1959,13 +2111,6 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
   // ============================================================
   // Intercom handlers
   // ============================================================
-
-  Future<void> _onConnectToLiveKit(
-    ConnectToLiveKitEvent event,
-    Emitter<VoiceSessionState> emit,
-  ) async {
-    await intercomEngine.forceSwitchToSfu(reason: 'manual');
-  }
 
   /// [ODA MODELİ] Kullanıcı ses kanalına bilinçli olarak katılır.
   /// Oda detayı zaten yüklü olmalı (state.session). Mikrofon MUTE başlar.
@@ -1991,6 +2136,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     }
 
     _hasJoinedVoice = true;
+    _lastAttachedContext = context;
     emit(state.copyWith(isInVoiceChannel: true, isMicOn: false));
 
     try {
@@ -2028,6 +2174,7 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     Emitter<VoiceSessionState> emit,
   ) async {
     _hasJoinedVoice = false;
+    _lastAttachedContext = null;
     await intercomEngine.detachSession(stopAudio: true);
 
     if (_activeCallKitId != null) {
@@ -2098,6 +2245,9 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     Emitter<VoiceSessionState> emit,
   ) async {
     _notFoundLocked = false;
+    _hasJoinedVoice = false;
+    _hasAcceptedInvite = false;
+    _lastAttachedContext = null;
     emit(const VoiceSessionState());
   }
 
@@ -2156,6 +2306,16 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
     }
 
     // Bilinmeyen reason → güvenli tarafta kal
+    return true;
+  }
+
+  bool _areListsEqual(List<int>? a, List<int>? b) {
+    if (a == null && b == null) return true;
+    if (a == null || b == null) return false;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
     return true;
   }
 }

@@ -1295,6 +1295,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get leaving_session => 'Oturumdan ayrılınıyor...';
 
   @override
+  String get leave_session_failed_retry =>
+      'Oturumdan ayrılınamadı, lütfen tekrar deneyin.';
+
+  @override
   String get successfully_left_session => 'Oturumdan başarıyla ayrıldınız';
 
   @override

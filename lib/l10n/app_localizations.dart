@@ -2528,6 +2528,12 @@ abstract class AppLocalizations {
   /// **'Leaving session...'**
   String get leaving_session;
 
+  /// No description provided for @leave_session_failed_retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave session failed, please try again.'**
+  String get leave_session_failed_retry;
+
   /// No description provided for @successfully_left_session.
   ///
   /// In en, this message translates to:

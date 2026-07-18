@@ -1297,6 +1297,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leaving_session => 'Leaving session...';
 
   @override
+  String get leave_session_failed_retry =>
+      'Leave session failed, please try again.';
+
+  @override
   String get successfully_left_session => 'Successfully left the session';
 
   @override

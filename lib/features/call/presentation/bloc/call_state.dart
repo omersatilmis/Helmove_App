@@ -61,24 +61,28 @@ class CallActive extends CallState {
   final int remoteUserId;
   final bool isMicrophoneOn;
   final bool isSpeakerOn;
+  final bool isBluetoothOn;
   final Duration callDuration;
 
   const CallActive({
     required this.remoteUserId,
     this.isMicrophoneOn = true,
     this.isSpeakerOn = false,
+    this.isBluetoothOn = false,
     this.callDuration = Duration.zero,
   });
 
   CallActive copyWith({
     bool? isMicrophoneOn,
     bool? isSpeakerOn,
+    bool? isBluetoothOn,
     Duration? callDuration,
   }) {
     return CallActive(
       remoteUserId: remoteUserId,
       isMicrophoneOn: isMicrophoneOn ?? this.isMicrophoneOn,
       isSpeakerOn: isSpeakerOn ?? this.isSpeakerOn,
+      isBluetoothOn: isBluetoothOn ?? this.isBluetoothOn,
       callDuration: callDuration ?? this.callDuration,
     );
   }
@@ -88,6 +92,7 @@ class CallActive extends CallState {
     remoteUserId,
     isMicrophoneOn,
     isSpeakerOn,
+    isBluetoothOn,
     callDuration,
   ];
 }

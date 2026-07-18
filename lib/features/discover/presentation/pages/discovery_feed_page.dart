@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
@@ -300,127 +300,137 @@ class _DiscoveryFeedPageState extends State<DiscoveryFeedPage>
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(cornerRadius),
                         child: BlocBuilder<DiscoverBloc, DiscoverState>(
-                builder: (context, discoverState) {
-                  List<PostEntity> displayPosts = _reorderedPosts;
-                  bool hasReachedMax = false;
+                          builder: (context, discoverState) {
+                            List<PostEntity> displayPosts = _reorderedPosts;
+                            bool hasReachedMax = false;
 
-                  if (discoverState is DiscoverDiscoveryLoaded) {
-                    hasReachedMax = discoverState.hasReachedMax;
-                    displayPosts = _buildDisplayPosts(discoverState.content);
-                  }
+                            if (discoverState is DiscoverDiscoveryLoaded) {
+                              hasReachedMax = discoverState.hasReachedMax;
+                              displayPosts = _buildDisplayPosts(discoverState.content);
+                            }
 
-                  return BlocBuilder<PostsBloc, PostsState>(
-                    builder: (context, postsState) {
-                      return ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.only(bottom: 100),
-                        itemCount: hasReachedMax
-                            ? displayPosts.length
-                            : displayPosts.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index >= displayPosts.length) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 32.0),
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            );
-                          }
+                            return BlocBuilder<PostsBloc, PostsState>(
+                              builder: (context, postsState) {
+                                return RefreshIndicator(
+                                  onRefresh: () async {
+                                    final bloc = context.read<DiscoverBloc>();
+                                    bloc.add(const LoadDiscoveryContent(isRefresh: true));
+                                    await bloc.stream.firstWhere(
+                                      (s) => s is DiscoverDiscoveryLoaded || s is DiscoverFailure,
+                                    );
+                                  },
+                                  child: ListView.builder(
+                                    controller: _scrollController,
+                                    physics: const AlwaysScrollableScrollPhysics(),
+                                    padding: const EdgeInsets.only(bottom: 100),
+                                    itemCount: hasReachedMax
+                                        ? displayPosts.length
+                                        : displayPosts.length + 1,
+                                    itemBuilder: (context, index) {
+                                      if (index >= displayPosts.length) {
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 32.0),
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                          ),
+                                        );
+                                      }
 
-                          final post = displayPosts[index];
+                                      final post = displayPosts[index];
 
-                          if (post.type == 0) {
-                            final jot = _postToJot(post);
-                            return JotCardWidget(
-                              jot: jot,
-                              currentUserId: postsState.currentUserId,
-                              onLike: () {
-                              context.read<DiscoverBloc>().add(
-                                ToggleDiscoverPostLikeEvent(post.id),
-                              );
-                            },
-                            onDelete: () {
-                              context.read<PostsBloc>().add(DeletePostEvent(post.id));
-                              context.read<DiscoverBloc>().add(
-                                LocalDeleteDiscoverPostEvent(post.id),
-                              );
-                            },
-                            onComment: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (context) => CommentsSheet(
-                                    contentId: post.id,
-                                    onCommentCountDelta: (delta) {
-                                      context.read<DiscoverBloc>().add(
-                                        AdjustDiscoverPostCommentCountEvent(
-                                          postId: post.id,
-                                          delta: delta,
-                                        ),
-                                      );
-                                      context.read<PostsBloc>().add(
-                                        AdjustPostCommentCountEvent(
-                                          postId: post.id,
-                                          delta: delta,
-                                        ),
+                                      if (post.type == 0) {
+                                        final jot = _postToJot(post);
+                                        return JotCardWidget(
+                                          jot: jot,
+                                          currentUserId: postsState.currentUserId,
+                                          onLike: () {
+                                            context.read<DiscoverBloc>().add(
+                                              ToggleDiscoverPostLikeEvent(post.id),
+                                            );
+                                          },
+                                          onDelete: () {
+                                            context.read<PostsBloc>().add(DeletePostEvent(post.id));
+                                            context.read<DiscoverBloc>().add(
+                                              LocalDeleteDiscoverPostEvent(post.id),
+                                            );
+                                          },
+                                          onComment: () {
+                                            showModalBottomSheet(
+                                              context: context,
+                                              isScrollControlled: true,
+                                              backgroundColor: Colors.transparent,
+                                              builder: (context) => CommentsSheet(
+                                                contentId: post.id,
+                                                onCommentCountDelta: (delta) {
+                                                  context.read<DiscoverBloc>().add(
+                                                    AdjustDiscoverPostCommentCountEvent(
+                                                      postId: post.id,
+                                                      delta: delta,
+                                                    ),
+                                                  );
+                                                  context.read<PostsBloc>().add(
+                                                    AdjustPostCommentCountEvent(
+                                                      postId: post.id,
+                                                      delta: delta,
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            );
+                                          },
+                                        );
+                                      }
+
+                                      return PostCardModern(
+                                        post: post,
+                                        currentUserId: postsState.currentUserId,
+                                        onLike: () {
+                                          context.read<DiscoverBloc>().add(
+                                            ToggleDiscoverPostLikeEvent(post.id),
+                                          );
+                                        },
+                                        onDelete: () {
+                                          context.read<PostsBloc>().add(DeletePostEvent(post.id));
+                                          context.read<DiscoverBloc>().add(
+                                            LocalDeleteDiscoverPostEvent(post.id),
+                                          );
+                                        },
+                                        onComment: () {
+                                          showModalBottomSheet(
+                                            context: context,
+                                            isScrollControlled: true,
+                                            backgroundColor: Colors.transparent,
+                                            builder: (context) => CommentsSheet(
+                                              contentId: post.id,
+                                              onCommentCountDelta: (delta) {
+                                                context.read<DiscoverBloc>().add(
+                                                  AdjustDiscoverPostCommentCountEvent(
+                                                    postId: post.id,
+                                                    delta: delta,
+                                                  ),
+                                                );
+                                                context.read<PostsBloc>().add(
+                                                  AdjustPostCommentCountEvent(
+                                                    postId: post.id,
+                                                    delta: delta,
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          );
+                                        },
+                                        onShare: () {},
+                                        onReport: () {},
                                       );
                                     },
                                   ),
                                 );
                               },
                             );
-                          }
-
-                          return PostCardModern(
-                            post: post,
-                            currentUserId: postsState.currentUserId,
-                            onLike: () {
-                              context.read<DiscoverBloc>().add(
-                                ToggleDiscoverPostLikeEvent(post.id),
-                              );
-                            },
-                            onDelete: () {
-                              context.read<PostsBloc>().add(DeletePostEvent(post.id));
-                              context.read<DiscoverBloc>().add(
-                                LocalDeleteDiscoverPostEvent(post.id),
-                              );
-                            },
-                            onComment: () {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (context) => CommentsSheet(
-                                  contentId: post.id,
-                                  onCommentCountDelta: (delta) {
-                                    context.read<DiscoverBloc>().add(
-                                      AdjustDiscoverPostCommentCountEvent(
-                                        postId: post.id,
-                                        delta: delta,
-                                      ),
-                                    );
-                                    context.read<PostsBloc>().add(
-                                      AdjustPostCommentCountEvent(
-                                        postId: post.id,
-                                        delta: delta,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              );
-                            },
-                            onShare: () {},
-                            onReport: () {},
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
+                          },
                         ),
                       ),
                     ),

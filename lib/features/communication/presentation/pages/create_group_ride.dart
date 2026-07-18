@@ -86,19 +86,9 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
 
     if (l10n == null || _proceeding) return;
 
-    // Rota (başlangıç + hedef) zorunlu.
-    final plan = _routePlan;
-    if (plan == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lütfen başlangıç ve hedefi seçip rotayı planlayın.'),
-        ),
-      );
-      return;
-    }
-
     setState(() => _proceeding = true);
 
+    final plan = _routePlan;
     final groupName = _groupNameController.text.trim();
     final finalGroupName = groupName.isNotEmpty ? groupName : l10n!.defaultGroupName;
     final maxParticipants = participantOptions[selectedMaxParticipantsKey] ?? 6;
@@ -108,36 +98,35 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
     // InviteArgs.fromExtra() Map yapısına uygun format:
     //   sessionId  → 0 (henüz oluşturulmadı, invite sonrası oluşacak)
     //   isFromCreateGroup → true  (redirect guard'ın isValid kontrolü için gerekli)
-    //   groupData  → grup oluşturma bilgileri (rota planlayıcıdan gelen
-    //                başlangıç/hedef koordinatları + ortak rota geometry'si)
+    //   groupData  → grup oluşturma bilgileri
     final data = {
       'isFromCreateGroup': true,
       'groupData': {
         'groupName': finalGroupName,
         'maxParticipants': maxParticipants,
         'privacy': selectedPrivacy,
-        'destination': plan.endLabel,
+        'destination': plan?.endLabel ?? 'Rota Seçilmedi',
         'ridingStyle': selectedRidingStyle,
         'difficulty': selectedDifficulty,
         'description': descriptionText.isNotEmpty
             ? descriptionText
             : curL10n.notSpecified,
         'startDateTime': _selectedStart.toIso8601String(),
-        // Başlangıç (planlayıcıdan)
-        'startLatitude': plan.startLat,
-        'startLongitude': plan.startLng,
-        'startLocation': plan.startLabel,
-        // Hedef (planlayıcıdan)
-        'endLatitude': plan.endLat,
-        'endLongitude': plan.endLng,
-        'endLocation': plan.endLabel,
+        // Başlangıç (planlayıcıdan veya varsayılan)
+        'startLatitude': plan?.startLat ?? 0.0,
+        'startLongitude': plan?.startLng ?? 0.0,
+        'startLocation': plan?.startLabel ?? 'Rota Seçilmedi',
+        // Hedef (planlayıcıdan veya varsayılan)
+        'endLatitude': plan?.endLat ?? 0.0,
+        'endLongitude': plan?.endLng ?? 0.0,
+        'endLocation': plan?.endLabel ?? 'Rota Seçilmedi',
         // Ortak rota (seçilen alternatif + duraklar gömülü)
-        'routeGeometry': plan.routeGeometry,
-        'routeProfile': plan.profile,
-        'routeDistanceMeters': plan.distanceMeters,
-        'routeDurationSeconds': plan.durationSeconds,
-        'estimatedDistanceKm': plan.distanceKm,
-        'estimatedDurationMinutes': plan.durationMinutes,
+        'routeGeometry': plan?.routeGeometry,
+        'routeProfile': plan?.profile,
+        'routeDistanceMeters': plan?.distanceMeters,
+        'routeDurationSeconds': plan?.durationSeconds,
+        'estimatedDistanceKm': plan?.distanceKm ?? 0.0,
+        'estimatedDurationMinutes': plan?.durationMinutes ?? 0,
       },
     };
 

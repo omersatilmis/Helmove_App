@@ -343,6 +343,21 @@ class CallKitIncomingService {
     return normalized;
   }
 
+  Future<String?> getActiveCallId() async {
+    try {
+      final List<dynamic>? calls = await FlutterCallkitIncoming.activeCalls();
+      if (calls != null && calls.isNotEmpty) {
+        final first = calls.first;
+        if (first is Map) {
+          return first['id']?.toString() ?? first['uuid']?.toString();
+        }
+      }
+    } catch (e) {
+      AppLogger.warning('CallKit: getActiveCallId failed: $e');
+    }
+    return null;
+  }
+
   String generateCallKitId() => _uuid.v4();
 
   Future<void> dispose() async {
