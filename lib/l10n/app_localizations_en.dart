@@ -816,87 +816,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jotsTab => 'Jots';
 
   @override
-  String get motoMessage1 => 'Tank full, may your corners be plenty! 🏍️';
-
-  @override
-  String get motoMessage2 =>
-      'We don\'t even go to the grocery store without equipment, right? 🤨';
-
-  @override
-  String get motoMessage3 => 'Do you know how much gas is now, boss? ⛽';
-
-  @override
-  String get motoMessage4 => 'Visor clean, may your path be clear. ✨';
-
-  @override
-  String get motoMessage5 =>
-      'May no stone touch your wheel, no tear touch your eye. ✨';
-
-  @override
-  String get motoMessage6 =>
-      'I saw the bike dusty, wash it sometime if you want... 🤔';
-
-  @override
-  String get motoMessage7 =>
-      'Motor is a bit dusty... means good memories have accumulated 😏';
-
-  @override
-  String get motoMessage8 =>
-      'Equipment ok? Let\'s get home safe before looking cool 😎';
-
-  @override
-  String get motoMessage9 =>
-      'May your wheel press flat, no matter where the route is 😌';
-
-  @override
-  String get motoMessage10 =>
-      'Visor clean, your head might be confused, don\'t worry, we are here ✨';
-
-  @override
-  String get motoMessage11 => 'Value your equipment, you are precious to us 😎';
-
-  @override
-  String get motoMessage12 =>
-      'May the sound of the engine be higher than your mood 🎵🏍️';
-
-  @override
-  String get motoMessage13 =>
-      'Is that a gear? I thought you were playing piano with your toe. 🎹';
-
-  @override
-  String get motoMessage14 =>
-      'May your wheel touch the ground but your mind not stay in the air. ✌️';
-
-  @override
-  String get motoMessage15 =>
-      'With that exhaust sound, you can only announce iftar time to the neighborhood. 🔊';
-
-  @override
-  String get motoMessage16 =>
-      'If you can\'t lean the bike in the corner, tell us, we\'ll open the side stand. 📉';
-
-  @override
-  String get motoMessage17 =>
-      'Hanging the helmet on the arm doesn\'t provide protection, \'Pro\' brother. 🦾';
-
-  @override
-  String get motoMessage18 =>
-      'Equipment saves lives, don\'t forget to wear your helmet!';
-
-  @override
-  String get motoMessage19 => 'Asphalt is crying, slow down a bit! 💨';
-
-  @override
-  String get motoMessage20 => 'Which route are you dreaming of again? 🤔';
-
-  @override
-  String get motoMessage21 => 'Don\'t forget to give the biker wave!';
-
-  @override
-  String get motoMessage22 =>
-      'Didn\'t you take the bike out because it was raining? Are you sugar? 🍭';
-
-  @override
   String get preparingSessionInfo => 'Preparing session info...';
 
   @override
@@ -1118,6 +1037,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inviteUsers => 'Invite Users';
+
+  @override
+  String get shareRideOnFeed => 'Share on Feed';
+
+  @override
+  String get shareRideOnFeedHint =>
+      'Share on the feed to reach more riders than your friend list.';
+
+  @override
+  String get shareRideOnFeedSuccess => 'Ride shared on the feed!';
 
   @override
   String get inviteRiders => 'Invite Riders';
@@ -1666,6 +1595,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get map_stop_navigation => 'Stop';
+
+  @override
+  String get map_nav_target_title => 'Where should we head?';
+
+  @override
+  String map_nav_target_message(String distance) {
+    return 'The route starts $distance away.';
+  }
+
+  @override
+  String get map_nav_target_go_to_start => 'Go to the start point';
+
+  @override
+  String get map_nav_target_join_here => 'Join the route from here';
+
+  @override
+  String get map_nav_arrived_at_start => 'Arrived';
+
+  @override
+  String get map_rerouting => 'Recalculating route…';
 
   @override
   String get map_no_steps_found => 'No step information found.';

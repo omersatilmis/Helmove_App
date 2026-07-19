@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../domain/entities/feed_scope.dart';
 import '../../domain/entities/post_entity.dart';
 
 enum PostsStatus { initial, loading, success, failure }
@@ -12,6 +13,9 @@ class PostsState extends Equatable {
   final String? errorMessage;
   final int page;
 
+  /// Aktif feed kapsamı (Global/Ülkem/Arkadaşlar/Gönderilerim).
+  final FeedScope scope;
+
   const PostsState({
     this.status = PostsStatus.initial,
     this.posts = const [],
@@ -20,6 +24,7 @@ class PostsState extends Equatable {
     this.hasNextPage = true,
     this.errorMessage,
     this.page = 1,
+    this.scope = FeedScope.global,
   });
 
   PostsState copyWith({
@@ -30,6 +35,7 @@ class PostsState extends Equatable {
     bool? hasNextPage,
     String? errorMessage,
     int? page,
+    FeedScope? scope,
   }) {
     return PostsState(
       status: status ?? this.status,
@@ -39,6 +45,7 @@ class PostsState extends Equatable {
       hasNextPage: hasNextPage ?? this.hasNextPage,
       errorMessage: errorMessage ?? this.errorMessage,
       page: page ?? this.page,
+      scope: scope ?? this.scope,
     );
   }
 
@@ -51,5 +58,6 @@ class PostsState extends Equatable {
     hasNextPage,
     errorMessage,
     page,
+    scope,
   ];
 }

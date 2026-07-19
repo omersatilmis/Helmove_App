@@ -22,4 +22,7 @@ class TierLimits {
   static bool canSendSos(UserTier tier) => tier.isPlus;
 
   static bool canShareLiveLocation(UserTier tier) => tier.isPlus;
+
+  /// GPX dosyası içe/dışa aktarma (rota alışverişi). Plus ve üzeri.
+  static bool canTransferGpx(UserTier tier) => tier.isPlus;
 }

@@ -38,6 +38,15 @@ class RouteDetailRouteUpdated extends RouteDetailEvent {
   List<Object?> get props => [route];
 }
 
+/// Yorum sheet'i kapanıp sayı değişince (ekleme/silme) state'e yansıtılır.
+class RouteDetailCommentCountChanged extends RouteDetailEvent {
+  final int count;
+  const RouteDetailCommentCountChanged(this.count);
+
+  @override
+  List<Object?> get props => [count];
+}
+
 // ── State ─────────────────────────────────────────────────────────────────────
 
 enum RouteDetailStatus { initial, loading, success, failure, deleted }
@@ -87,6 +96,11 @@ class RouteDetailBloc extends Bloc<RouteDetailEvent, RouteDetailState> {
         state.copyWith(status: RouteDetailStatus.success, route: event.route),
       ),
     );
+    on<RouteDetailCommentCountChanged>((event, emit) {
+      final route = state.route;
+      if (route == null || route.commentCount == event.count) return;
+      emit(state.copyWith(route: route.copyWith(commentCount: event.count)));
+    });
   }
 
   Future<void> _onRequested(

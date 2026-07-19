@@ -34,6 +34,7 @@ import '../../../ride_history/domain/services/ride_recording_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/utils/polyline_codec.dart';
+import '../../../../core/utils/route_geometry.dart';
 import '../../../group_ride/presentation/live_ride/live_ride_controller.dart';
 import '../../../group_ride/presentation/live_ride/rider_marker_factory.dart';
 import '../../../roaming/presentation/controller/roaming_controller.dart';
@@ -231,21 +232,30 @@ class _MapPageState extends State<MapPage> {
     context.read<MapBloc>().add(MapStartFreeRide());
   }
 
-  /// Rotalarım'dan gelen "Haritada Aç" isteğini işler — planlama moduna
-  /// girmeden normal haritada rotayı yükler, böylece gerçek "Başlat" butonu
-  /// (navigasyon) görünür kalır.
+  /// Rotalarım'dan "Haritada Aç" / grup sürüşünden "Haritada Göster"
+  /// isteğini işler — planlama moduna girmeden normal haritada rotayı yükler,
+  /// böylece gerçek "Başlat" butonu (navigasyon) görünür kalır.
   void _onRoutePreloadRequested() {
     if (!mounted || _isPlanning) return;
     final args = mapRoutePreloadNotifier.value;
     if (args == null || args.start == null || args.end == null) return;
-    mapRoutePreloadNotifier.value = null;
+
     final bloc = context.read<MapBloc>();
+    // Aktif navigasyon sürerken rotayı değiştirmek tehlikeli: aşağıdaki
+    // MapClearRoutingRequested tüm state'i (isNavigating dahil) sıfırlar ve
+    // sürüş sessizce ölür. İstek tüketilmeden bırakılır — kullanıcı
+    // navigasyonu bitirdiğinde bu sayfa tekrar tetiklenmez, yani istek de
+    // düşer; bu bilinçli: sürüşü bölmektense yok saymak güvenli.
+    if (bloc.state.isNavigating) return;
+
+    mapRoutePreloadNotifier.value = null;
     bloc.add(MapClearRoutingRequested());
     bloc.add(
       MapSharedRouteLoaded(
         start: args.start!,
         end: args.end!,
         stops: args.stops,
+        corridor: args.corridor,
       ),
     );
   }
@@ -634,11 +644,22 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _renderSharedRoute() async {
     final manager = _sharedRouteManager;
-    if (manager == null) return;
+    if (manager == null || !mounted) return;
 
     final route = _liveRide.sharedRoute;
     final geometry = route?.geometry;
-    final hasRoute = _liveRide.isActive && geometry != null && geometry.isNotEmpty;
+
+    // Grup rotası "Haritada Göster" ile routing state'ine taşındıysa aynı
+    // güzergâh zaten gerçek rota çizgisi olarak çiziliyor; dekoratif mor
+    // katmanı çizmek yolu iki kez göstermek olur.
+    final mapState = context.read<MapBloc>().state;
+    final drawnAsActiveRoute =
+        mapState.routeCorridor.isNotEmpty && mapState.isRouteActive;
+
+    final hasRoute = _liveRide.isActive &&
+        geometry != null &&
+        geometry.isNotEmpty &&
+        !drawnAsActiveRoute;
 
     if (!hasRoute) {
       if (_sharedRouteAnn != null || _lastSharedRouteGeometry != null) {
@@ -1950,22 +1971,10 @@ class _MapPageState extends State<MapPage> {
     final maneuver = currentStep.maneuverLocation;
     if (maneuver == null) return;
 
-    final dist = _haversinePoints(userPoint, maneuver);
+    final dist = RouteGeometry.distanceMeters(userPoint, maneuver);
     if (dist < 40) {
       bloc.add(MapRouteStepSelected(stepIdx + 1));
     }
-  }
-
-  double _haversinePoints(Point a, Point b) {
-    const r = 6371000.0;
-    final lat1 = (a.coordinates.lat ?? 0) * math.pi / 180;
-    final lat2 = (b.coordinates.lat ?? 0) * math.pi / 180;
-    final dLat = ((b.coordinates.lat ?? 0) - (a.coordinates.lat ?? 0)) * math.pi / 180;
-    final dLon = ((b.coordinates.lng ?? 0) - (a.coordinates.lng ?? 0)) * math.pi / 180;
-    final sinDLat = math.sin(dLat / 2);
-    final sinDLon = math.sin(dLon / 2);
-    final h = sinDLat * sinDLat + math.cos(lat1) * math.cos(lat2) * sinDLon * sinDLon;
-    return 2 * r * math.asin(math.sqrt(h));
   }
 
   double? _computeBearing() {
@@ -2292,8 +2301,13 @@ class _MapPageState extends State<MapPage> {
             previous.selectedPoiIndex != current.selectedPoiIndex ||
             previous.isNavigating != current.isNavigating ||
             previous.isFreeRiding != current.isFreeRiding ||
-            previous.rideSaved != current.rideSaved,
+            previous.rideSaved != current.rideSaved ||
+            previous.navigationDecision != current.navigationDecision,
         listener: (context, state) {
+          if (state.navigationDecision != null) {
+            unawaited(_askNavigationTarget(state.navigationDecision!));
+          }
+
           if (state.rideSaved != null) {
             final savedRide = state.lastSavedRide;
             if (state.rideSaved! && savedRide != null && savedRide.id != null) {
@@ -2331,6 +2345,10 @@ class _MapPageState extends State<MapPage> {
 
           _updateMarkers(state.startPoint?.point, state.endPoint?.point);
           _renderRoutes(state.routeOptions, state.selectedRouteIndex);
+          // Grup rotası routing state'ine yüklendiyse aynı yol hem gerçek rota
+          // hem dekoratif mor çizgi olarak iki kez çizilir — mor katmanı
+          // yeniden değerlendir (bkz. _renderSharedRoute).
+          unawaited(_renderSharedRoute());
 
           if (state.routeOptions.isNotEmpty) {
             final activeRoute = state.routeOptions[state.selectedRouteIndex];
@@ -2375,10 +2393,12 @@ class _MapPageState extends State<MapPage> {
         },
         buildWhen: (previous, current) =>
             previous.isNavigating != current.isNavigating ||
-            previous.isFreeRiding != current.isFreeRiding,
+            previous.isFreeRiding != current.isFreeRiding ||
+            previous.isRerouting != current.isRerouting,
         builder: (context, state) {
           final isNavigating = state.isNavigating;
           final isFreeRiding = state.isFreeRiding;
+          final isRerouting = state.isRerouting;
           return Stack(
             children: [
               Positioned.fill(
@@ -2409,7 +2429,7 @@ class _MapPageState extends State<MapPage> {
                 Positioned(
                   right: _fabRightPadding,
                   top: topSafe + 12 + 52 + 16,
-                  child: _buildMapControls(theme),
+                  child: _buildMapControls(theme, isFreeRiding: isFreeRiding),
                 ),
 
               if (!isNavigating)
@@ -2476,6 +2496,16 @@ class _MapPageState extends State<MapPage> {
                   right: _fabRightPadding + 4,
                   bottom: _getBottomBarHeight(context) + 160,
                   child: _buildSpeedBadge(theme),
+                ),
+
+              // Rotadan sapma sonrası yeniden hesaplama göstergesi.
+              // SnackBar kullanılmıyor: navigasyonda alt paneli kapatır.
+              if (isRerouting)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: topSafe + 12,
+                  child: Center(child: _buildReroutingBanner(theme, context)),
                 ),
 
               // Serbest sürüş kaydı HUD'u (kayıt göstergesi + durdur).
@@ -2546,6 +2576,84 @@ class _MapPageState extends State<MapPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Kullanıcı rotanın başlangıcından uzaktayken "Başlat"a bastı — buluşma
+  /// noktasına mı gidilecek, rotaya buradan mı katılınacak diye sorar.
+  ///
+  /// Sinyal dialog AÇILMADAN önce temizlenir; aksi halde araya giren bir
+  /// rebuild ikinci bir dialog açabilir.
+  Future<void> _askNavigationTarget(NavigationDecisionRequest request) async {
+    if (!mounted) return;
+    final bloc = context.read<MapBloc>();
+    bloc.add(MapNavigationDecisionAcknowledged());
+
+    final l10n = AppLocalizations.of(context)!;
+    final km = request.distanceToStartMeters / 1000;
+    final distanceLabel = km >= 1
+        ? '${km.toStringAsFixed(1)} km'
+        : '${request.distanceToStartMeters.round()} m';
+
+    final choice = await showDialog<NavigationTarget>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.map_nav_target_title),
+        content: Text(l10n.map_nav_target_message(distanceLabel)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(NavigationTarget.routeEnd),
+            child: Text(l10n.map_nav_target_join_here),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(NavigationTarget.routeStart),
+            child: Text(l10n.map_nav_target_go_to_start),
+          ),
+        ],
+      ),
+    );
+
+    if (choice != null && mounted) {
+      bloc.add(MapStartNavigationPressed(target: choice));
+    }
+  }
+
+  /// Rotadan sapıldığında gösterilen "yeniden hesaplanıyor" şeridi.
+  Widget _buildReroutingBanner(ThemeData theme, BuildContext context) {
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surface.withValues(alpha: 0.92),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              AppLocalizations.of(context)!.map_rerouting,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2773,7 +2881,7 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  Widget _buildMapControls(ThemeData theme) {
+  Widget _buildMapControls(ThemeData theme, {required bool isFreeRiding}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2832,6 +2940,27 @@ class _MapPageState extends State<MapPage> {
             ),
           ),
         ),
+        // Serbest sürüş kaydı ("start tracking"). Kayıt sürerken üstteki
+        // HUD durdurmayı devraldığı için buton gizlenir; planlama modunda
+        // da anlamsız olduğundan çıkarılır.
+        if (!isFreeRiding && !_isPlanning) ...[
+          const SizedBox(height: _fabSpacing),
+          FloatingActionButton(
+            heroTag: 'mapFreeRideFab',
+            mini: true,
+            elevation: 6,
+            tooltip: 'Sürüşü kaydetmeye başla',
+            backgroundColor: theme.colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            onPressed: () => context.read<MapBloc>().add(MapStartFreeRide()),
+            child: const Icon(
+              Icons.fiber_manual_record_rounded,
+              color: Colors.redAccent,
+            ),
+          ),
+        ],
       ],
     );
   }

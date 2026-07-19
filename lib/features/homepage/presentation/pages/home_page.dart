@@ -69,11 +69,10 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
     _realtimeInitFuture = _initializeRealtimeAfterBootstrap();
 
     // 🔥 Profil verilerini yükle (Önce cache'den gelir, sonra backend'den güncellenir)
+    // Not: sürüş şeridi metni (_visorMessage) artık burada rastgele
+    // seçilmiyor — tamamen admin panelinden gelir, bkz. _bootstrapHomeData.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        setState(() {
-          _visorMessage = _getRandomMotoMessage();
-        });
         context.read<ProfileProvider>().loadProfile();
       }
     });
@@ -183,6 +182,10 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
           messageCount: bootstrap.unreadMessageCount,
           notificationCount: bootstrap.unreadNotificationCount,
         );
+
+        if (mounted && bootstrap.visorMessage != _visorMessage) {
+          setState(() => _visorMessage = bootstrap.visorMessage);
+        }
 
         if (bootstrap.feed.items.isNotEmpty) {
           final postFeedCache = GetIt.I<PostFeedCache>();
@@ -452,6 +455,9 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
             }
             mainScaffoldKey.currentState?.openDrawer();
           },
+          onAddFriendTap: () {
+            context.push('/routes/user-search');
+          },
           onMessagesTap: () {
             unawaited(_openMessages());
           },
@@ -492,35 +498,6 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
     return '🌌 ${l10n.rideCarefully}';
   }
 
-  String _getRandomMotoMessage() {
-    final l10n = AppLocalizations.of(context);
-    if (l10n == null) return '';
-    final messages = <String>[
-      l10n.motoMessage1,
-      l10n.motoMessage2,
-      l10n.motoMessage3,
-      l10n.motoMessage4,
-      l10n.motoMessage5,
-      l10n.motoMessage6,
-      l10n.motoMessage7,
-      l10n.motoMessage8,
-      l10n.motoMessage9,
-      l10n.motoMessage10,
-      l10n.motoMessage11,
-      l10n.motoMessage12,
-      l10n.motoMessage13,
-      l10n.motoMessage14,
-      l10n.motoMessage15,
-      l10n.motoMessage16,
-      l10n.motoMessage17,
-      l10n.motoMessage18,
-      l10n.motoMessage19,
-      l10n.motoMessage20,
-      l10n.motoMessage21,
-      l10n.motoMessage22,
-    ];
-    return (messages..shuffle()).first;
-  }
 }
 
 class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -528,6 +505,7 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
   final ValueNotifier<_HomeTopbarCounts> countsListenable;
   final ValueNotifier<_HomeIdentityFallback> identityFallbackListenable;
   final VoidCallback onOpenDrawer;
+  final VoidCallback onAddFriendTap;
   final VoidCallback onMessagesTap;
   final VoidCallback onNotificationsTap;
   final String Function() greetingBuilder;
@@ -540,6 +518,7 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.countsListenable,
     required this.identityFallbackListenable,
     required this.onOpenDrawer,
+    required this.onAddFriendTap,
     required this.onMessagesTap,
     required this.onNotificationsTap,
     required this.greetingBuilder,
@@ -549,7 +528,8 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 42);
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (visorMessage.isEmpty ? 0 : 42));
 
   @override
   Widget build(BuildContext context) {
@@ -634,6 +614,15 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  tooltip: l10n.addFriend,
+                  icon: Icon(
+                    Icons.person_add_alt_1_rounded,
+                    size: 26,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  onPressed: onAddFriendTap,
+                ),
                 Stack(
                   alignment: Alignment.center,
                   children: [
@@ -686,56 +675,67 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
           },
         ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(42),
-        child: Container(
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark
-                ? colorScheme.primary.withValues(alpha: 0.08)
-                : colorScheme.primary.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: colorScheme.primary.withValues(alpha: 0.15),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.primary.withValues(
-                  alpha: isDark ? 0.08 : 0.03,
+      // Mesaj admin panelinden gelir (HomeBootstrapDto.visorMessage); admin
+      // hiç mesaj tanımlamamışsa veya bootstrap henüz gelmemişse şerit hiç
+      // çizilmez (eskiden burada cihazda sabit kodlu rastgele bir metin
+      // gösterilirdi — artık tamamen admin kontrolünde).
+      bottom: visorMessage.isEmpty
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(42),
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                blurRadius: 15,
-                spreadRadius: 1,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.auto_awesome_outlined,
-                size: 16,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  visorMessage,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontStyle: FontStyle.italic,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.9),
-                    fontSize: 12,
-                    letterSpacing: 0.3,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? colorScheme.primary.withValues(alpha: 0.08)
+                      : colorScheme.primary.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colorScheme.primary.withValues(alpha: 0.15),
+                    width: 1,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colorScheme.primary.withValues(
+                        alpha: isDark ? 0.08 : 0.03,
+                      ),
+                      blurRadius: 15,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        visorMessage,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.9,
+                          ),
+                          fontSize: 12,
+                          letterSpacing: 0.3,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

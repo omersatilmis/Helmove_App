@@ -5,10 +5,17 @@ class InviteArgs extends BaseNavigationArgs {
   final bool isFromCreateGroup;
   final Map<String, dynamic>? groupData;
 
+  /// Davetin ait olduğu grup sürüşü — feed'de paylaşım için gerekir.
+  /// Grup henüz oluşturulmadıysa (create akışı) null'dır.
+  final int? rideId;
+  final String? rideTitle;
+
   const InviteArgs({
     required this.sessionId,
     this.isFromCreateGroup = false,
     this.groupData,
+    this.rideId,
+    this.rideTitle,
   });
 
   factory InviteArgs.empty() {
@@ -28,6 +35,8 @@ class InviteArgs extends BaseNavigationArgs {
         sessionId: extra['sessionId'] ?? 0,
         isFromCreateGroup: extra['isFromCreateGroup'] ?? false,
         groupData: extra['groupData'] ?? extra,
+        rideId: extra['rideId'],
+        rideTitle: extra['rideTitle'],
       );
     }
     if (extra is int) {

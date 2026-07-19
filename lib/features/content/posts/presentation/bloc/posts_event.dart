@@ -1,4 +1,5 @@
 ﻿import 'package:equatable/equatable.dart';
+import '../../domain/entities/feed_scope.dart';
 import '../../domain/entities/post_entity.dart';
 
 abstract class PostsEvent extends Equatable {
@@ -17,6 +18,16 @@ class GetFeedEvent extends PostsEvent {
 
   @override
   List<Object?> get props => [page, limit, isRefresh];
+}
+
+/// Feed kapsam filtresi değişti — liste sıfırlanır, sayfa 1 yeniden yüklenir.
+class ChangeFeedScopeEvent extends PostsEvent {
+  final FeedScope scope;
+
+  const ChangeFeedScopeEvent(this.scope);
+
+  @override
+  List<Object?> get props => [scope];
 }
 
 class GetUserPostsEvent extends PostsEvent {

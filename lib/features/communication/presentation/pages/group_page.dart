@@ -27,7 +27,15 @@ import '../../../group_ride/domain/entities/group_ride_entity.dart';
 import '../../../group_ride/presentation/bloc/group_ride_bloc.dart';
 import '../../../group_ride/presentation/bloc/group_ride_event.dart';
 import '../../../group_ride/presentation/bloc/group_ride_state.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
+
+import 'package:helmove/core/utils/map_route_preload_notifier.dart';
+import 'package:helmove/core/utils/polyline_codec.dart';
+import 'package:helmove/core/utils/route_geometry.dart';
+import 'package:helmove/features/communication/presentation/models/invite_args.dart';
 import 'package:helmove/features/group_ride/presentation/models/group_ride_args.dart';
+import 'package:helmove/features/map/domain/entities/location_entity.dart';
+import 'package:helmove/features/map/presentation/models/route_planner_args.dart';
 import '../../../../core/navigation/base_navigation_args.dart';
 import '../../../../core/mixins/navigation_guard_mixin.dart';
 import '../../../attendance_management/domain/entities/group_role.dart';
@@ -166,7 +174,59 @@ class _GroupPageState extends State<GroupPage>
       return;
     }
 
-    context.push('/communication/invite', extra: sessionId);
+    // rideId + başlık da taşınır: davet ekranındaki "Feed'de Paylaş" aksiyonu
+    // turu post olarak paylaşmak için bunlara ihtiyaç duyar.
+    context.push(
+      '/communication/invite',
+      extra: InviteArgs(
+        sessionId: sessionId,
+        rideId: widget.data.rideId > 0 ? widget.data.rideId : null,
+        rideTitle: widget.data.groupName,
+      ),
+    );
+  }
+
+  /// Grup rotasını harita sekmesine ROUTING STATE olarak taşır — böylece
+  /// haritada yalnızca dekoratif bir çizgi değil, üzerinden navigasyon
+  /// başlatılabilen gerçek bir rota oluşur ("Başlat" butonu görünür).
+  ///
+  /// Köprü `mapRoutePreloadNotifier`; Rotalarım → "Haritada Aç" ile aynı
+  /// desen (planlama moduna girmez, bkz. my_routes_page.dart).
+  void _openRideOnMap() {
+    final ride = _rideDetails;
+    if (ride == null) {
+      // Detay henüz gelmedi — en azından haritayı aç (eski davranış).
+      context.go('/map');
+      return;
+    }
+
+    // Kayıtlı güzergâhı koru: geometriden şekil-koruyan ara noktalar örnekle
+    // ki Directions organizatörün planladığı yoldan sapmasın.
+    var corridor = const <Point>[];
+    final geometry = ride.routeGeometry;
+    if (geometry != null && geometry.isNotEmpty) {
+      final decoded = PolylineCodec.decode(geometry);
+      if (decoded.length > 2) {
+        corridor = RouteGeometry.corridorFrom(decoded);
+      }
+    }
+
+    mapRoutePreloadNotifier.value = RoutePlannerArgs(
+      start: LocationEntity(
+        point: Point(
+          coordinates: Position(ride.startLongitude, ride.startLatitude),
+        ),
+        label: ride.startLocation,
+      ),
+      end: LocationEntity(
+        point: Point(
+          coordinates: Position(ride.endLongitude, ride.endLatitude),
+        ),
+        label: ride.endLocation,
+      ),
+      corridor: corridor,
+    );
+    context.go('/map');
   }
 
   Future<void> _handleOpenSettings() async {
@@ -762,7 +822,7 @@ class _GroupPageState extends State<GroupPage>
                                   SizedBox(
                                     width: double.infinity,
                                     child: FilledButton.icon(
-                                      onPressed: () => context.go('/map'),
+                                      onPressed: _openRideOnMap,
                                       icon: const Icon(Icons.map_rounded),
                                       label: const Text('Haritada Göster'),
                                       style: FilledButton.styleFrom(

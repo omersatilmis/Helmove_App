@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../../core/error/failures.dart';
 import '../../../../../core/models/conditional_fetch_result.dart';
 import '../../../../../core/models/paged_result.dart';
+import '../entities/feed_scope.dart';
 import '../entities/post_entity.dart';
 
 abstract class PostRepository {
@@ -11,12 +12,14 @@ abstract class PostRepository {
     String? mediaUrl,
     String? thumbnailUrl,
     required int visibility,
+    int? groupRideId,
   });
 
   Future<Either<Failure, ConditionalFetchResult<PagedResult<PostEntity>>>>
       getFeed({
     int page = 1,
     int limit = 10,
+    FeedScope scope = FeedScope.global,
     String? ifNoneMatch,
   });
 

@@ -26,6 +26,10 @@ class SavedRouteRepositoryImpl implements SavedRouteRepository {
       _remote.create(draft);
 
   @override
+  Future<SavedRouteEntity> importFromGpx(SavedRouteEntity draft) =>
+      _remote.importFromGpx(draft);
+
+  @override
   Future<void> deleteRoute(int id) => _remote.delete(id);
 
   /// Eski lokal kayıtları backend'e taşır. Her kayıt POST sonrası lokalden

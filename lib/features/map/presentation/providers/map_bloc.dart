@@ -18,6 +18,7 @@ import '../../../ride_history/domain/services/ride_recording_service.dart';
 import 'map_event.dart';
 import 'map_state.dart';
 import '../../../../core/utils/navigation_mode_notifier.dart';
+import '../../../../core/utils/route_geometry.dart';
 
 export 'map_state.dart';
 
@@ -82,6 +83,10 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     on<MapAutoFillStartFromGps>(_onAutoFillStartFromGps);
     on<MapUseCurrentLocationAsStart>(_onUseCurrentLocationAsStart);
     on<MapStartNavigationPressed>(_onStartNavigation);
+    on<MapNavigationDecisionAcknowledged>(
+      (_, emit) => emit(state.copyWith(clearNavigationDecision: true)),
+    );
+    on<MapNavigationPositionUpdated>(_onNavigationPositionUpdated);
     on<MapStopNavigationPressed>(_onStopNavigation);
     on<MapRideSaveAcknowledged>((_, emit) => emit(state.copyWith(clearRideSaved: true)));
     on<MapStartFreeRide>(_onStartFreeRide);
@@ -162,6 +167,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     } else {
@@ -176,6 +184,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     }
@@ -233,6 +244,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     } else if (event.isStop) {
@@ -248,6 +262,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     }
@@ -328,11 +345,16 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     MapSharedRouteLoaded event,
     Emitter<MapState> emit,
   ) {
+    // Navigasyon sürerken rotayı altından çekmek tehlikeli — organizatör
+    // grup rotasını güncellese bile aktif sürüş bozulmaz.
+    if (state.isNavigating) return;
+
     emit(
       state.copyWith(
         startPoint: event.start,
         endPoint: event.end,
         stops: event.stops,
+        routeCorridor: event.corridor,
         isRouteActive: false,
         routeOptions: const [],
         selectedRouteIndex: 0,
@@ -464,6 +486,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     } else {
@@ -478,6 +503,9 @@ class MapBloc extends Bloc<MapEvent, MapState> {
           clearSelectedStepIndex: true,
           routePois: const [],
           clearSelectedPoiIndex: true,
+          // Kullanıcı start/end'i elle değiştirdi → önceden yüklenmiş
+          // güzergâh koridoru artık geçersiz (bkz. MapState.routeCorridor).
+          clearRouteCorridor: true,
         ),
       );
     }
@@ -669,6 +697,34 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     return distClose && durClose;
   }
 
+  /// Directions isteğinin waypoint dizisi.
+  ///
+  /// Ara noktalar ya kullanıcının durakları ya da güzergâh koridorudur —
+  /// ikisi aynı anda dolu olamaz (koridor yüklenince durak eklemek koridoru
+  /// temizler, bkz. `_onAddStopRequested`). Yine de savunmacı davranıp
+  /// koridora öncelik veriyoruz ve Mapbox'ın 25 koordinat sınırını aşmıyoruz.
+  List<Point> _buildWaypoints() {
+    final mid = state.routeCorridor.isNotEmpty
+        ? List<Point>.from(state.routeCorridor)
+        : state.stops.map((s) => s.point).toList();
+
+    const maxCoordinates = 25;
+    if (mid.length > maxCoordinates - 2) {
+      // Baş/son korunur, ortadan eşit aralıklarla seyreltilir.
+      final allowed = maxCoordinates - 2;
+      final step = mid.length / allowed;
+      mid
+        ..setRange(
+          0,
+          allowed,
+          List<Point>.generate(allowed, (i) => mid[(i * step).floor()]),
+        )
+        ..removeRange(allowed, mid.length);
+    }
+
+    return [state.startPoint!.point, ...mid, state.endPoint!.point];
+  }
+
   Future<void> _maybeRequestRoutes(Emitter<MapState> emit) async {
     final start = state.startPoint;
     final end = state.endPoint;
@@ -677,11 +733,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     emit(state.copyWith(isRouting: true, routeNeedsUpdate: false, error: null));
     late final List<RouteEntity> routes;
     try {
-      final waypoints = [
-        state.startPoint!.point,
-        ...state.stops.map((s) => s.point),
-        state.endPoint!.point,
-      ];
+      final waypoints = _buildWaypoints();
       // İki seçenek: en hızlı (paralı yol olabilir) + tamamen ücretsiz (toll hariç).
       final results = await Future.wait([
         _getRoute(waypoints),
@@ -780,6 +832,8 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       isAddStopVisible: false,
       isSelectingStopFromMap: false,
       selectedLocation: null,
+      // Kullanıcı durak ekledi — niyeti güzergâh koridorunu ezer.
+      clearRouteCorridor: true,
     ));
     add(MapRouteRequested());
   }
@@ -816,6 +870,8 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       endPoint: newEnd,
       stops: newStops,
       routeNeedsUpdate: true,
+      // Sıralama değişti — koridor artık bu diziyle uyumsuz.
+      clearRouteCorridor: true,
     ));
 
     // Rota artık otomatik güncellenmiyor (Kullanıcı "Rota Yenile" basacak)
@@ -905,9 +961,15 @@ class MapBloc extends Bloc<MapEvent, MapState> {
         clearSelectedStepIndex: true,
         routePois: const [],
         clearSelectedPoiIndex: true,
+        // Kullanıcı başlangıcı GPS'e çekti → koridor geçersiz.
+        clearRouteCorridor: true,
       ));
     }
   }
+
+  /// GPS ile rota başlangıcı arasındaki bu mesafeyi aşan farkta kullanıcıya
+  /// "başlangıca mı gidelim, bitişe mi?" sorulur.
+  static const double _kNavigationStartThresholdMeters = 300.0;
 
   Future<void> _onStartNavigation(
     MapStartNavigationPressed event,
@@ -915,21 +977,94 @@ class MapBloc extends Bloc<MapEvent, MapState> {
   ) async {
     if (state.isNavigating) return;
 
-    // Navigasyon her zaman gerçek GPS konumundan başlar.
-    // Kullanıcı özel bir başlangıç noktası seçmiş olsa bile (örn. "Gebze"),
-    // fiziksel konumu nereyse oradan rota hesaplanır.
+    final routeStart = state.startPoint;
+    final routeEnd = state.endPoint;
+    if (routeStart == null || routeEnd == null) {
+      emit(state.copyWith(
+        status: MapStatus.error,
+        error: 'Önce bir rota oluştur.',
+      ));
+      return;
+    }
+
     final gpsLocation = await _fetchCurrentGpsLocation();
     if (isClosed) return;
 
-    if (gpsLocation != null) {
-      emit(state.copyWith(startPoint: gpsLocation));
-      // GPS'e göre rotayı yeniden hesapla; bitiş noktası aynı kalır.
-      await _maybeRequestRoutes(emit);
-      if (isClosed) return;
+    // GPS yoksa navigasyona GİRME. Aksi halde kullanıcı, ekranda başka bir
+    // rota çiziliyken kendi konumundan bağımsız bir navigasyona düşer.
+    if (gpsLocation == null) {
+      emit(state.copyWith(
+        status: MapStatus.error,
+        error: 'Konum alınamadı. GPS ve konum iznini kontrol et.',
+      ));
+      return;
+    }
+
+    var target = event.target;
+    if (target == null) {
+      final distance = RouteGeometry.distanceMeters(
+        gpsLocation.point,
+        routeStart.point,
+      );
+      if (distance > _kNavigationStartThresholdMeters) {
+        // Karar UI'a bırakılır; seçim gelince bu handler tekrar çalışır.
+        emit(state.copyWith(
+          navigationDecision: NavigationDecisionRequest(
+            gpsLocation: gpsLocation,
+            routeStart: routeStart,
+            routeEnd: routeEnd,
+            distanceToStartMeters: distance,
+          ),
+        ));
+        return;
+      }
+      // Zaten başlangıçtayız — soru sormadan rotayı başlat.
+      target = NavigationTarget.routeEnd;
+    }
+
+    switch (target) {
+      case NavigationTarget.routeEnd:
+        emit(state.copyWith(
+          startPoint: gpsLocation,
+          clearNavigationDecision: true,
+          // Arkada kalan koridor noktaları waypoint olarak kalırsa Directions
+          // geri dönüş üretir — yalnızca ilerideki koridoru tut.
+          routeCorridor: _corridorAhead(gpsLocation.point),
+        ));
+      case NavigationTarget.routeStart:
+        emit(state.copyWith(
+          suspendedRoute: SuspendedRoute(
+            startPoint: routeStart,
+            endPoint: routeEnd,
+            stops: state.stops,
+            routeCorridor: state.routeCorridor,
+          ),
+          startPoint: gpsLocation,
+          endPoint: routeStart, // hedef = buluşma noktası
+          stops: const [],
+          clearRouteCorridor: true, // koridor A→B'ye ait, C→A için geçersiz
+          clearNavigationDecision: true,
+        ));
+    }
+
+    await _maybeRequestRoutes(emit);
+    if (isClosed) return;
+
+    if (state.routeOptions.isEmpty) {
+      // Rota alınamadı — askıya alınan asıl rotayı geri ver, navigasyona girme.
+      _restoreSuspendedRoute(emit);
+      return;
     }
 
     navigationModeNotifier.value = true;
-    emit(state.copyWith(isNavigating: true));
+    emit(state.copyWith(
+      isNavigating: true,
+      activeNavigationTarget: target,
+      selectedStepIndex: 0,
+    ));
+
+    _beginOffRouteWatch();
+
     try {
       await _recordingService.start();
     } catch (e) {
@@ -943,8 +1078,200 @@ class MapBloc extends Bloc<MapEvent, MapState> {
   ) async {
     if (!state.isNavigating) return;
     navigationModeNotifier.value = false;
-    emit(state.copyWith(isNavigating: false, clearCurrentSpeedKmh: true));
+    _endOffRouteWatch();
+
+    emit(state.copyWith(
+      isNavigating: false,
+      clearCurrentSpeedKmh: true,
+      clearActiveNavigationTarget: true,
+      isRerouting: false,
+    ));
+
+    // Kayıt, hedef hâlâ buluşma noktasıyken persist edilir ki kaydedilen
+    // sürüş doğru etiketlensin; asıl rota ondan SONRA geri yüklenir.
     await _stopAndPersistRecording(emit);
+    if (isClosed) return;
+    _restoreSuspendedRoute(emit);
+  }
+
+  // ── Rotadan sapma tespiti ve güvenli yeniden rotalama ─────────────────────
+
+  /// Rotaya dik mesafe bu değeri aşarsa sapma sayılmaya başlanır. 70 m,
+  /// paralel servis yolu/köprü ayrımı için yeterli; daha düşük eşikler şehir
+  /// içi GPS multipath'inde (30-40 m sapma) yanlış tetiklenir.
+  static const double _kOffRouteThresholdMeters = 70.0;
+
+  /// Yeniden rotalamadan önce gereken ardışık sapma tick'i (~4 sn).
+  static const int _kOffRouteConsecutiveTicks = 4;
+
+  /// İki yeniden rotalama arasındaki en kısa süre.
+  static const Duration _kRerouteCooldown = Duration(seconds: 20);
+
+  int _offRouteTicks = 0;
+  double? _lastOffRouteDistance;
+  DateTime? _lastRerouteAt;
+  bool _rerouteInFlight = false;
+
+  void _beginOffRouteWatch() {
+    _offRouteTicks = 0;
+    _lastOffRouteDistance = null;
+    _lastRerouteAt = null;
+    _rerouteInFlight = false;
+    _gpsSub?.cancel();
+    _gpsSub = _recordingService.pointStream.listen((point) {
+      if (isClosed) return;
+      add(
+        MapNavigationPositionUpdated(
+          Point(coordinates: Position(point.longitude, point.latitude)),
+        ),
+      );
+    });
+  }
+
+  void _endOffRouteWatch() {
+    _gpsSub?.cancel();
+    _gpsSub = null;
+    _offRouteTicks = 0;
+    _lastOffRouteDistance = null;
+    _rerouteInFlight = false;
+  }
+
+  Future<void> _onNavigationPositionUpdated(
+    MapNavigationPositionUpdated event,
+    Emitter<MapState> emit,
+  ) async {
+    if (!state.isNavigating || state.routeOptions.isEmpty) return;
+    if (state.isRouting || _rerouteInFlight) return;
+
+    final line = _activeRouteLine();
+    final projection = RouteGeometry.project(event.position, line);
+    if (projection == null) return;
+
+    if (projection.distanceMeters <= _kOffRouteThresholdMeters) {
+      _offRouteTicks = 0;
+      _lastOffRouteDistance = null;
+      return;
+    }
+
+    // Mesafe azalıyorsa kullanıcı rotaya geri dönüyor demektir — tetikleme.
+    final previous = _lastOffRouteDistance;
+    if (previous != null && projection.distanceMeters < previous) {
+      _offRouteTicks = 0;
+      _lastOffRouteDistance = projection.distanceMeters;
+      return;
+    }
+    _lastOffRouteDistance = projection.distanceMeters;
+
+    if (++_offRouteTicks < _kOffRouteConsecutiveTicks) return;
+
+    final lastReroute = _lastRerouteAt;
+    if (lastReroute != null &&
+        DateTime.now().difference(lastReroute) < _kRerouteCooldown) {
+      return;
+    }
+
+    await _rerouteFrom(event.position, projection, line, emit);
+  }
+
+  /// Sapma sonrası rotayı yeniden kurar.
+  ///
+  /// Kaçırılan waypoint'e GERİ DÖNDÜRMEZ (tehlikeli U dönüşü riski). Bunun
+  /// yerine güzergâh üzerinde yeterince ileride bir "rejoin" noktası seçer ve
+  /// rotayı `konum → rejoin → kalan koridor → hedef` olarak ister; dönüşün
+  /// nerede yapılacağı kararı Mapbox'ın rota motoruna bırakılır.
+  Future<void> _rerouteFrom(
+    Point position,
+    PolylineProjection projection,
+    List<Point> line,
+    Emitter<MapState> emit,
+  ) async {
+    _rerouteInFlight = true;
+    _lastRerouteAt = DateTime.now();
+    _offRouteTicks = 0;
+    _lastOffRouteDistance = null;
+
+    try {
+      // Hıza uyarlanmış ileri mesafe: otoyolda sabit 400 m ~11 sn eder,
+      // sürücü rejoin noktasını geçip anında ikinci sapmaya düşer.
+      final speed = state.currentSpeedKmh ?? 50;
+      final aheadMeters = (400 + speed * 8).clamp(400.0, 1500.0);
+
+      final totalLength = RouteGeometry.totalLength(line);
+      final remainingAfterRejoin =
+          totalLength - (projection.traveledMeters + aheadMeters);
+      final useRejoin = remainingAfterRejoin > 500;
+
+      final aheadCorridor = _corridorAhead(
+        position,
+        extraAheadMeters: aheadMeters,
+      );
+
+      final corridor = <Point>[
+        if (useRejoin)
+          RouteGeometry.pointAhead(line, projection, aheadMeters).point,
+        ...aheadCorridor,
+      ];
+
+      emit(state.copyWith(
+        startPoint: LocationEntity(point: position, label: 'Konumun'),
+        routeCorridor: corridor,
+        isRerouting: true,
+      ));
+
+      await _maybeRequestRoutes(emit);
+      if (isClosed) return;
+
+      // Rota değişti — adım göstergesi baştan başlamalı.
+      emit(state.copyWith(selectedStepIndex: 0, isRerouting: false));
+    } finally {
+      _rerouteInFlight = false;
+    }
+  }
+
+  /// "Başlangıca git" modunda askıya alınan asıl rotayı geri yükler ve
+  /// yeniden hesaplatır. Askıda rota yoksa hiçbir şey yapmaz.
+  void _restoreSuspendedRoute(Emitter<MapState> emit) {
+    final suspended = state.suspendedRoute;
+    if (suspended == null) return;
+
+    emit(state.copyWith(
+      startPoint: suspended.startPoint,
+      endPoint: suspended.endPoint,
+      stops: suspended.stops,
+      routeCorridor: suspended.routeCorridor,
+      clearSuspendedRoute: true,
+    ));
+    add(MapRouteRequested());
+  }
+
+  /// Koridorun yalnızca [from] noktasının ilerisinde kalan kısmı.
+  ///
+  /// Aktif rota geometrisi üzerindeki ilerlemeye göre budar; rota yoksa
+  /// koridoru olduğu gibi bırakır.
+  List<Point> _corridorAhead(Point from, {double extraAheadMeters = 0}) {
+    final corridor = state.routeCorridor;
+    if (corridor.isEmpty || state.routeOptions.isEmpty) return corridor;
+
+    final line = _activeRouteLine();
+    if (line.length < 2) return corridor;
+
+    final here = RouteGeometry.project(from, line);
+    if (here == null) return corridor;
+    final cutoff = here.traveledMeters + extraAheadMeters;
+
+    return corridor.where((point) {
+      final projection = RouteGeometry.project(point, line);
+      return projection == null || projection.traveledMeters > cutoff;
+    }).toList();
+  }
+
+  /// Seçili rotanın polyline noktaları.
+  List<Point> _activeRouteLine() {
+    if (state.routeOptions.isEmpty) return const [];
+    final index = state.selectedRouteIndex.clamp(0, state.routeOptions.length - 1);
+    return state.routeOptions[index].geometry.coordinates
+        .map((position) => Point(coordinates: position))
+        .toList();
   }
 
   // ── Serbest sürüş (navigasyonsuz tek tuşla rota kaydı) ─────────────────────

@@ -430,7 +430,15 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
   Widget _buildActionButtons(ColorScheme colorScheme) {
     final isDark = colorScheme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
-    final isNavigating = context.watch<MapBloc>().state.isNavigating;
+    final mapState = context.watch<MapBloc>().state;
+    final isNavigating = mapState.isNavigating;
+    // Buluşma noktasına gidiliyorsa "Durdur" yerine "Vardım" — basınca asıl
+    // rota geri yüklenir ve kullanıcı hazır olunca onu başlatır.
+    final goingToRouteStart =
+        mapState.activeNavigationTarget == NavigationTarget.routeStart;
+    final stopLabel = goingToRouteStart
+        ? l10n.map_nav_arrived_at_start
+        : l10n.map_stop_navigation;
 
     return Row(
       children: [
@@ -506,7 +514,7 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
         Expanded(
           flex: isNavigating ? 2 : 1,
           child: AppFrostedTextButton(
-            text: isNavigating ? l10n.map_stop_navigation : l10n.map_start_navigation,
+            text: isNavigating ? stopLabel : l10n.map_start_navigation,
             onPressed: () {
               if (isNavigating) {
                 context.read<MapBloc>().add(MapStopNavigationPressed());
@@ -523,7 +531,7 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                isNavigating ? l10n.map_stop_navigation : l10n.map_start_navigation,
+                isNavigating ? stopLabel : l10n.map_start_navigation,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodySmall.copyWith(

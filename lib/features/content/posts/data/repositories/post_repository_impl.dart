@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../../core/error/failures.dart';
 import '../../../../../core/models/conditional_fetch_result.dart';
 import '../../../../../core/models/paged_result.dart';
+import '../../domain/entities/feed_scope.dart';
 import '../../domain/entities/post_entity.dart';
 import '../../domain/repositories/post_repository.dart';
 import '../datasources/post_remote_datasource.dart';
@@ -19,6 +20,7 @@ class PostRepositoryImpl implements PostRepository {
     String? mediaUrl,
     String? thumbnailUrl,
     required int visibility,
+    int? groupRideId,
   }) async {
     try {
       final request = CreatePostRequest(
@@ -27,6 +29,7 @@ class PostRepositoryImpl implements PostRepository {
         mediaUrl: mediaUrl,
         thumbnailUrl: thumbnailUrl,
         visibility: visibility,
+        groupRideId: groupRideId,
       );
       final result = await remoteDataSource.createPost(request);
       return Right(result);
@@ -40,12 +43,14 @@ class PostRepositoryImpl implements PostRepository {
       getFeed({
     int page = 1,
     int limit = 10,
+    FeedScope scope = FeedScope.global,
     String? ifNoneMatch,
   }) async {
     try {
       final result = await remoteDataSource.getFeed(
         page: page,
         limit: limit,
+        scope: scope.wireValue,
         ifNoneMatch: ifNoneMatch,
       );
       return Right(result);

@@ -76,7 +76,7 @@ SharedRouteRating(SharedRouteId, UserId, Stars 1-5, CreatedAt, UpdatedAt)  PK co
 - **`showStats=false`:** sahibi dışındaki kullanıcılara `avgSpeedKmh`/`maxSpeedKmh` `null` döner
   (`distanceKm`/`durationSeconds` korunur — kart ve mesafe filtresi için gerekli). Sahibi her zaman görür.
 - **`isPublic=false`:** rota yalnız sahibinin `GET /api/routes/me` listesinde görünür; feed/nearby'a düşmez.
-- `commentCount` (Faz 2) ve `riddenCount` (Faz 3) şimdilik `0`.
+- `commentCount` artık silinmemiş yorum sayısıdır (Faz 2 ✅); `riddenCount` (Faz 3) şimdilik `0`.
 
 ## Endpoint'ler
 
@@ -94,6 +94,12 @@ SharedRouteRating(SharedRouteId, UserId, Stars 1-5, CreatedAt, UpdatedAt)  PK co
 | PUT | `/api/routes/{id}/rating` | Body `{stars: 1-5}` — ver/güncelle → güncel DTO |
 | DELETE | `/api/routes/{id}/rating` | Değerlendirmemi kaldır |
 | GET | `/api/users/{id}/rider-stats` | Profil entegrasyonu (Faz 3) → `RiderStatsDto` |
+| GET | `/api/routes/{id}/comments?page=&limit=` | Yorumlar, en yeni üstte → `{total, items: RouteCommentDto[]}` |
+| POST | `/api/routes/{id}/comments` | Body `{text}` (1-500 karakter) → oluşturulan `RouteCommentDto` |
+| DELETE | `/api/routes/{id}/comments/{commentId}` | Yalnız yorumun sahibi VEYA rotanın sahibi (soft delete); başkası → 403 |
+
+- **`RouteCommentDto`:** `{id, routeId, user: {id, displayName, avatarUrl}, text, createdAt}` —
+  `user`, `RouteOwnerDto` şemasını yeniden kullanır (`riderStats` null).
 
 - **Foto yükleme:** mevcut `POST /api/media/upload` (`{data: url}`) ile yüklenir, dönen URL'ler
   `photos[]` içinde POST/PATCH gövdesine konur.
@@ -101,7 +107,7 @@ SharedRouteRating(SharedRouteId, UserId, Stars 1-5, CreatedAt, UpdatedAt)  PK co
 
 ## Sonraki fazlar
 
-- **Faz 2:** `GET/POST/DELETE /api/routes/{id}/comments` (DTO'da `commentCount` hazır).
+- **Faz 2 (✅ 2026-07-18):** `GET/POST/DELETE /api/routes/{id}/comments` — yukarıdaki tabloya eklendi.
 - **Faz 3:** `POST /api/routes/{id}/ridden`, `GET /api/routes/{id}/riders` ("ben de sürdüm";
   DTO'da `riddenCount` hazır).
 

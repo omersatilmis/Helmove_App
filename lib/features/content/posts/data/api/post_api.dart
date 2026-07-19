@@ -22,6 +22,7 @@ class PostApi {
   Future<ConditionalFetchResult<PagedResult<PostModel>>> getFeed({
     int page = 1,
     int limit = 10,
+    String scope = 'global',
     String? ifNoneMatch,
   }) async {
     final shouldUseConditionalRequest =
@@ -34,7 +35,7 @@ class PostApi {
 
     final response = await _dio.get(
       ApiEndpoints.feed,
-      queryParameters: {'page': page, 'limit': limit},
+      queryParameters: {'page': page, 'limit': limit, 'scope': scope},
       options: shouldUseConditionalRequest
           ? Options(
               headers: headers,
@@ -118,5 +119,15 @@ class PostApi {
 
   Future<void> unlikePost(int id) async {
     await _dio.delete('/api/likes/$id');
+  }
+
+  /// Kullanıcının ülkesini (ISO alpha-2, örn "TR") backend'e bildirir —
+  /// feed'in "Ülkem" filtresi User.Country üzerinden çalışır. Cihaz
+  /// locale'inden sessizce çağrılır; hata yutan taraf çağırandır.
+  Future<void> updateMyCountry(String country) async {
+    await _dio.put(
+      '/api/profile/me/country',
+      data: {'country': country.toUpperCase()},
+    );
   }
 }

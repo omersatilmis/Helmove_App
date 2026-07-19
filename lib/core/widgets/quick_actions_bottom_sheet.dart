@@ -10,6 +10,7 @@ import 'package:helmove/core/config/app_feature_flags.dart';
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/services/models/roam_payloads.dart';
 import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/core/utils/free_ride_notifier.dart';
 import 'package:helmove/features/roaming/presentation/controller/roaming_controller.dart';
 import 'package:helmove/features/roaming/presentation/widgets/roam_start_dialog.dart';
 
@@ -79,7 +80,9 @@ class QuickActionsBottomSheet {
                         ),
                         SizedBox(height: sectionGap),
                         Text(
-                          'Keşfet & Katıl',
+                          // Sheet artık keşif dışında bir sürüş aksiyonu da
+                          // barındırıyor (Özgür Sürüş).
+                          'Hızlı İşlemler',
                           textAlign: TextAlign.center,
                           style: AppTextStyles.h3.copyWith(
                             fontSize: (20.0 * scale).clamp(16.0, 24.0),
@@ -88,6 +91,23 @@ class QuickActionsBottomSheet {
                           ),
                         ),
                         SizedBox(height: titleBottomGap),
+                        _buildActionOption(
+                          context,
+                          icon: Icons.two_wheeler_rounded,
+                          title: 'Özgür Sürüş',
+                          subtitle:
+                              'Rotasız sür — rotan arka planda kaydedilsin',
+                          scale: scale,
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            // Köprü: MapPage bunu görüp MapStartFreeRide
+                            // gönderir (MapBloc factory olduğu için buradan
+                            // doğrudan event gönderilemez).
+                            freeRideRequestNotifier.value = true;
+                            router.go('/map');
+                          },
+                        ),
+                        SizedBox(height: (12.0 * scale).clamp(8.0, 16.0)),
                         _buildActionOption(
                           context,
                           icon: Icons.groups_rounded,

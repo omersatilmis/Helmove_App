@@ -2,8 +2,48 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import '../../../ride_history/domain/entities/ride_entity.dart';
 import '../../domain/entities/location_entity.dart';
 import '../../domain/entities/route_entity.dart';
+import 'map_event.dart' show NavigationTarget;
 
 enum MapStatus { initial, loading, success, error }
+
+/// Bloc'un "navigasyon hedefi kararı gerekiyor" sinyali.
+///
+/// Kullanıcı "Başlat"a bastığında fiziksel konumu rotanın başlangıcından
+/// uzaksa doldurulur ve navigasyona GİRİLMEZ. UI bunu görüp dialog gösterir,
+/// seçimle `MapStartNavigationPressed(target: ...)` dispatch eder ve
+/// `MapNavigationDecisionAcknowledged` ile sinyali temizler.
+class NavigationDecisionRequest {
+  /// Ölçümde kullanılan GPS konumu — UI tekrar GPS almasın diye taşınır.
+  final LocationEntity gpsLocation;
+  final LocationEntity routeStart;
+  final LocationEntity routeEnd;
+  final double distanceToStartMeters;
+
+  const NavigationDecisionRequest({
+    required this.gpsLocation,
+    required this.routeStart,
+    required this.routeEnd,
+    required this.distanceToStartMeters,
+  });
+}
+
+/// "Başlangıç noktasına git" modunda askıya alınan asıl rota.
+///
+/// Buluşma noktasına navigasyon biterken geri yüklenir; kullanıcı hazır
+/// olunca aynı rotayı tekrar başlatabilir.
+class SuspendedRoute {
+  final LocationEntity startPoint;
+  final LocationEntity endPoint;
+  final List<LocationEntity> stops;
+  final List<Point> routeCorridor;
+
+  const SuspendedRoute({
+    required this.startPoint,
+    required this.endPoint,
+    this.stops = const [],
+    this.routeCorridor = const [],
+  });
+}
 
 class MapSearchFilters {
   final bool useProximity;
@@ -71,6 +111,30 @@ class MapState {
   /// Serbest sürüş kaydı (navigasyonsuz, tek tuşla rota kaydetme) aktif mi.
   final bool isFreeRiding;
 
+  /// Kullanıcıya görünmeyen güzergâh kısıtı. Grup sürüşü gibi önceden çizilmiş
+  /// bir rota yüklendiğinde encoded geometry'den örneklenir ve Directions
+  /// isteğinde start ile end arasına waypoint olarak enjekte edilir — böylece
+  /// hesaplanan rota organizatörün planladığı yoldan sapmaz.
+  ///
+  /// [stops]'tan farklıdır: [stops] kullanıcının niyetidir (burada duracağım,
+  /// UI'da listelenir/sıralanır/silinir), [routeCorridor] ise yalnızca
+  /// güzergâh kısıtıdır ve UI'da hiç görünmez. Kullanıcı start/end'i elle
+  /// değiştirdiğinde veya durak eklediğinde geçersizleşir, temizlenmelidir.
+  final List<Point> routeCorridor;
+
+  /// Doluysa UI "başlangıca mı, bitişe mi?" dialogunu gösterir. Tek seferlik
+  /// sinyal — `MapNavigationDecisionAcknowledged` ile temizlenir.
+  final NavigationDecisionRequest? navigationDecision;
+
+  /// "Başlangıç noktasına git" modunda askıya alınan asıl rota.
+  final SuspendedRoute? suspendedRoute;
+
+  /// Aktif navigasyonun hedefi — buton metni ve varış davranışı için.
+  final NavigationTarget? activeNavigationTarget;
+
+  /// Rotadan sapma sonrası yeniden hesaplama sürüyor mu (UI banner'ı).
+  final bool isRerouting;
+
   const MapState({
     this.status = MapStatus.initial,
     this.startPoint,
@@ -103,6 +167,11 @@ class MapState {
     this.rideSaved,
     this.lastSavedRide,
     this.isFreeRiding = false,
+    this.routeCorridor = const [],
+    this.navigationDecision,
+    this.suspendedRoute,
+    this.activeNavigationTarget,
+    this.isRerouting = false,
   });
 
   MapState copyWith({
@@ -143,6 +212,15 @@ class MapState {
     bool clearRideSaved = false,
     RideEntity? lastSavedRide,
     bool? isFreeRiding,
+    List<Point>? routeCorridor,
+    bool clearRouteCorridor = false,
+    NavigationDecisionRequest? navigationDecision,
+    bool clearNavigationDecision = false,
+    SuspendedRoute? suspendedRoute,
+    bool clearSuspendedRoute = false,
+    NavigationTarget? activeNavigationTarget,
+    bool clearActiveNavigationTarget = false,
+    bool? isRerouting,
   }) {
     return MapState(
       status: status ?? this.status,
@@ -179,6 +257,19 @@ class MapState {
       // rideSaved ile aynı yaşam döngüsü: acknowledge'da birlikte temizlenir.
       lastSavedRide: clearRideSaved ? null : (lastSavedRide ?? this.lastSavedRide),
       isFreeRiding: isFreeRiding ?? this.isFreeRiding,
+      routeCorridor: clearRouteCorridor
+          ? const []
+          : (routeCorridor ?? this.routeCorridor),
+      navigationDecision: clearNavigationDecision
+          ? null
+          : (navigationDecision ?? this.navigationDecision),
+      suspendedRoute: clearSuspendedRoute
+          ? null
+          : (suspendedRoute ?? this.suspendedRoute),
+      activeNavigationTarget: clearActiveNavigationTarget
+          ? null
+          : (activeNavigationTarget ?? this.activeNavigationTarget),
+      isRerouting: isRerouting ?? this.isRerouting,
     );
   }
 }

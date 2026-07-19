@@ -4,6 +4,7 @@ import '../../../../../core/error/failures.dart';
 import '../../../../../core/models/conditional_fetch_result.dart';
 import '../../../../../core/usecases/usecase.dart';
 import '../../../../../core/models/paged_result.dart';
+import '../entities/feed_scope.dart';
 import '../entities/post_entity.dart';
 import '../repositories/post_repository.dart';
 
@@ -21,6 +22,7 @@ class GetPostsFeedUseCase
     return repository.getFeed(
       page: params.page,
       limit: params.limit,
+      scope: params.scope,
       ifNoneMatch: params.ifNoneMatch,
     );
   }
@@ -29,10 +31,16 @@ class GetPostsFeedUseCase
 class GetFeedParams extends Equatable {
   final int page;
   final int limit;
+  final FeedScope scope;
   final String? ifNoneMatch;
 
-  const GetFeedParams({this.page = 1, this.limit = 10, this.ifNoneMatch});
+  const GetFeedParams({
+    this.page = 1,
+    this.limit = 10,
+    this.scope = FeedScope.global,
+    this.ifNoneMatch,
+  });
 
   @override
-  List<Object?> get props => [page, limit, ifNoneMatch];
+  List<Object?> get props => [page, limit, scope, ifNoneMatch];
 }

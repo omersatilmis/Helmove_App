@@ -1,5 +1,57 @@
 import 'package:equatable/equatable.dart';
 
+/// Post'a iliştirilmiş grup sürüşü özeti (feed'de sürüş kartı olarak çizilir).
+/// Backend `ContentDto.groupRide` — sürüş silinmişse null gelir.
+class PostGroupRideSummary extends Equatable {
+  final int id;
+  final String title;
+  final String startLocation;
+  final DateTime startDateTime;
+
+  /// Planning | Active | InProgress | Completed | Cancelled | Postponed
+  final String status;
+  final String? difficulty;
+  final String? ridingStyle;
+  final String? coverImageUrl;
+  final String? routeImageUrl;
+  final int maxParticipants;
+  final int currentParticipantCount;
+  final String? organizerName;
+
+  const PostGroupRideSummary({
+    required this.id,
+    required this.title,
+    required this.startLocation,
+    required this.startDateTime,
+    required this.status,
+    this.difficulty,
+    this.ridingStyle,
+    this.coverImageUrl,
+    this.routeImageUrl,
+    this.maxParticipants = 0,
+    this.currentParticipantCount = 0,
+    this.organizerName,
+  });
+
+  String get occupancyLabel => '$currentParticipantCount/$maxParticipants';
+
+  @override
+  List<Object?> get props => [
+    id,
+    title,
+    startLocation,
+    startDateTime,
+    status,
+    difficulty,
+    ridingStyle,
+    coverImageUrl,
+    routeImageUrl,
+    maxParticipants,
+    currentParticipantCount,
+    organizerName,
+  ];
+}
+
 class PostEntity extends Equatable {
   final int id;
   final int type;
@@ -17,6 +69,9 @@ class PostEntity extends Equatable {
   final int commentCount;
   final bool isLiked;
 
+  /// Post bir grup sürüşünü paylaşıyorsa dolu; feed'de sürüş kartı çizilir.
+  final PostGroupRideSummary? groupRide;
+
   const PostEntity({
     required this.id,
     required this.type,
@@ -33,6 +88,7 @@ class PostEntity extends Equatable {
     this.likeCount = 0,
     this.commentCount = 0,
     this.isLiked = false,
+    this.groupRide,
   });
 
   PostEntity copyWith({
@@ -51,6 +107,7 @@ class PostEntity extends Equatable {
     int? likeCount,
     int? commentCount,
     bool? isLiked,
+    PostGroupRideSummary? groupRide,
   }) {
     return PostEntity(
       id: id ?? this.id,
@@ -68,6 +125,7 @@ class PostEntity extends Equatable {
       likeCount: likeCount ?? this.likeCount,
       commentCount: commentCount ?? this.commentCount,
       isLiked: isLiked ?? this.isLiked,
+      groupRide: groupRide ?? this.groupRide,
     );
   }
 
@@ -98,5 +156,6 @@ class PostEntity extends Equatable {
     likeCount,
     commentCount,
     isLiked,
+    groupRide,
   ];
 }

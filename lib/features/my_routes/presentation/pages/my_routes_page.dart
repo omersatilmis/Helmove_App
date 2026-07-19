@@ -4,8 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
+import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/features/gpx/data/gpx_writer.dart';
+import 'package:helmove/features/gpx/presentation/gpx_export_action.dart';
+import 'package:helmove/features/ride_history/domain/repositories/ride_repository.dart';
 import 'package:helmove/core/utils/map_route_preload_notifier.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
 import 'package:helmove/features/map/domain/entities/location_entity.dart';
@@ -245,12 +249,37 @@ class _RideTile extends StatelessWidget {
       menuItems: [
         if (ride.id != null)
           MyRouteCardMenuItem(
+            icon: Icons.ios_share_rounded,
+            label: 'GPX olarak dışa aktar',
+            onTap: () => _exportGpx(context),
+          ),
+        if (ride.id != null)
+          MyRouteCardMenuItem(
             icon: Icons.delete_outline_rounded,
             label: 'Sürüşü Sil',
             destructive: true,
             onTap: () => _delete(context),
           ),
       ],
+    );
+  }
+
+  /// Sürüşü GPX `<trk>` olarak dışa aktarır (Plus).
+  ///
+  /// Liste ucu (`/api/rides/me`) nokta listesini döndürmediği için önce detay
+  /// çağrılır — bu yüzden akış tembel: `exportGpx` yükleniyor gösterir.
+  Future<void> _exportGpx(BuildContext context) async {
+    final rideId = ride.id;
+    if (rideId == null) return;
+    final repository = sl<RideRepository>();
+
+    await exportGpx(
+      context,
+      fileBaseName: ride.title,
+      buildXml: () async {
+        final full = await repository.getRideById(rideId);
+        return GpxWriter.fromRide(full);
+      },
     );
   }
 
@@ -378,6 +407,16 @@ class _SavedRouteTile extends StatelessWidget {
         ),
       ),
       menuItems: [
+        MyRouteCardMenuItem(
+          icon: Icons.ios_share_rounded,
+          label: 'GPX olarak dışa aktar',
+          onTap: () => exportGpx(
+            context,
+            fileBaseName: route.displayTitle,
+            // Planlanan rotanın geometrisi zaten elde — ağ çağrısı gerekmez.
+            buildXml: () async => GpxWriter.fromSavedRoute(route),
+          ),
+        ),
         MyRouteCardMenuItem(
           icon: Icons.delete_outline_rounded,
           label: 'Rotayı Sil',

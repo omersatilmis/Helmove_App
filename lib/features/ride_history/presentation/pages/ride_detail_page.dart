@@ -6,6 +6,8 @@ import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
+import 'package:helmove/features/gpx/data/gpx_writer.dart';
+import 'package:helmove/features/gpx/presentation/gpx_export_action.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/ride_history/domain/repositories/ride_repository.dart';
 import 'package:helmove/features/routes/presentation/widgets/share_route_sheet.dart';
@@ -32,6 +34,16 @@ class _RideDetailPageState extends State<RideDetailPage> {
     if (id != null) {
       unawaited(_fetchDetail(id));
     }
+  }
+
+  /// Sürüşü GPX `<trk>` olarak dışa aktarır (Plus). Detay zaten yüklendiği
+  /// için noktalar elde — ek ağ çağrısı yok.
+  Future<void> _exportGpx() async {
+    await exportGpx(
+      context,
+      fileBaseName: _ride.title,
+      buildXml: () async => GpxWriter.fromRide(_ride),
+    );
   }
 
   Future<void> _fetchDetail(int id) async {
@@ -81,6 +93,8 @@ class _RideDetailPageState extends State<RideDetailPage> {
             ride: _ride,
             loading: _loading,
             onShare: _ride.id != null ? _shareAsRoute : null,
+            // Noktalar detay yanıtıyla gelir; yüklenene kadar GPX üretilemez.
+            onExportGpx: _ride.points.length >= 2 ? _exportGpx : null,
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -116,7 +130,13 @@ class _MapSliver extends StatelessWidget {
   final RideEntity ride;
   final bool loading;
   final VoidCallback? onShare;
-  const _MapSliver({required this.ride, required this.loading, this.onShare});
+  final VoidCallback? onExportGpx;
+  const _MapSliver({
+    required this.ride,
+    required this.loading,
+    this.onShare,
+    this.onExportGpx,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +154,16 @@ class _MapSliver extends StatelessWidget {
         ),
       ),
       actions: [
+        // GPX dosyası olarak dışa aktar — aşağıdaki "paylaş" feed'e rota
+        // paylaşımıdır, ikisi farklı işlerdir.
+        if (onExportGpx != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: AppFrostedButton(
+              icon: Icons.download_outlined,
+              onTap: onExportGpx!,
+            ),
+          ),
         if (onShare != null)
           Padding(
             padding: const EdgeInsets.all(8),

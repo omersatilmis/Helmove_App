@@ -18,6 +18,7 @@ class PostModel extends PostEntity {
     super.likeCount,
     super.commentCount,
     super.isLiked,
+    super.groupRide,
   });
 
   factory PostModel.fromJson(Map<String, dynamic> json) {
@@ -60,6 +61,32 @@ class PostModel extends PostEntity {
       isLiked: _parseBool(
         json['isLiked'] ?? json['isLikedByMe'] ?? json['likedByCurrentUser'],
       ),
+      groupRide: json['groupRide'] is Map
+          ? _parseGroupRide(Map<String, dynamic>.from(json['groupRide'] as Map))
+          : null,
+    );
+  }
+
+  static PostGroupRideSummary? _parseGroupRide(Map<String, dynamic> json) {
+    final id = _toInt(json['id']);
+    if (id <= 0) return null;
+    return PostGroupRideSummary(
+      id: id,
+      title: _pickString([json['title']]),
+      startLocation: _pickString([json['startLocation']]),
+      startDateTime: _parseDateTime(json['startDateTime']),
+      status: _pickString([json['status']]),
+      difficulty: _pickNullableString([json['difficulty']]),
+      ridingStyle: _pickNullableString([json['ridingStyle']]),
+      coverImageUrl: NetworkModule.resolveImageUrl(
+        _pickNullableString([json['coverImageUrl']]),
+      ),
+      routeImageUrl: NetworkModule.resolveImageUrl(
+        _pickNullableString([json['routeImageUrl']]),
+      ),
+      maxParticipants: _toInt(json['maxParticipants']),
+      currentParticipantCount: _toInt(json['currentParticipantCount']),
+      organizerName: _pickNullableString([json['organizerName']]),
     );
   }
 
@@ -119,6 +146,21 @@ class PostModel extends PostEntity {
       'likeCount': likeCount,
       'commentCount': commentCount,
       'isLiked': isLiked,
+      if (groupRide != null)
+        'groupRide': {
+          'id': groupRide!.id,
+          'title': groupRide!.title,
+          'startLocation': groupRide!.startLocation,
+          'startDateTime': groupRide!.startDateTime.toIso8601String(),
+          'status': groupRide!.status,
+          'difficulty': groupRide!.difficulty,
+          'ridingStyle': groupRide!.ridingStyle,
+          'coverImageUrl': groupRide!.coverImageUrl,
+          'routeImageUrl': groupRide!.routeImageUrl,
+          'maxParticipants': groupRide!.maxParticipants,
+          'currentParticipantCount': groupRide!.currentParticipantCount,
+          'organizerName': groupRide!.organizerName,
+        },
     };
   }
 }

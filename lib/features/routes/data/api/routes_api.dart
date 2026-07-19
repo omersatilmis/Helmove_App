@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../models/route_comment_model.dart';
 import '../models/shared_route_model.dart';
 
 /// Paylaşılan rotalar REST uçları. Sözleşme: docs/backend_shared_routes_spec.md
@@ -151,6 +152,68 @@ class RoutesApi {
         queryParameters: {'page': page, 'limit': limit},
       );
       return _parsePage(response.data);
+    } on DioException catch (e) {
+      throw Exception(_parseErrorMessage(e));
+    }
+  }
+
+  // ── Yorumlar ───────────────────────────────────────────────────────────────
+
+  Future<({List<RouteCommentModel> items, int total})> getComments(
+    int routeId, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/api/routes/$routeId/comments',
+        queryParameters: {'page': page, 'limit': limit},
+      );
+      final body = response.data;
+      if (body is! Map<String, dynamic>) {
+        return (items: <RouteCommentModel>[], total: 0);
+      }
+      if (body['success'] == false) {
+        throw Exception(body['message'] ?? 'Yorumlar yüklenemedi');
+      }
+      final data = body['data'];
+      List<dynamic> rawItems;
+      int total;
+      if (data is Map) {
+        rawItems = data['items'] as List? ?? const [];
+        total = (data['total'] as num?)?.toInt() ?? rawItems.length;
+      } else if (data is List) {
+        rawItems = data;
+        total = data.length;
+      } else {
+        rawItems = const [];
+        total = 0;
+      }
+      final items = rawItems
+          .whereType<Map>()
+          .map((e) => RouteCommentModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      return (items: items, total: total);
+    } on DioException catch (e) {
+      throw Exception(_parseErrorMessage(e));
+    }
+  }
+
+  Future<RouteCommentModel> addComment(int routeId, String text) async {
+    try {
+      final response = await _dio.post(
+        '/api/routes/$routeId/comments',
+        data: {'text': text},
+      );
+      return RouteCommentModel.fromJson(_unwrapData(response.data));
+    } on DioException catch (e) {
+      throw Exception(_parseErrorMessage(e));
+    }
+  }
+
+  Future<void> deleteComment(int routeId, int commentId) async {
+    try {
+      await _dio.delete('/api/routes/$routeId/comments/$commentId');
     } on DioException catch (e) {
       throw Exception(_parseErrorMessage(e));
     }

@@ -96,41 +96,154 @@ class SharedRouteCard extends StatelessWidget {
     );
   }
 
+  static const double _coverHeight = 150;
+
+  /// Kapak: rota fotoğrafı yoksa tam genişlik harita; varsa harita solda
+  /// (baskın), fotoğraflar sağda dikey şeritte. İkiden fazla fotoğrafta
+  /// ikincinin üstünde "+N" rozeti çıkar.
   Widget _buildCover(ColorScheme colorScheme) {
-    final url = route.routeImageUrl;
-    if (url == null || url.isEmpty) {
-      return Container(
-        height: 150,
+    final photos = route.photos.where((p) => p.trim().isNotEmpty).toList();
+
+    if (photos.isEmpty) {
+      return SizedBox(
+        height: _coverHeight,
         width: double.infinity,
-        color: colorScheme.surfaceContainerHighest,
-        child: Icon(
-          Icons.motorcycle_rounded,
-          size: 44,
-          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+        child: LayoutBuilder(
+          builder: (context, constraints) => _buildMapTile(
+            colorScheme,
+            constraints.maxWidth,
+            _coverHeight,
+          ),
         ),
       );
     }
-    return CachedNetworkImage(
-      imageUrl: url.toAbsoluteImageUrl(),
-      height: 150,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      placeholder: (_, _) => Container(
-        height: 150,
-        color: colorScheme.surfaceContainerHighest,
+
+    return SizedBox(
+      height: _coverHeight,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 2,
+            child: LayoutBuilder(
+              builder: (context, constraints) => _buildMapTile(
+                colorScheme,
+                constraints.maxWidth,
+                _coverHeight,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            flex: 1,
+            child: photos.length == 1
+                ? _buildPhotoTile(colorScheme, photos.first)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildPhotoTile(colorScheme, photos[0]),
+                      ),
+                      const SizedBox(height: 2),
+                      Expanded(
+                        child: _buildPhotoTile(
+                          colorScheme,
+                          photos[1],
+                          // 3. ve sonrası için sayaç rozeti.
+                          remainingCount: photos.length - 2,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
       ),
+    );
+  }
+
+  /// Rota haritası. Mapbox static görseli hedef çerçeve oranında istenir —
+  /// aksi halde geniş (600x240) görsel dar kutuya `cover` ile basılınca
+  /// kenarlarından kırpılıp aşırı yakınlaşmış görünür.
+  Widget _buildMapTile(
+    ColorScheme colorScheme,
+    double width,
+    double height,
+  ) {
+    final url = route.routeImageUrl;
+    if (url == null || url.isEmpty) {
+      return _buildCoverPlaceholder(colorScheme);
+    }
+
+    // Retina için 2x iste; toMapboxStaticSize 1280 üst sınırını uygular.
+    final sized = url
+        .toMapboxStaticSize(
+          width: (width * 2).round().clamp(1, 1280),
+          height: (height * 2).round().clamp(1, 1280),
+        )
+        .toAbsoluteImageUrl();
+
+    return CachedNetworkImage(
+      imageUrl: sized,
+      fit: BoxFit.cover,
+      placeholder: (_, _) =>
+          ColoredBox(color: colorScheme.surfaceContainerHighest),
       errorWidget: (_, failedUrl, error) {
         debugPrint('[routeImage] yüklenemedi: $error\nurl: $failedUrl');
-        return Container(
-          height: 150,
-          color: colorScheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.motorcycle_rounded,
-            size: 44,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-          ),
-        );
+        return _buildCoverPlaceholder(colorScheme);
       },
+    );
+  }
+
+  Widget _buildPhotoTile(
+    ColorScheme colorScheme,
+    String url, {
+    int remainingCount = 0,
+  }) {
+    final image = CachedNetworkImage(
+      imageUrl: url.toFeedThumbnail(),
+      fit: BoxFit.cover,
+      placeholder: (_, _) =>
+          ColoredBox(color: colorScheme.surfaceContainerHighest),
+      errorWidget: (_, _, _) => ColoredBox(
+        color: colorScheme.surfaceContainerHighest,
+        child: Icon(
+          Icons.broken_image_outlined,
+          size: 20,
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
+      ),
+    );
+
+    if (remainingCount <= 0) return image;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        ColoredBox(
+          color: Colors.black.withValues(alpha: 0.45),
+          child: Center(
+            child: Text(
+              '+$remainingCount',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCoverPlaceholder(ColorScheme colorScheme) {
+    return ColoredBox(
+      color: colorScheme.surfaceContainerHighest,
+      child: Icon(
+        Icons.motorcycle_rounded,
+        size: 44,
+        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+      ),
     );
   }
 

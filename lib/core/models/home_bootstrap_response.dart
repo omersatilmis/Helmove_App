@@ -9,11 +9,17 @@ class HomeBootstrapResponse {
   final int unreadNotificationCount;
   final HomeBootstrapFeed feed;
 
+  /// Anasayfa üst şeridindeki kısa mesaj — admin panelinden yönetilir
+  /// (backend rastgele aktif bir tanesini seçip döner). Admin hiç mesaj
+  /// tanımlamamışsa boş string döner ve mobil şeridi hiç göstermez.
+  final String visorMessage;
+
   const HomeBootstrapResponse({
     required this.user,
     required this.unreadMessageCount,
     required this.unreadNotificationCount,
     required this.feed,
+    this.visorMessage = '',
   });
 
   factory HomeBootstrapResponse.fromJson(
@@ -36,6 +42,7 @@ class HomeBootstrapResponse {
         json['notificationUnreadCount'],
       ]),
       feed: HomeBootstrapFeed.fromJson(feedMap, fallbackLimit: fallbackLimit),
+      visorMessage: (json['visorMessage'] ?? '').toString().trim(),
     );
   }
 

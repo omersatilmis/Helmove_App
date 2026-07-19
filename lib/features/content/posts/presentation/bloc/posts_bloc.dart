@@ -8,6 +8,7 @@ import '../../domain/usecases/delete_post_usecase.dart';
 import '../../domain/usecases/get_feed_usecase.dart';
 import '../../domain/usecases/get_user_posts_usecase.dart';
 import '../../domain/usecases/like_post_usecase.dart';
+import '../../domain/entities/feed_scope.dart';
 import '../../domain/entities/post_entity.dart';
 import '../../data/cache/post_feed_cache.dart';
 import 'posts_event.dart';
@@ -38,6 +39,7 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
     required this.postFeedCache,
   }) : super(const PostsState()) {
     on<GetFeedEvent>(_onGetFeed);
+    on<ChangeFeedScopeEvent>(_onChangeFeedScope);
     on<GetUserPostsEvent>(_onGetUserPosts);
     on<DeletePostEvent>(_onDeletePost);
     on<LikePostEvent>(_onLikePost);
@@ -110,6 +112,25 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
     );
   }
 
+  /// Kapsam değişimi: liste sıfırlanır, seçilen scope ile sayfa 1 çekilir.
+  void _onChangeFeedScope(
+    ChangeFeedScopeEvent event,
+    Emitter<PostsState> emit,
+  ) {
+    if (state.scope == event.scope) return;
+    emit(
+      state.copyWith(
+        scope: event.scope,
+        posts: const [],
+        page: 1,
+        hasNextPage: true,
+        hasReachedMax: false,
+        status: PostsStatus.initial,
+      ),
+    );
+    add(const GetFeedEvent(page: 1, limit: _cachePageSize, isRefresh: true));
+  }
+
   Future<void> _onGetFeed(GetFeedEvent event, Emitter<PostsState> emit) async {
     try {
       // Prevent duplicate requests if already loading or reached max/has no more pages
@@ -119,13 +140,18 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
       // but STILL proceed with the network call to refresh the feed in the background.
       final hasInitialData = event.page == 1 && !event.isRefresh && state.posts.isNotEmpty;
 
+      final scope = state.scope;
+      // Disk cache + ETag yalnızca varsayılan (global) kapsam için tutulur;
+      // diğer kapsamlar her zaman taze çekilir.
+      final cacheEligible = scope == FeedScope.global;
+
       final currentUserId = state.currentUserId ?? appSession.currentUserId;
-      final shouldLoadFromCache =
+      final shouldLoadFromCache = cacheEligible &&
           event.page == 1 && !event.isRefresh && state.posts.isEmpty;
       var cacheApplied = false;
       PostFeedCacheSnapshot? firstPageSnapshot;
 
-      if (event.page == 1) {
+      if (cacheEligible && event.page == 1) {
         firstPageSnapshot = await postFeedCache.readFirstPage(
           userId: currentUserId,
           limit: event.limit,
@@ -164,6 +190,7 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
         GetFeedParams(
           page: event.page,
           limit: event.limit,
+          scope: scope,
           // On refresh, skip ETag so the server always returns fresh data (not 304)
           ifNoneMatch: (event.page == 1 && !event.isRefresh) ? firstPageSnapshot?.etag : null,
         ),
@@ -241,7 +268,7 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
             ),
           );
 
-          if (event.page == 1 && event.limit == _cachePageSize) {
+          if (cacheEligible && event.page == 1 && event.limit == _cachePageSize) {
             unawaited(
               postFeedCache.writeFirstPage(
                 userId: currentUserId,
@@ -508,7 +535,7 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
     _syncFirstPageCacheIfPossible(updatedPosts);
   }
   void _syncFirstPageCacheIfPossible(List<PostEntity> posts) {
-    if (state.page != 1 || posts.isEmpty) {
+    if (state.scope != FeedScope.global || state.page != 1 || posts.isEmpty) {
       return;
     }
 

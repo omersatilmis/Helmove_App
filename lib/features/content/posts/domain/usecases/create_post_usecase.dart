@@ -18,6 +18,7 @@ class CreatePostUseCase implements UseCase<PostEntity, CreatePostParams> {
       mediaUrl: params.mediaUrl,
       thumbnailUrl: params.thumbnailUrl,
       visibility: params.visibility,
+      groupRideId: params.groupRideId,
     );
   }
 }
@@ -28,6 +29,7 @@ class CreatePostParams extends Equatable {
   final String? mediaUrl;
   final String? thumbnailUrl;
   final int visibility;
+  final int? groupRideId;
 
   const CreatePostParams({
     required this.type,
@@ -35,8 +37,10 @@ class CreatePostParams extends Equatable {
     this.mediaUrl,
     this.thumbnailUrl,
     required this.visibility,
+    this.groupRideId,
   });
 
   @override
-  List<Object?> get props => [type, text, mediaUrl, thumbnailUrl, visibility];
+  List<Object?> get props =>
+      [type, text, mediaUrl, thumbnailUrl, visibility, groupRideId];
 }

@@ -10,6 +10,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/widgets/app_input_field.dart';
 import '../../../../core/widgets/app_frosted_button.dart';
 import '../../../../core/theme/text_styles.dart';
+import '../../../content/posts/presentation/widgets/share_ride_to_feed_sheet.dart';
 import '../../../../core/widgets/app_background.dart';
 import '../../../../core/utils/friendship_error_mapper.dart';
 import 'package:helmove/l10n/app_localizations.dart';
@@ -338,6 +339,11 @@ class _InviteViewState extends State<_InviteView> {
                 ),
 
                 // --- 3. FOOTER (SABİT BUTON) ---
+                // Feed paylaşımı yalnızca tur zaten oluşmuşsa mümkün —
+                // create akışında (isFromCreateGroup) henüz rideId yok.
+                if (!widget.args.isFromCreateGroup &&
+                    (widget.args.rideId ?? 0) > 0)
+                  _buildShareOnFeedBlock(context, l10n, colorScheme),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                   child: BlocBuilder<GroupRideBloc, GroupRideState>(
@@ -502,6 +508,63 @@ class _InviteViewState extends State<_InviteView> {
   }
 
   // --- HELPER WIDGETS ---
+
+  /// Davet butonunun üstündeki "Feed'de Paylaş" aksiyonu + açıklaması.
+  /// Davet listesi arkadaşlarla sınırlıyken feed paylaşımı turu herkese açar.
+  Widget _buildShareOnFeedBlock(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colorScheme,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppFrostedTextButton(
+            text: l10n.shareRideOnFeed,
+            height: 48,
+            onPressed: _shareRideOnFeed,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.ios_share_rounded, size: 18),
+                const SizedBox(width: 8),
+                Text(l10n.shareRideOnFeed),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.shareRideOnFeedHint,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodySmall.copyWith(
+              fontSize: 11.5,
+              height: 1.3,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _shareRideOnFeed() async {
+    final rideId = widget.args.rideId;
+    if (rideId == null || rideId <= 0) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    final shared = await ShareRideToFeedSheet.show(
+      context,
+      rideId: rideId,
+      rideTitle: widget.args.rideTitle ?? l10n.newGroup,
+    );
+    if (shared == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.shareRideOnFeedSuccess)),
+      );
+    }
+  }
 
   Widget _buildSelectedAvatar(FriendUserEntity rider, ColorScheme colorScheme) {
     return Container(

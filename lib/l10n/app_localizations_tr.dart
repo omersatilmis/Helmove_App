@@ -819,81 +819,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get jotsTab => 'Jotlar';
 
   @override
-  String get motoMessage1 => 'Depo dolu, virajın bol olsun! 🏍️';
-
-  @override
-  String get motoMessage2 => 'Bakkala bile ekipmansız gitmiyoruz değil mi? 🤨';
-
-  @override
-  String get motoMessage3 => 'Benzin kaç para oldu haberin var mı reisim? ⛽';
-
-  @override
-  String get motoMessage4 => 'Vizörün temiz, yolun açık olsun. ✨';
-
-  @override
-  String get motoMessage5 => 'Tekerine taş, gözüne yaş değmesin. ✨';
-
-  @override
-  String get motoMessage6 => 'Motoru tozlu gördüm, bir ara yıka istersen... 🤔';
-
-  @override
-  String get motoMessage7 =>
-      'Motor biraz tozlanmış... güzel anılar birikmiş demektir 😏';
-
-  @override
-  String get motoMessage8 =>
-      'Ekipmanlar tamam mı? Şekilden önce eve sağ salim dönelim 😎';
-
-  @override
-  String get motoMessage9 => 'Rota neresi olursa olsun, tekerin düz bassın 😌';
-
-  @override
-  String get motoMessage10 =>
-      'Vizör temiz, kafa karışık olabilir, takma biz buradayız ✨';
-
-  @override
-  String get motoMessage11 => 'Ekipmanına değer ver, sen bize lazımsın 😎';
-
-  @override
-  String get motoMessage12 => 'Motorun sesi, modundan yüksek olsun 🎵🏍️ ';
-
-  @override
-  String get motoMessage13 =>
-      'O vites mi? Ayak baş parmağınla piyano çalıyorsun sandım. 🎹';
-
-  @override
-  String get motoMessage14 =>
-      'Tekerin yere değsin ama aklın havada kalmasın. ✌️';
-
-  @override
-  String get motoMessage15 =>
-      'O egzoz sesiyle mahalleye ancak iftar vaktini duyurursun. 🔊';
-
-  @override
-  String get motoMessage16 =>
-      'Virajda motoru yatıramıyorsan söyle, yan ayağı açalım. 📉';
-
-  @override
-  String get motoMessage17 =>
-      'Kaskı kola takınca koruma sağlamıyor \'Pro\' kardeşim. 🦾';
-
-  @override
-  String get motoMessage18 => 'Ekipman hayat kurtarır, kaskını takmayı unutma!';
-
-  @override
-  String get motoMessage19 => 'Asfalt ağlıyor, biraz yavaş! 💨';
-
-  @override
-  String get motoMessage20 => 'Yine hangi rotanın hayalini kuruyorsun? 🤔';
-
-  @override
-  String get motoMessage21 => 'Motorcu selamı vermeyi unutma!';
-
-  @override
-  String get motoMessage22 =>
-      'Yağmur yağıyor diye motoru çıkarmadın mı? Şeker misin? 🍭';
-
-  @override
   String get preparingSessionInfo => 'Oturum bilgileri hazırlanıyor...';
 
   @override
@@ -1115,6 +1040,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inviteUsers => 'Kullanıcıları Davet Et';
+
+  @override
+  String get shareRideOnFeed => 'Feed\'de Paylaş';
+
+  @override
+  String get shareRideOnFeedHint =>
+      'Feed\'de paylaşarak arkadaş listenin ötesinde çok daha fazla sürücüyü çağırabilirsin.';
+
+  @override
+  String get shareRideOnFeedSuccess => 'Tur feed\'de paylaşıldı!';
 
   @override
   String get inviteRiders => 'Sürücüleri Davet Et';
@@ -1663,6 +1598,26 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get map_stop_navigation => 'Durdur';
+
+  @override
+  String get map_nav_target_title => 'Nereye gidelim?';
+
+  @override
+  String map_nav_target_message(String distance) {
+    return 'Rotanın başlangıcı $distance uzakta.';
+  }
+
+  @override
+  String get map_nav_target_go_to_start => 'Başlangıç noktasına git';
+
+  @override
+  String get map_nav_target_join_here => 'Buradan rotaya katıl';
+
+  @override
+  String get map_nav_arrived_at_start => 'Vardım';
+
+  @override
+  String get map_rerouting => 'Rota yeniden hesaplanıyor…';
 
   @override
   String get map_no_steps_found => 'Adım bilgisi bulunamadı.';

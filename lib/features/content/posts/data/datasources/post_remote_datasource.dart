@@ -9,6 +9,7 @@ abstract class PostRemoteDataSource {
   Future<ConditionalFetchResult<PagedResult<PostModel>>> getFeed({
     int page = 1,
     int limit = 10,
+    String scope = 'global',
     String? ifNoneMatch,
   });
   Future<PagedResult<PostModel>> getUserPosts({
@@ -35,9 +36,15 @@ class PostRemoteDataSourceImpl implements PostRemoteDataSource {
   Future<ConditionalFetchResult<PagedResult<PostModel>>> getFeed({
     int page = 1,
     int limit = 10,
+    String scope = 'global',
     String? ifNoneMatch,
   }) {
-    return api.getFeed(page: page, limit: limit, ifNoneMatch: ifNoneMatch);
+    return api.getFeed(
+      page: page,
+      limit: limit,
+      scope: scope,
+      ifNoneMatch: ifNoneMatch,
+    );
   }
 
   @override

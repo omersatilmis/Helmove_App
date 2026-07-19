@@ -26,6 +26,8 @@ import 'package:helmove/features/discover/presentation/pages/discover_search_pag
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
 import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_bloc.dart';
+import 'package:helmove/features/gpx/domain/entities/gpx_document.dart';
+import 'package:helmove/features/gpx/presentation/pages/gpx_preview_page.dart';
 import 'package:helmove/features/routes/presentation/pages/route_detail_page.dart';
 import 'package:helmove/features/routes/presentation/pages/routes_page.dart';
 import 'package:helmove/features/addpost/presentation/pages/add_post_page.dart';
@@ -461,17 +463,36 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                 ),
                 routes: [
                   // Kullanıcı arama (eski Keşfet'ten taşındı — aynı sayfa).
+                  // parentNavigatorKey: anasayfadaki "Arkadaş Ekle" butonu da
+                  // buraya push eder — başka branch'ten shell içi route push
+                  // etmek siyah ekran verir, root'ta full-screen açılmalı.
                   GoRoute(
                     path: 'user-search',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => BlocProvider(
                       create: (context) => sl<DiscoverBloc>(),
                       child: const DiscoverSearchPage(),
                     ),
                   ),
+                  // GPX önizleme. extra: GpxDocument.
+                  // DİKKAT: ':routeId' her segmenti yakaladığı için bu route
+                  // ondan ÖNCE tanımlanmalı; sonra gelirse asla eşleşmez.
+                  // parentNavigatorKey: tam ekran MapWidget, alt bar üstünde.
+                  GoRoute(
+                    path: 'gpx-preview',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => GpxPreviewPage(
+                      document: state.extra as GpxDocument,
+                    ),
+                  ),
                   // Rota detayı. extra: SharedRouteEntity (kapağı anında
                   // çizmek için, opsiyonel — tam veri bloc ile gelir).
+                  // parentNavigatorKey: Rotalarım (/my-routes) ve sürüş detayı
+                  // (/ride-history/:id) root navigator'da yaşar; oradan shell
+                  // branch'ine push siyah ekrana düşürüyordu ("Rotayı Gör").
                   GoRoute(
                     path: ':routeId',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final id = int.tryParse(
                             state.pathParameters['routeId'] ?? '',
@@ -542,8 +563,11 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                   ),
                   // Tur detayı (grup dışı kullanıcı görünümü + katıl).
                   // extra: GroupRideSummary (header'ı anında çizmek için, opsiyonel).
+                  // parentNavigatorKey: anasayfa feed'indeki grup sürüşü postu
+                  // da buraya push eder — cross-branch push root'ta açılmalı.
                   GoRoute(
                     path: 'ride-detail/:rideId',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final rideId =
                           int.tryParse(state.pathParameters['rideId'] ?? '') ?? 0;

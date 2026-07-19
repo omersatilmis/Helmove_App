@@ -45,6 +45,35 @@ class SavedRouteRemoteDatasource {
     }
   }
 
+  /// GPX'ten gelen taslağı kaydeder.
+  ///
+  /// Ayrı uçtur: `POST /api/saved-routes` planlayıcıdan kayıt için ücretsiz
+  /// kalmalı, GPX içe aktarma ise Plus gerektirir. Bariyer sunucudadır —
+  /// yetersiz tier'da 403 döner ve mesajı kullanıcıya gösterilir.
+  Future<SavedRouteEntity> importFromGpx(SavedRouteEntity draft) async {
+    try {
+      final response = await _dio.post(
+        '/api/saved-routes/import',
+        data: draft.toCreateJson(),
+      );
+      final body = response.data;
+      if (body is Map<String, dynamic>) {
+        return SavedRouteEntity.fromApi(body);
+      }
+      throw Exception('Beklenmeyen sunucu yanıtı');
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 403) {
+        throw Exception(
+          _parseErrorMessage(
+            e,
+            'GPX rota içe aktarma Plus aboneliği gerektirir.',
+          ),
+        );
+      }
+      throw Exception(_parseErrorMessage(e, 'Rota içe aktarılamadı'));
+    }
+  }
+
   /// Eski lokal kaydı (SharedPreferences formatı) backend'e taşır.
   /// Legacy key'ler: startLabel/endLabel, stops[{lat,lng,label}],
   /// routeGeometry, distanceMeters, durationSeconds.

@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../domain/entities/route_comment_entity.dart';
 import '../../domain/entities/shared_route_entity.dart';
 import '../../domain/repositories/routes_repository.dart';
 import '../api/routes_api.dart';
@@ -156,6 +157,52 @@ class RoutesRepositoryImpl implements RoutesRepository {
           hasMore: result.items.length >= limit,
         ),
       );
+    } catch (e) {
+      return Left(ServerFailure(_message(e)));
+    }
+  }
+
+  @override
+  Future<Either<Failure, RouteCommentsPage>> getComments(
+    int routeId, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final result = await _api.getComments(routeId, page: page, limit: limit);
+      return Right(
+        RouteCommentsPage(
+          items: result.items,
+          total: result.total,
+          page: page,
+          hasMore: result.items.length >= limit,
+        ),
+      );
+    } catch (e) {
+      return Left(ServerFailure(_message(e)));
+    }
+  }
+
+  @override
+  Future<Either<Failure, RouteCommentEntity>> addComment(
+    int routeId,
+    String text,
+  ) async {
+    try {
+      return Right(await _api.addComment(routeId, text));
+    } catch (e) {
+      return Left(ServerFailure(_message(e)));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> deleteComment(
+    int routeId,
+    int commentId,
+  ) async {
+    try {
+      await _api.deleteComment(routeId, commentId);
+      return const Right(null);
     } catch (e) {
       return Left(ServerFailure(_message(e)));
     }

@@ -76,10 +76,14 @@ class MapSharedRouteLoaded extends MapEvent {
   final LocationEntity end;
   final List<LocationEntity> stops;
 
+  /// Güzergâh koridoru — bkz. `MapState.routeCorridor`.
+  final List<Point> corridor;
+
   MapSharedRouteLoaded({
     required this.start,
     required this.end,
     this.stops = const [],
+    this.corridor = const [],
   });
 }
 
@@ -163,7 +167,35 @@ class MapAutoFillStartFromGps extends MapEvent {}
 /// noktası olarak zorla set eder (startPoint dolu olsa bile geçersiz kılar).
 class MapUseCurrentLocationAsStart extends MapEvent {}
 
-class MapStartNavigationPressed extends MapEvent {}
+/// Navigasyon başlatılırken kullanıcının fiziksel konumu rotanın başlangıç
+/// noktasından uzaksa (örn. buluşma noktasına henüz gitmemiş bir grup sürüşü
+/// katılımcısı) nereye gidileceği.
+enum NavigationTarget {
+  /// Rotanın başlangıcına (buluşma noktasına) git. Asıl rota askıya alınır,
+  /// navigasyon bitince geri yüklenir.
+  routeStart,
+
+  /// Rotaya bulunduğun yerden katıl; hedef rotanın bitişi.
+  routeEnd,
+}
+
+class MapStartNavigationPressed extends MapEvent {
+  /// null → karar verilmedi. Bloc, GPS ile rota başlangıcı arasındaki mesafeyi
+  /// ölçer ve eşiği aşıyorsa `navigationDecision` sinyalini emit edip bekler
+  /// (UI dialog gösterip seçimle tekrar dispatch eder).
+  final NavigationTarget? target;
+
+  MapStartNavigationPressed({this.target});
+}
+
+/// UI karar dialogunu gösterdi/iptal etti — tek seferlik sinyali temizle.
+class MapNavigationDecisionAcknowledged extends MapEvent {}
+
+/// Aktif navigasyonda GPS konum güncellemesi — rotadan sapma tespiti için.
+class MapNavigationPositionUpdated extends MapEvent {
+  final Point position;
+  MapNavigationPositionUpdated(this.position);
+}
 
 class MapStopNavigationPressed extends MapEvent {}
 

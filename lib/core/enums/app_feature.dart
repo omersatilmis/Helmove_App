@@ -14,7 +14,10 @@ enum AppFeature {
   advancedStats(UserTier.pro),
 
   /// Sharing a live-location link so others can follow the ride on a map
-  liveLocationSharing(UserTier.plus);
+  liveLocationSharing(UserTier.plus),
+
+  /// Importing routes from / exporting rides to GPX files
+  gpxTransfer(UserTier.plus);
 
   final UserTier minTier;
   const AppFeature(this.minTier);

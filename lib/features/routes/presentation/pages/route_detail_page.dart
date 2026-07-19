@@ -11,12 +11,15 @@ import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:helmove/features/map/domain/entities/location_entity.dart';
 import 'package:helmove/features/map/presentation/models/route_plan_result.dart';
+import 'package:helmove/features/gpx/data/gpx_writer.dart';
+import 'package:helmove/features/gpx/presentation/gpx_export_action.dart';
 import 'package:helmove/features/map/presentation/models/route_planner_args.dart';
 import 'package:helmove/features/my_routes/domain/entities/saved_route_entity.dart';
 import 'package:helmove/features/my_routes/presentation/providers/saved_route_provider.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
 import 'package:helmove/features/routes/presentation/widgets/edit_route_sheet.dart';
+import 'package:helmove/features/routes/presentation/widgets/route_comments_sheet.dart';
 import 'package:helmove/features/routes/presentation/widgets/route_stats_grid.dart';
 
 /// [Rotalar] Paylaşılan rota detayı — kapak galerisi (harita + fotoğraflar,
@@ -126,47 +129,63 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           imageUrl: route.routeImageUrl,
           photos: route.photos,
           actions: [
-            if (isOwner)
+            // GPX dışa aktarma herkese açık (rota zaten public); düzenle/sil
+            // yalnız sahibine. Geometri detay yanıtıyla gelir — henüz
+            // yüklenmediyse (feed'den gelen özet) seçenek gizlenir.
+            if (isOwner || (route.polyline?.isNotEmpty ?? false))
               PopupMenuButton<String>(
                 onSelected: (v) {
+                  if (v == 'gpx') _exportGpx(context, route);
                   if (v == 'edit') _editRoute(context, route);
                   if (v == 'delete') _confirmDelete(context);
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_rounded, size: 20),
-                        SizedBox(width: 8),
-                        Text('Düzenle'),
-                      ],
+                itemBuilder: (_) => [
+                  if (route.polyline?.isNotEmpty ?? false)
+                    const PopupMenuItem(
+                      value: 'gpx',
+                      child: Row(
+                        children: [
+                          Icon(Icons.download_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('GPX olarak dışa aktar'),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline_rounded, size: 20),
-                        SizedBox(width: 8),
-                        Text('Rotayı Kaldır'),
-                      ],
+                  if (isOwner) ...[
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_rounded, size: 20),
+                          SizedBox(width: 8),
+                          Text('Düzenle'),
+                        ],
+                      ),
                     ),
-                  ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline_rounded, size: 20),
+                          SizedBox(width: 8),
+                          Text('Rotayı Kaldır'),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
           ],
         ),
         SliverToBoxAdapter(
           child: Padding(
-            // Alt boşluk: bottom bar (extendBody) içeriğin üzerine çizildiği
-            // için MediaQuery bottom padding'i + ekstra nefes payı gerekir —
-            // yoksa "Bu Rotayı Planla" butonu barın altında kalır.
+            // Sayfa root navigator'da full-screen açılır (bottom bar yok);
+            // yalnız cihaz safe-area'sı + nefes payı yeterli.
             padding: EdgeInsets.fromLTRB(
               16,
               16,
               16,
-              24 + MediaQuery.paddingOf(context).bottom + 72,
+              24 + MediaQuery.paddingOf(context).bottom,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,9 +316,17 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           icon: Icons.mode_comment_outlined,
           color: colorScheme.onSurfaceVariant,
           label: route.commentCount > 0 ? '${route.commentCount}' : 'Yorum',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Yorumlar çok yakında!')),
-          ),
+          onTap: () {
+            final bloc = context.read<RouteDetailBloc>();
+            RouteCommentsSheet.show(
+              context,
+              routeId: route.id,
+              routeOwnerId: route.owner.id,
+              myUserId: _myUserId,
+              onCountChanged: (count) =>
+                  bloc.add(RouteDetailCommentCountChanged(count)),
+            );
+          },
         ),
         const SizedBox(width: 8),
         _DetailAction(
@@ -378,6 +405,18 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
         ),
       );
     }
+  }
+
+  /// Paylaşılan rotayı GPX `<rte>` olarak dışa aktarır (Plus).
+  ///
+  /// Backend polyline'ı sadeleştirdiği için çıktı "yaklaşık güzergâh"tır;
+  /// bu not GPX `<desc>` alanına yazılır.
+  Future<void> _exportGpx(BuildContext context, SharedRouteEntity route) async {
+    await exportGpx(
+      context,
+      fileBaseName: route.title,
+      buildXml: () async => GpxWriter.fromSharedRoute(route),
+    );
   }
 
   /// Sahibi rota metaverisini düzenler (PATCH); güncel hali state'e yazılır.

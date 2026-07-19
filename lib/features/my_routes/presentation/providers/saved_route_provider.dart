@@ -40,6 +40,15 @@ class SavedRouteProvider extends ChangeNotifier {
     return saved;
   }
 
+  /// GPX'ten içe aktarılan taslağı kaydeder (Plus — sunucu doğrular).
+  /// [save] ile aynı şekilde listeyi günceller.
+  Future<SavedRouteEntity> importFromGpx(SavedRouteEntity draft) async {
+    final saved = await _repository.importFromGpx(draft);
+    _routes = [saved, ..._routes.where((r) => r.id != saved.id)];
+    notifyListeners();
+    return saved;
+  }
+
   Future<void> delete(int id) async {
     await _repository.deleteRoute(id);
     _routes = _routes.where((r) => r.id != id).toList();

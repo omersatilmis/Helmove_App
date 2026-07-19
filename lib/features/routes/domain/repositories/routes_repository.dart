@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
+import '../entities/route_comment_entity.dart';
 import '../entities/shared_route_entity.dart';
 
 /// Feed sıralaması. Faz 2'de `popular` aktifleşir.
@@ -72,4 +73,37 @@ abstract class RoutesRepository {
   Future<Either<Failure, void>> setLike(int id, bool liked);
 
   Future<Either<Failure, SharedRoutesPage>> getMyRoutes({int page, int limit});
+
+  // ── Yorumlar ────────────────────────────────────────────────────────────
+
+  /// Rota yorumları (en yeni en üstte, sayfalı).
+  Future<Either<Failure, RouteCommentsPage>> getComments(
+    int routeId, {
+    int page,
+    int limit,
+  });
+
+  /// Yorum ekler; backend oluşturulan yorumu döner.
+  Future<Either<Failure, RouteCommentEntity>> addComment(
+    int routeId,
+    String text,
+  );
+
+  /// Yorumu siler — yalnızca yorumun sahibi veya rotanın sahibi.
+  Future<Either<Failure, void>> deleteComment(int routeId, int commentId);
+}
+
+/// Sayfalı yorum sonucu.
+class RouteCommentsPage {
+  final List<RouteCommentEntity> items;
+  final int total;
+  final int page;
+  final bool hasMore;
+
+  const RouteCommentsPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.hasMore,
+  });
 }

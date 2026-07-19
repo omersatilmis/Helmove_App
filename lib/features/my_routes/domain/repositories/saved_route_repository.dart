@@ -7,5 +7,9 @@ abstract class SavedRouteRepository {
   /// halini döner.
   Future<SavedRouteEntity> saveRoute(SavedRouteEntity draft);
 
+  /// GPX'ten içe aktarılan taslağı kaydeder (Plus gerektirir — sunucu
+  /// yetersiz tier'da 403 döner).
+  Future<SavedRouteEntity> importFromGpx(SavedRouteEntity draft);
+
   Future<void> deleteRoute(int id);
 }

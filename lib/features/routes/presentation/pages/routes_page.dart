@@ -6,6 +6,9 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:helmove/core/utils/free_ride_notifier.dart';
 import 'package:helmove/core/widgets/app_background.dart';
+import 'package:helmove/features/gpx/data/gpx_file_service.dart';
+import 'package:helmove/features/gpx/domain/gpx_exception.dart';
+import 'package:helmove/features/gpx/presentation/gpx_gate.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/domain/repositories/routes_repository.dart';
 import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_bloc.dart';
@@ -86,6 +89,30 @@ class _RoutesPageState extends State<RoutesPage> {
     );
   }
 
+  /// GPX dosyasından rota içe aktarır (Plus).
+  ///
+  /// Dosya seçildikten sonra parse isolate'te yapılır (büyük izler main
+  /// thread'i saniyelerce bloklar), sonuç önizleme ekranında gösterilir.
+  Future<void> _importGpx() async {
+    if (!await ensureGpxAccess(context)) return;
+    if (!mounted) return;
+
+    const service = GpxFileService();
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final document = await service.pickAndParse();
+      if (document == null || !mounted) return; // kullanıcı iptal etti
+      await context.push('/routes/gpx-preview', extra: document);
+    } on GpxException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('GPX dosyası okunamadı.')),
+      );
+    }
+  }
+
   /// "Sürüşe Başla": haritaya geç + serbest sürüş kaydını tetikle.
   void _startFreeRide() {
     freeRideRequestNotifier.value = true;
@@ -110,14 +137,16 @@ class _RoutesPageState extends State<RoutesPage> {
     return AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // Kullanıcı arama (arkadaş ekle) butonu anasayfa app bar'ına taşındı
+        // (mesajlar ikonunun yanı) — home_page.dart / _HomeTopAppBar.
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           title: const Text('Rotalar'),
           actions: [
             IconButton(
-              tooltip: 'Kullanıcı ara',
-              icon: const Icon(Icons.person_search_rounded),
-              onPressed: () => context.push('/routes/user-search'),
+              icon: const Icon(Icons.file_open_outlined),
+              tooltip: 'GPX içe aktar',
+              onPressed: _importGpx,
             ),
           ],
         ),

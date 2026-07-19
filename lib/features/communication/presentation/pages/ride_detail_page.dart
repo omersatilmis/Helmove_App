@@ -7,6 +7,7 @@ import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/core/widgets/app_background.dart';
 import 'package:helmove/features/attendance_management/domain/entities/participant_entity.dart';
+import 'package:helmove/features/content/posts/presentation/widgets/share_ride_to_feed_sheet.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_summary.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_bloc.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_event.dart';
@@ -75,6 +76,17 @@ class GroupRideDetailPage extends StatelessWidget {
                         ride?.coverImageUrl ??
                         summary?.routeImageUrl ??
                         summary?.coverImageUrl,
+                    actions: [
+                      IconButton(
+                        tooltip: 'Feed\'de Paylaş',
+                        icon: const Icon(Icons.ios_share_rounded),
+                        onPressed: () => _shareToFeed(
+                          context,
+                          rideTitle:
+                              ride?.title ?? summary?.title ?? 'Grup Sürüşü',
+                        ),
+                      ),
+                    ],
                   ),
                   if (loading)
                     const SliverFillRemaining(
@@ -99,6 +111,24 @@ class GroupRideDetailPage extends StatelessWidget {
       ),
     );
   }
+
+  /// Turu anasayfa feed'inde post olarak paylaşır (backend katılımcı/
+  /// organizatör kontrolü yapar; değilse hata mesajı sheet'te gösterilir).
+  Future<void> _shareToFeed(
+    BuildContext context, {
+    required String rideTitle,
+  }) async {
+    final shared = await ShareRideToFeedSheet.show(
+      context,
+      rideId: rideId,
+      rideTitle: rideTitle,
+    );
+    if (shared == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tur feed\'de paylaşıldı!')),
+      );
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -107,7 +137,8 @@ class GroupRideDetailPage extends StatelessWidget {
 
 class _CoverAppBar extends StatelessWidget {
   final String? imageUrl;
-  const _CoverAppBar({this.imageUrl});
+  final List<Widget> actions;
+  const _CoverAppBar({this.imageUrl, this.actions = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +201,7 @@ class _CoverAppBar extends StatelessWidget {
       pinned: true,
       expandedHeight: 200,
       backgroundColor: colorScheme.surface,
+      actions: actions,
       flexibleSpace: FlexibleSpaceBar(background: background),
     );
   }

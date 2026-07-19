@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/text_styles.dart';
 import '../../../../../core/utils/image_url_extensions.dart';
@@ -75,9 +76,22 @@ class _PostCardModernState extends State<PostCardModern>
         ? widget.post.username
         : widget.post.displayName;
 
-    final bool hasMedia =
+    final groupRide = widget.post.groupRide;
+    // Grup sürüşü postunda medya yoksa sürüşün rota/kapak görseli arka plan olur.
+    final rawRideImage = groupRide?.routeImageUrl ?? groupRide?.coverImageUrl;
+    // Backend rota görselini geniş çerçevede (600x240) üretir; dikey feed
+    // kartına cover ile basılınca kenarları kırpılıp aşırı zoomlanmış görünür.
+    // Mapbox `auto` viewport kullandığından dikey çerçeve istendiğinde rotayı
+    // yeniden ölçekleyip ortalar. Mapbox dışı kapak fotoğrafları thumbnail olur.
+    final rideImageUrl = (rawRideImage ?? '').contains('mapbox')
+        ? rawRideImage!.toMapboxStaticSize(width: 640, height: 780)
+        : rawRideImage.toFeedThumbnail();
+    final bool hasOwnMedia =
         widget.post.mediaUrl != null && widget.post.mediaUrl!.isNotEmpty;
-    final mediaUrl = widget.post.mediaUrl.toFeedThumbnail();
+    final bool hasMedia = hasOwnMedia || rideImageUrl.isNotEmpty;
+    final mediaUrl = hasOwnMedia
+        ? widget.post.mediaUrl.toFeedThumbnail()
+        : rideImageUrl;
     final avatarUrl = widget.post.userProfileImage.toAvatarThumbnail();
 
     return GestureDetector(
@@ -373,6 +387,10 @@ class _PostCardModernState extends State<PostCardModern>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (groupRide != null) ...[
+                        _GroupRideAttachment(ride: groupRide),
+                        const SizedBox(height: 10),
+                      ],
                       if (widget.post.text.isNotEmpty)
                         LayoutBuilder(
                           builder: (context, constraints) {
@@ -520,6 +538,89 @@ class _PostCardModernState extends State<PostCardModern>
 }
 
 // Yan Buton Bileşeni
+/// Post'a iliştirilmiş grup sürüşü kartı — tıklayınca sürüş detayına gider
+/// (katılma akışı orada). Kart medya üstünde durduğu için translucent.
+class _GroupRideAttachment extends StatelessWidget {
+  final PostGroupRideSummary ride;
+
+  const _GroupRideAttachment({required this.ride});
+
+  @override
+  Widget build(BuildContext context) {
+    final dateLabel = DateFormat(
+      'd MMM · HH:mm',
+      'tr_TR',
+    ).format(ride.startDateTime.toLocal());
+    final infoParts = [
+      dateLabel,
+      if (ride.startLocation.isNotEmpty) ride.startLocation,
+      if (ride.maxParticipants > 0) ride.occupancyLabel,
+    ];
+
+    return GestureDetector(
+      onTap: () => context.push('/communication/ride-detail/${ride.id}'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.two_wheeler_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ride.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    infoParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Colors.white70,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SideActionButton extends StatelessWidget {
   final IconData icon;
   final String label;

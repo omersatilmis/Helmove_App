@@ -1622,138 +1622,6 @@ abstract class AppLocalizations {
   /// **'Jots'**
   String get jotsTab;
 
-  /// No description provided for @motoMessage1.
-  ///
-  /// In en, this message translates to:
-  /// **'Tank full, may your corners be plenty! 🏍️'**
-  String get motoMessage1;
-
-  /// No description provided for @motoMessage2.
-  ///
-  /// In en, this message translates to:
-  /// **'We don\'t even go to the grocery store without equipment, right? 🤨'**
-  String get motoMessage2;
-
-  /// No description provided for @motoMessage3.
-  ///
-  /// In en, this message translates to:
-  /// **'Do you know how much gas is now, boss? ⛽'**
-  String get motoMessage3;
-
-  /// No description provided for @motoMessage4.
-  ///
-  /// In en, this message translates to:
-  /// **'Visor clean, may your path be clear. ✨'**
-  String get motoMessage4;
-
-  /// No description provided for @motoMessage5.
-  ///
-  /// In en, this message translates to:
-  /// **'May no stone touch your wheel, no tear touch your eye. ✨'**
-  String get motoMessage5;
-
-  /// No description provided for @motoMessage6.
-  ///
-  /// In en, this message translates to:
-  /// **'I saw the bike dusty, wash it sometime if you want... 🤔'**
-  String get motoMessage6;
-
-  /// No description provided for @motoMessage7.
-  ///
-  /// In en, this message translates to:
-  /// **'Motor is a bit dusty... means good memories have accumulated 😏'**
-  String get motoMessage7;
-
-  /// No description provided for @motoMessage8.
-  ///
-  /// In en, this message translates to:
-  /// **'Equipment ok? Let\'s get home safe before looking cool 😎'**
-  String get motoMessage8;
-
-  /// No description provided for @motoMessage9.
-  ///
-  /// In en, this message translates to:
-  /// **'May your wheel press flat, no matter where the route is 😌'**
-  String get motoMessage9;
-
-  /// No description provided for @motoMessage10.
-  ///
-  /// In en, this message translates to:
-  /// **'Visor clean, your head might be confused, don\'t worry, we are here ✨'**
-  String get motoMessage10;
-
-  /// No description provided for @motoMessage11.
-  ///
-  /// In en, this message translates to:
-  /// **'Value your equipment, you are precious to us 😎'**
-  String get motoMessage11;
-
-  /// No description provided for @motoMessage12.
-  ///
-  /// In en, this message translates to:
-  /// **'May the sound of the engine be higher than your mood 🎵🏍️'**
-  String get motoMessage12;
-
-  /// No description provided for @motoMessage13.
-  ///
-  /// In en, this message translates to:
-  /// **'Is that a gear? I thought you were playing piano with your toe. 🎹'**
-  String get motoMessage13;
-
-  /// No description provided for @motoMessage14.
-  ///
-  /// In en, this message translates to:
-  /// **'May your wheel touch the ground but your mind not stay in the air. ✌️'**
-  String get motoMessage14;
-
-  /// No description provided for @motoMessage15.
-  ///
-  /// In en, this message translates to:
-  /// **'With that exhaust sound, you can only announce iftar time to the neighborhood. 🔊'**
-  String get motoMessage15;
-
-  /// No description provided for @motoMessage16.
-  ///
-  /// In en, this message translates to:
-  /// **'If you can\'t lean the bike in the corner, tell us, we\'ll open the side stand. 📉'**
-  String get motoMessage16;
-
-  /// No description provided for @motoMessage17.
-  ///
-  /// In en, this message translates to:
-  /// **'Hanging the helmet on the arm doesn\'t provide protection, \'Pro\' brother. 🦾'**
-  String get motoMessage17;
-
-  /// No description provided for @motoMessage18.
-  ///
-  /// In en, this message translates to:
-  /// **'Equipment saves lives, don\'t forget to wear your helmet!'**
-  String get motoMessage18;
-
-  /// No description provided for @motoMessage19.
-  ///
-  /// In en, this message translates to:
-  /// **'Asphalt is crying, slow down a bit! 💨'**
-  String get motoMessage19;
-
-  /// No description provided for @motoMessage20.
-  ///
-  /// In en, this message translates to:
-  /// **'Which route are you dreaming of again? 🤔'**
-  String get motoMessage20;
-
-  /// No description provided for @motoMessage21.
-  ///
-  /// In en, this message translates to:
-  /// **'Don\'t forget to give the biker wave!'**
-  String get motoMessage21;
-
-  /// No description provided for @motoMessage22.
-  ///
-  /// In en, this message translates to:
-  /// **'Didn\'t you take the bike out because it was raining? Are you sugar? 🍭'**
-  String get motoMessage22;
-
   /// No description provided for @preparingSessionInfo.
   ///
   /// In en, this message translates to:
@@ -2197,6 +2065,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invite Users'**
   String get inviteUsers;
+
+  /// No description provided for @shareRideOnFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Share on Feed'**
+  String get shareRideOnFeed;
+
+  /// No description provided for @shareRideOnFeedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share on the feed to reach more riders than your friend list.'**
+  String get shareRideOnFeedHint;
+
+  /// No description provided for @shareRideOnFeedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride shared on the feed!'**
+  String get shareRideOnFeedSuccess;
 
   /// No description provided for @inviteRiders.
   ///
@@ -3241,6 +3127,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get map_stop_navigation;
+
+  /// No description provided for @map_nav_target_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should we head?'**
+  String get map_nav_target_title;
+
+  /// No description provided for @map_nav_target_message.
+  ///
+  /// In en, this message translates to:
+  /// **'The route starts {distance} away.'**
+  String map_nav_target_message(String distance);
+
+  /// No description provided for @map_nav_target_go_to_start.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the start point'**
+  String get map_nav_target_go_to_start;
+
+  /// No description provided for @map_nav_target_join_here.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the route from here'**
+  String get map_nav_target_join_here;
+
+  /// No description provided for @map_nav_arrived_at_start.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get map_nav_arrived_at_start;
+
+  /// No description provided for @map_rerouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculating route…'**
+  String get map_rerouting;
 
   /// No description provided for @map_no_steps_found.
   ///
