@@ -203,9 +203,9 @@ class _MapDestinationSearchPageState extends State<MapDestinationSearchPage> {
                 size: 20,
               ),
             ),
-            title: const Text('Mevcut Konumum'),
+            title: Text(AppLocalizations.of(context)!.myCurrentLocation),
             subtitle: Text(
-              'GPS konumunuzu başlangıç noktası yap',
+              AppLocalizations.of(context)!.useGpsAsStart,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -230,8 +230,8 @@ class _MapDestinationSearchPageState extends State<MapDestinationSearchPage> {
               const SizedBox(height: 16),
               Text(
                 widget.isStart
-                    ? 'Başlangıç noktasını yazın'
-                    : 'Gitmek istediğiniz yeri yazın',
+                    ? AppLocalizations.of(context)!.typeStartPoint
+                    : AppLocalizations.of(context)!.typeDestination,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

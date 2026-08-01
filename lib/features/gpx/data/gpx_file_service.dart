@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:helmove/core/utils/file_name_slug.dart';
 import '../domain/entities/gpx_document.dart';
 import '../domain/gpx_exception.dart';
 import '../domain/gpx_import_policy.dart';
@@ -60,7 +61,8 @@ class GpxFileService {
       await directory.create(recursive: true);
     }
 
-    final fileName = '${_slugify(baseName)}_${_timestamp()}.gpx';
+    final fileName =
+        '${slugifyFileName(baseName)}_${fileNameTimestamp()}.gpx';
     final file = File('${directory.path}/$fileName');
     await file.writeAsString(xml);
 
@@ -88,27 +90,6 @@ class GpxFileService {
     }
   }
 
-  /// Dosya adını ASCII'ye indirger — Android SAF ve iOS AirDrop bozuk/Türkçe
-  /// karakterli isimlerde takılabiliyor.
-  static String _slugify(String raw) {
-    const turkish = {
-      'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I',
-      'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U',
-    };
-    var text = raw.trim();
-    turkish.forEach((from, to) => text = text.replaceAll(from, to));
-    text = text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
-    text = text.replaceAll(RegExp(r'_+'), '_').replaceAll(RegExp(r'^_|_$'), '');
-    if (text.isEmpty) text = 'rota';
-    return 'helmove_${text.length > 40 ? text.substring(0, 40) : text}';
-  }
-
-  static String _timestamp() {
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${now.year}${two(now.month)}${two(now.day)}'
-        '_${two(now.hour)}${two(now.minute)}';
-  }
 }
 
 /// `compute` isolate'inde çalışır — üst seviye fonksiyon olmalı.

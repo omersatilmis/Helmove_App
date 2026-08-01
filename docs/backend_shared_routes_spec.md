@@ -83,8 +83,8 @@ SharedRouteRating(SharedRouteId, UserId, Stars 1-5, CreatedAt, UpdatedAt)  PK co
 | Metod | Uç | Not |
 |---|---|---|
 | POST | `/api/routes` | Body `{rideId, title, description?, photos?[], routeTypes?[], isPublic?, showStats?}`. Ride ownership + points doğrulanır; snapshot + polyline6 + image üretilir. Aynı ride → **409**. → **201** `SharedRouteDto` |
-| GET | `/api/routes?page=&limit=&sort=newest\|popular&q=&minKm=&maxKm=` | Feed. `q`: başlık/başlangıç/bitiş şehri ILIKE. `popular`: likeCount ağırlıklı. → `{total, items}` |
-| GET | `/api/routes/nearby?lat=&lng=&radiusKm=100&page=&limit=` | Başlangıç noktasına Haversine mesafeyle sıralı (bounding-box ön-filtre). → `{total, items}` |
+| GET | `/api/routes?page=&limit=&sort=newest\|popular&q=&minKm=&maxKm=&scope=` | Feed. `q`: başlık/başlangıç/bitiş şehri ILIKE. `popular`: likeCount ağırlıklı. `scope`: aşağıda. → `{total, items}` |
+| GET | `/api/routes/nearby?lat=&lng=&radiusKm=100&page=&limit=&scope=` | Başlangıç noktasına Haversine mesafeyle sıralı (bounding-box ön-filtre). `scope` burada da geçerli. → `{total, items}` |
 | GET | `/api/routes/me?page=&limit=` | Kendi rotalarım (private dahil) |
 | GET | `/api/routes/{id}` | Tam detay (polyline + owner.riderStats) |
 | PATCH | `/api/routes/{id}` | Sahibi metaveri düzenler `{title?, description?, photos?, routeTypes?, isPublic?, showStats?}` (geometri değişmez) |
@@ -104,6 +104,23 @@ SharedRouteRating(SharedRouteId, UserId, Stars 1-5, CreatedAt, UpdatedAt)  PK co
 - **Foto yükleme:** mevcut `POST /api/media/upload` (`{data: url}`) ile yüklenir, dönen URL'ler
   `photos[]` içinde POST/PATCH gövdesine konur.
 - **Block:** engellediğin kullanıcıların rotaları feed/nearby'dan filtrelenir.
+
+### Kapsam filtresi `?scope=` (2026-07-26)
+
+Anasayfa post feed'iyle **aynı sözleşme** (`global|country|friends|mine`, case-insensitive,
+geçersiz/boş → `global`). `GET /api/routes` ve `/api/routes/nearby` kabul eder.
+
+| `scope` | Anlam |
+|---|---|
+| `global` (varsayılan) | Tüm public rotalar |
+| `country` | Rota sahibinin `User.Country`'si istek yapanla aynı (ISO alpha-2). Kullanıcının ülkesi yoksa 200 + boş liste |
+| `friends` | Takip ettiklerimin public rotaları + kendi public rotalarım |
+| `mine` | Yalnız kendi rotalarım, **private dahil** (`/api/routes/me` ile aynı küme) |
+
+Mobil: `RoutesFeedState.scope` (FeedScope enum'ı anasayfa feed'iyle paylaşılır) →
+`RoutesApi` `scope` query param'ı; çipler `RoutesPage._buildScopeChips`.
+`User.Country`, anasayfa feed'i açıldığında oturum başına bir kez cihaz locale'inden
+`PUT /api/profile/me/country` ile gönderilir (yeni istek gerekmez).
 
 ## Sonraki fazlar
 

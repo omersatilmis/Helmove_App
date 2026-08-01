@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class ProfessionalErrorBottomSheet extends StatelessWidget {
   final String errorMessage;
@@ -85,7 +86,7 @@ class ProfessionalErrorBottomSheet extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: Text(
-                  errorTitle ?? "Bir Hata Oluştu",
+                  errorTitle ?? AppLocalizations.of(context)!.anErrorOccurredTitle,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onSurface,
@@ -110,7 +111,7 @@ class ProfessionalErrorBottomSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Hata Detayı:",
+                  AppLocalizations.of(context)!.errorDetailLabel,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -138,7 +139,7 @@ class ProfessionalErrorBottomSheet extends StatelessWidget {
                     Clipboard.setData(ClipboardData(text: errorMessage));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text("Hata mesajı kopyalandı"),
+                        content: Text(AppLocalizations.of(context)!.errorMessageCopied),
                         backgroundColor: theme.colorScheme.secondary,
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
@@ -146,7 +147,7 @@ class ProfessionalErrorBottomSheet extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.copy_rounded, size: 20),
-                  label: const Text("Kopyala"),
+                  label: Text(AppLocalizations.of(context)!.copy),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -168,7 +169,7 @@ class ProfessionalErrorBottomSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text("Tamam"),
+                  child: Text(AppLocalizations.of(context)!.ok),
                 ),
               ),
             ],

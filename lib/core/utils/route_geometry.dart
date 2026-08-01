@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
+import 'polyline_codec.dart';
+
 /// Bir noktanın polyline üzerindeki izdüşümü.
 class PolylineProjection {
   /// İzdüşümün düştüğü segmentin başlangıç index'i ([segmentIndex],
@@ -114,6 +116,28 @@ class RouteGeometry {
     return (point: line.last, index: line.length - 1);
   }
 
+  /// Nokta listesinin sınırlayıcı kutusu (bbox). Boş listede `null`.
+  ///
+  /// Rotayı bir çerçeveye sığdırmak için kullanılır (paylaşım kartındaki iz
+  /// çizimi). Tek noktalı/dejenere listede min == max döner — çağıran taraf
+  /// sıfıra bölmeye karşı kendi guard'ını koymalı.
+  static ({double minLat, double maxLat, double minLng, double maxLng})? bounds(
+    List<Point> line,
+  ) {
+    if (line.isEmpty) return null;
+    var minLat = double.infinity, maxLat = -double.infinity;
+    var minLng = double.infinity, maxLng = -double.infinity;
+    for (final p in line) {
+      final lat = p.coordinates.lat.toDouble();
+      final lng = p.coordinates.lng.toDouble();
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+    return (minLat: minLat, maxLat: maxLat, minLng: minLng, maxLng: maxLng);
+  }
+
   /// Polyline'ın toplam uzunluğu (metre).
   static double totalLength(List<Point> line) {
     var total = 0.0;
@@ -200,6 +224,17 @@ class RouteGeometry {
       minSpacingMeters: minSpacingMeters,
       maxCount: targetMid,
     );
+  }
+
+  /// Backend'in encoded polyline'ından ([GroupRideEntity.routeGeometry])
+  /// doğrudan güzergâh kısıtı üretir — decode + [corridorFrom] sarmalayıcısı.
+  /// Grup rotasını haritaya taşıyan her yer (grup sayfası, rota önizleme) aynı
+  /// ara noktaları kullansın diye burada toplandı.
+  static List<Point> corridorFromEncoded(String? encodedGeometry) {
+    if (encodedGeometry == null || encodedGeometry.isEmpty) return const [];
+    final decoded = PolylineCodec.decode(encodedGeometry);
+    if (decoded.length <= 2) return const [];
+    return corridorFrom(decoded);
   }
 
   // ── Yardımcılar ────────────────────────────────────────────────────────────

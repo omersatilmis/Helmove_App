@@ -16,6 +16,7 @@ import 'package:helmove/features/settings/presentation/widgets/privacy_location/
 import 'package:helmove/features/settings/presentation/widgets/support/support_section.dart';
 import '../bloc/settings_bloc.dart';
 import '../bloc/settings_state.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -43,16 +44,22 @@ class _SettingsView extends StatelessWidget {
     return BlocListener<SettingsBloc, SettingsState>(
       listener: (context, state) {
         if (state.status == SettingsStatus.success) {
+          final message = switch (state.successMessage) {
+            SettingsSuccessMessage.privacyUpdated => l10n.privacySettingsUpdated,
+            SettingsSuccessMessage.unitsUpdated => l10n.unitSettingsUpdated,
+            SettingsSuccessMessage.mapUpdated => l10n.mapSettingsUpdated,
+            null => l10n.settingsOperationSuccess,
+          };
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.successMessage ?? l10n.settingsOperationSuccess),
+              content: Text(message),
               backgroundColor: Colors.green,
             ),
           );
         } else if (state.status == SettingsStatus.failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.errorMessage ?? l10n.settingsOperationError),
+              content: Text(errorTextOr(state.errorMessage, l10n.settingsOperationError)),
               backgroundColor: Colors.red,
             ),
           );

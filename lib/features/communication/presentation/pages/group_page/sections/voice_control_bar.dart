@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:helmove/features/voice_session/domain/enums/rtc_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// [ODA MODELİ] Grup sürüşü ekranının alt ses kontrol barı.
 ///
@@ -44,9 +45,9 @@ class VoiceControlBar extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onJoinVoice,
             icon: const Icon(Icons.headset_mic_rounded, size: 24),
-            label: const Text(
-              'Sese Katıl',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            label: Text(
+              AppLocalizations.of(context)!.joinVoice,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             style: FilledButton.styleFrom(
               shape: RoundedRectangleBorder(
@@ -63,7 +64,12 @@ class VoiceControlBar extends StatelessWidget {
       padding: padding,
       child: Row(
         children: [
-          Expanded(child: _buildStatusChip(colorScheme)),
+          Expanded(
+            child: _buildStatusChip(
+              colorScheme,
+              AppLocalizations.of(context)!,
+            ),
+          ),
           const SizedBox(width: 12),
           _buildMicButton(colorScheme),
           const SizedBox(width: 12),
@@ -73,37 +79,41 @@ class VoiceControlBar extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusChip(ColorScheme colorScheme) {
+  Widget _buildStatusChip(ColorScheme colorScheme, AppLocalizations l10n) {
     final ({IconData icon, String label, Color color}) info = switch (rtcStatus) {
       RtcConnectionStatus.p2pConnected => (
         icon: Icons.wifi_tethering_rounded,
-        label: activeSpeakerCount > 0 ? '$activeSpeakerCount konuşuyor' : 'Sese bağlı',
+        label: activeSpeakerCount > 0
+            ? l10n.speakingCount(activeSpeakerCount)
+            : l10n.voiceConnected,
         color: Colors.green,
       ),
       RtcConnectionStatus.sfuConnected => (
         icon: Icons.cell_tower_rounded,
-        label: activeSpeakerCount > 0 ? '$activeSpeakerCount konuşuyor' : 'Sese bağlı',
+        label: activeSpeakerCount > 0
+            ? l10n.speakingCount(activeSpeakerCount)
+            : l10n.voiceConnected,
         color: Colors.green,
       ),
       RtcConnectionStatus.p2pConnecting ||
       RtcConnectionStatus.sfuConnecting => (
         icon: Icons.sync_rounded,
-        label: 'Bağlanıyor...',
+        label: l10n.connecting,
         color: Colors.orange,
       ),
       RtcConnectionStatus.reconnecting => (
         icon: Icons.sync_problem_rounded,
-        label: 'Yeniden bağlanıyor...',
+        label: l10n.reconnecting,
         color: Colors.orange,
       ),
       RtcConnectionStatus.failed => (
         icon: Icons.error_outline_rounded,
-        label: 'Bağlantı hatası',
+        label: l10n.connectionError,
         color: colorScheme.error,
       ),
       RtcConnectionStatus.disconnected => (
         icon: Icons.hourglass_empty_rounded,
-        label: 'Hazırlanıyor...',
+        label: l10n.preparing,
         color: colorScheme.onSurfaceVariant,
       ),
     };

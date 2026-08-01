@@ -11,6 +11,8 @@ import 'package:helmove/features/attendance_management/domain/entities/participa
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_bloc.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_event.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:helmove/features/group_ride/presentation/ride_detail_feedback_l10n.dart';
 
 /// [Grup Sürüşü] Bekleyen katılım isteklerini gösteren küçük sayı rozeti.
 ///
@@ -47,14 +49,15 @@ class _BadgeButton extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return BlocConsumer<RideDetailBloc, RideDetailState>(
-      listenWhen: (p, c) =>
-          c.feedbackMessage != null && p.feedbackSeq != c.feedbackSeq,
+      listenWhen: (p, c) => c.hasFeedback && p.feedbackSeq != c.feedbackSeq,
       listener: (context, state) {
+        final text = state.feedbackText(AppLocalizations.of(context)!);
+        if (text == null) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
-              content: Text(state.feedbackMessage!),
+              content: Text(text),
               backgroundColor:
                   state.feedbackIsError ? colorScheme.error : Colors.green,
             ),
@@ -110,6 +113,7 @@ class _FrostedCountButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     final baseColor = isDark
         ? const Color(0xFF1E1E1E).withValues(alpha: 0.4)
@@ -124,7 +128,7 @@ class _FrostedCountButton extends StatelessWidget {
         : (isDark ? Colors.white : const Color(0xFF1F1F1F));
 
     return Tooltip(
-      message: 'Katılım istekleri',
+      message: l10n.joinRequests,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
@@ -173,6 +177,7 @@ class _JoinRequestsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     return BlocBuilder<RideDetailBloc, RideDetailState>(
       builder: (context, state) {
@@ -198,7 +203,7 @@ class _JoinRequestsSheet extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Katılım istekleri (${pending.length})',
+                        l10n.joinRequestsWithCount(pending.length),
                         style: AppTextStyles.h3.copyWith(
                           color: colorScheme.onSurface,
                           fontWeight: FontWeight.bold,
@@ -225,7 +230,7 @@ class _JoinRequestsSheet extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Henüz katılım isteği yok.',
+                          l10n.noJoinRequestsYet,
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -266,6 +271,7 @@ class _RequestTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final name = _participantName(participant);
     final avatar = participant.profileImageUrl;
     final hasAvatar = avatar != null && avatar.isNotEmpty;
@@ -319,7 +325,7 @@ class _RequestTile extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         IconButton(
-          tooltip: 'Onayla',
+          tooltip: l10n.approveAction,
           onPressed: busy
               ? null
               : () => context
@@ -329,7 +335,7 @@ class _RequestTile extends StatelessWidget {
           color: Colors.green,
         ),
         IconButton(
-          tooltip: 'Reddet',
+          tooltip: l10n.reject,
           onPressed: busy
               ? null
               : () => context

@@ -4,6 +4,7 @@ import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_entity.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_status.dart';
 import '../dialogs/group_page_actions.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// [Yaşam döngüsü] Grup sürüşü durum rozeti + organizatör kontrolleri.
 ///
@@ -27,9 +28,10 @@ class GroupLifecycleSection extends StatelessWidget {
     if (ride == null) return const SizedBox.shrink();
 
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final status = parseGroupRideStatus(ride.status);
     final isOrganizer = currentUserId != null && ride.adminId == currentUserId;
-    final visual = _statusVisual(status, colorScheme);
+    final visual = _statusVisual(status, colorScheme, l10n);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,7 +39,7 @@ class GroupLifecycleSection extends StatelessWidget {
         _buildStatusBadge(visual, ride, status),
         if (status.isTerminal) ...[
           const SizedBox(height: 12),
-          _buildTerminalBanner(visual, status),
+          _buildTerminalBanner(visual, status, l10n),
         ],
         if (isOrganizer && !status.isTerminal) ...[
           const SizedBox(height: 12),
@@ -86,10 +88,14 @@ class GroupLifecycleSection extends StatelessWidget {
     );
   }
 
-  Widget _buildTerminalBanner(_StatusVisual visual, GroupRideStatus status) {
+  Widget _buildTerminalBanner(
+    _StatusVisual visual,
+    GroupRideStatus status,
+    AppLocalizations l10n,
+  ) {
     final message = status == GroupRideStatus.completed
-        ? 'Bu tur tamamlandı.'
-        : 'Bu tur iptal edildi.';
+        ? l10n.rideCompletedNotice
+        : l10n.rideCancelledNotice;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -119,6 +125,7 @@ class GroupLifecycleSection extends StatelessWidget {
     GroupRideStatus status,
     ColorScheme colorScheme,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     if (status.isLive) {
       // InProgress → Turu Bitir
       return SizedBox(
@@ -128,9 +135,9 @@ class GroupLifecycleSection extends StatelessWidget {
           onPressed: () =>
               GroupPageActions.completeRide(context: context, rideId: ride.id),
           icon: const Icon(Icons.flag_rounded, size: 22),
-          label: const Text(
-            'Turu Bitir',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          label: Text(
+            AppLocalizations.of(context)!.endRideTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           style: FilledButton.styleFrom(
             shape: RoundedRectangleBorder(
@@ -151,9 +158,12 @@ class GroupLifecycleSection extends StatelessWidget {
             onPressed: () =>
                 GroupPageActions.startRide(context: context, rideId: ride.id),
             icon: const Icon(Icons.play_arrow_rounded, size: 24),
-            label: const Text(
-              'Turu Başlat',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            label: Text(
+              AppLocalizations.of(context)!.startRideTitle,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             style: FilledButton.styleFrom(
               shape: RoundedRectangleBorder(
@@ -174,7 +184,7 @@ class GroupLifecycleSection extends StatelessWidget {
                     rideId: ride.id,
                   ),
                   icon: const Icon(Icons.schedule_rounded, size: 20),
-                  label: const Text('Ertele'),
+                  label: Text(l10n.postponeAction),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colorScheme.onSurface,
                     side: BorderSide(color: colorScheme.outlineVariant),
@@ -195,7 +205,7 @@ class GroupLifecycleSection extends StatelessWidget {
                     rideId: ride.id,
                   ),
                   icon: const Icon(Icons.cancel_outlined, size: 20),
-                  label: const Text('İptal Et'),
+                  label: Text(AppLocalizations.of(context)!.cancelAction),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colorScheme.error,
                     side: BorderSide(
@@ -214,31 +224,35 @@ class GroupLifecycleSection extends StatelessWidget {
     );
   }
 
-  _StatusVisual _statusVisual(GroupRideStatus status, ColorScheme colorScheme) {
+  _StatusVisual _statusVisual(
+    GroupRideStatus status,
+    ColorScheme colorScheme,
+    AppLocalizations l10n,
+  ) {
     switch (status) {
       case GroupRideStatus.planning:
         return _StatusVisual(
-          'Planlanıyor',
+          l10n.rideStatusPlanning,
           colorScheme.onSurfaceVariant,
           Icons.event_note_rounded,
         );
       case GroupRideStatus.active:
-        return _StatusVisual('Hazır', Colors.blue, Icons.check_circle_outline);
+        return _StatusVisual(l10n.rideStatusReady, Colors.blue, Icons.check_circle_outline);
       case GroupRideStatus.inProgress:
         return _StatusVisual(
-          'Canlı',
+          l10n.rideStatusLive,
           Colors.green,
           Icons.sensors_rounded,
         );
       case GroupRideStatus.completed:
         return _StatusVisual(
-          'Tamamlandı',
+          l10n.rideStatusCompleted,
           colorScheme.onSurfaceVariant,
           Icons.flag_rounded,
         );
       case GroupRideStatus.cancelled:
         return _StatusVisual(
-          'İptal edildi',
+          l10n.rideStatusCancelled,
           colorScheme.error,
           Icons.cancel_rounded,
         );

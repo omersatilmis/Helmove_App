@@ -38,6 +38,7 @@ import '../../domain/usecases/transfer_host_usecase.dart';
 import '../../domain/usecases/promote_participant_usecase.dart';
 import '../../domain/usecases/demote_participant_usecase.dart';
 import '../../domain/usecases/kick_participant_usecase.dart';
+import 'package:helmove/core/localization/app_l10n_holder.dart';
 
 class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
   final CreateVoiceSessionUseCase createVoiceSessionUseCase;
@@ -1568,7 +1569,8 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         emit(
           state.copyWith(
             status: VoiceSessionStatus.error,
-            message: 'Davet kabul edilirken bir hata oluştu: ${e.toString()}',
+            message: e.toString(),
+            errorKind: VoiceSessionErrorKind.inviteAcceptFailed,
           ),
         );
       }
@@ -1872,7 +1874,10 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
       state.copyWith(
         status: VoiceSessionStatus.left,
         sessionId: event.sessionId,
-        message: event.reason ?? 'Oturumdan çıkarıldınız',
+        message: event.reason,
+        errorKind: event.reason == null
+            ? VoiceSessionErrorKind.removedFromSession
+            : null,
         activeSpeakers: const [],
         isLiveKitConnected: false,
         isMicOn: false,
@@ -2101,9 +2106,10 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         isInVoiceChannel: false,
         participantQualities: const {},
         rtcStatus: RtcConnectionStatus.disconnected,
-        message: event.message.isEmpty
-            ? 'Grup artık mevcut değil. Güvenli çıkış yapıldı.'
-            : event.message,
+        message: event.message.isEmpty ? null : event.message,
+        errorKind: event.message.isEmpty
+            ? VoiceSessionErrorKind.groupGoneSafeExit
+            : null,
       ),
     );
   }
@@ -2155,7 +2161,10 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
         try {
           await callKitIncomingService.startOutboundCall(
             uuid: uuid,
-            handle: "Grup Sürüşü",
+            handle: AppL10nHolder.textOr(
+              (l10n) => l10n.groupRide,
+              'Group Ride',
+            ),
             nameCaller: session.title,
           );
           await Future.delayed(const Duration(milliseconds: 500));
@@ -2219,7 +2228,8 @@ class VoiceSessionBloc extends Bloc<VoiceSessionEvent, VoiceSessionState> {
       emit(
         state.copyWith(
           status: VoiceSessionStatus.error,
-          message: 'Mikrofon izni gerekli', // Detected by VoiceStabilityHandler
+          // Metin UI'da üretilir; handler errorKind üzerinden dallanır.
+          errorKind: VoiceSessionErrorKind.micPermissionRequired,
           rtcStatus: intercom.rtcStatus,
           isMicOn: false, // Force mic off on permission failure
           activeSpeakers: intercom.activeSpeakerIds,

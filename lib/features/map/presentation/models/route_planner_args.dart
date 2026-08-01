@@ -21,10 +21,16 @@ class RoutePlannerArgs {
   /// Bkz. `MapState.routeCorridor`.
   final List<Point> corridor;
 
+  /// Rotanın nereden geldiğini kullanıcıya gösteren etiket (ör. tur adı).
+  /// Harita sekmesinde "bu rota geçici" bağlam şeridinde yazar; boşsa şerit
+  /// çizilmez. Bkz. `MapPage._buildPreloadedRouteBanner`.
+  final String? label;
+
   const RoutePlannerArgs({
     this.start,
     this.end,
     this.stops = const [],
     this.corridor = const [],
+    this.label,
   });
 }

@@ -14,20 +14,31 @@ enum ConnectionStatusType {
   failed,
 }
 
+/// Bağlantı durumu bildirimi türü. Metin UI'da (`ConnectionStatusL10n`)
+/// üretilir; bu servisin [BuildContext]'i yok ve dile karar veremez.
+enum ConnectionStatusKind {
+  none,
+  internetLost,
+  serverReconnecting,
+  serverLost,
+  voiceConnecting,
+  voiceLost,
+}
+
 class ConnectionStatus {
   final ConnectionStatusType type;
-  final String message;
+  final ConnectionStatusKind kind;
   final int priority; // Higher is more urgent
 
   const ConnectionStatus({
     required this.type,
-    required this.message,
+    this.kind = ConnectionStatusKind.none,
     this.priority = 0,
   });
 
   static const none = ConnectionStatus(
     type: ConnectionStatusType.online,
-    message: '',
+    kind: ConnectionStatusKind.none,
     priority: -1,
   );
 }
@@ -99,7 +110,7 @@ class ConnectivityWatcherService {
     if (!hasInternet) {
       return const ConnectionStatus(
         type: ConnectionStatusType.disconnected,
-        message: 'İnternet bağlantısı kesildi',
+        kind: ConnectionStatusKind.internetLost,
         priority: 100,
       );
     }
@@ -112,7 +123,7 @@ class ConnectivityWatcherService {
     if (sig == HubConnectionState.Reconnecting) {
       return const ConnectionStatus(
         type: ConnectionStatusType.reconnecting,
-        message: 'Sunucu bağlantısı yenileniyor...',
+        kind: ConnectionStatusKind.serverReconnecting,
         priority: 80,
       );
     } else if (sig == HubConnectionState.Disconnected) {
@@ -127,7 +138,7 @@ class ConnectivityWatcherService {
 
       return const ConnectionStatus(
         type: ConnectionStatusType.disconnected,
-        message: 'Sunucu bağlantısı koptu',
+        kind: ConnectionStatusKind.serverLost,
         priority: 70,
       );
     }
@@ -136,7 +147,7 @@ class ConnectivityWatcherService {
     if (lk == ConnectionState.reconnecting) {
       return const ConnectionStatus(
         type: ConnectionStatusType.reconnecting,
-        message: 'Ses motoru bağlanıyor...',
+        kind: ConnectionStatusKind.voiceConnecting,
         priority: 60,
       );
     } else if (lk == ConnectionState.disconnected &&
@@ -144,7 +155,7 @@ class ConnectivityWatcherService {
       // room null değil ama disconnected ise bağlantı kopmuş demektir
       return const ConnectionStatus(
         type: ConnectionStatusType.disconnected,
-        message: 'Ses bağlantısı koptu',
+        kind: ConnectionStatusKind.voiceLost,
         priority: 50,
       );
     }

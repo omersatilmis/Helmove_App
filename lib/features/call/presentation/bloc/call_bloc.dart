@@ -16,8 +16,16 @@ import 'call_state.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../features/voice_session/presentation/bloc/voice_session_bloc.dart';
 import '../../../../features/voice_session/presentation/bloc/voice_session_event.dart';
+import 'package:helmove/core/localization/app_l10n_holder.dart';
 
 class CallBloc extends Bloc<CallEvent, CallState> {
+
+  /// Sistem arama ekranında (CallKit) görünen etiket.
+  ///
+  /// Bloc'un [BuildContext]'i yok; aktif dil [AppL10nHolder] üzerinden okunur,
+  /// dil henüz hazır değilse İngilizce yedeğe düşer.
+  String get _callKitLabel =>
+      AppL10nHolder.textOr((l10n) => l10n.voiceCallLabel, 'Voice Call');
   final SignalRService signalRService;
   final WebRTCService webRTCService;
   final PermissionsService permissionsService;
@@ -271,7 +279,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     _signalDeliveryFailedSub = signalRService.signalDeliveryFailedStream.listen(
       (phase) {
         if (isClosed) return;
-        add(CallSignalingFailed(message: 'Sinyal iletimi basarisiz: $phase'));
+        add(CallSignalingFailed(message: phase));
       },
     );
   }
@@ -285,7 +293,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       openSettingsOnFailure: true,
     );
     if (!permissionsOk) {
-      emit(const CallError(message: 'Arama icin gerekli izinler verilmedi'));
+      emit(const CallError(kind: CallMessageKind.permissionsNotGranted));
       return;
     }
 
@@ -305,7 +313,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       }
       if (!signalRService.isConnected) {
         throw Exception(
-          'SignalR baglantisi kurulamadigi icin arama baslatilamadi',
+          'Bağlantı kurulamadığı için arama başlatılamadı',
         );
       }
 
@@ -369,7 +377,9 @@ class CallBloc extends Bloc<CallEvent, CallState> {
         }
       }
 
-      emit(CallError(message: 'Arama baslatilamadi: $errorMessage'));
+      emit(
+        CallError(kind: CallMessageKind.startFailed, detail: errorMessage),
+      );
     }
   }
 
@@ -502,7 +512,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
         );
         if (!permissionsOk) {
           emit(
-            const CallError(message: 'Arama icin gerekli izinler verilmedi'),
+            const CallError(kind: CallMessageKind.permissionsNotGranted),
           );
           return;
         }
@@ -536,8 +546,8 @@ class CallBloc extends Bloc<CallEvent, CallState> {
         _activeCallKitId = uuid;
         await callKitIncomingService.startOutboundCall(
           uuid: uuid,
-          handle: "Sesli Arama",
-          nameCaller: "Sesli Arama",
+          handle: _callKitLabel,
+          nameCaller: _callKitLabel,
         );
 
         emit(CallConnecting(remoteUserId: remoteUserId));
@@ -567,7 +577,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       });
     } catch (e) {
       AppLogger.error('CallBloc: Accept call failed', e);
-      emit(CallError(message: 'Baglanti kurulamadi: $e'));
+      emit(CallError(kind: CallMessageKind.connectionFailed, detail: '$e'));
     }
   }
 
@@ -670,7 +680,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       });
     } catch (e) {
       AppLogger.error('CallBloc: CallAcceptedByRemote handling failed', e);
-      emit(CallError(message: 'Baglanti kurulamadi: $e'));
+      emit(CallError(kind: CallMessageKind.connectionFailed, detail: '$e'));
     }
   }
 
@@ -734,7 +744,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       });
     } catch (e) {
       AppLogger.error('CallBloc: Offer handling failed', e);
-      emit(CallError(message: 'SDP hatasi: $e'));
+      emit(CallError(kind: CallMessageKind.sdpError, detail: '$e'));
     }
   }
 
@@ -762,7 +772,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
       });
     } catch (e) {
       AppLogger.error('CallBloc: Answer handling failed', e);
-      emit(CallError(message: 'SDP hatasi: $e'));
+      emit(CallError(kind: CallMessageKind.sdpError, detail: '$e'));
     }
   }
 
@@ -817,7 +827,9 @@ class CallBloc extends Bloc<CallEvent, CallState> {
 
     await _cleanupCall();
     await callKitIncomingService.stopOutgoingTone();
-    emit(CallEnded(reason: 'Aramayı sonlandırdınız.', callDuration: duration));
+    emit(
+      CallEnded(kind: CallMessageKind.endedByYou, callDuration: duration),
+    );
   }
 
   Future<void> _onCallEndedByRemote(
@@ -878,7 +890,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     await callKitIncomingService.stopOutgoingTone();
     emit(
       CallEnded(
-        reason: 'Arama karşı taraf tarafından sonlandırıldı.',
+        kind: CallMessageKind.endedByRemote,
         callDuration: duration,
       ),
     );
@@ -963,7 +975,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     if (event.state == 'failed') {
       await _safeEndCurrentCall(remoteUserId: remoteUserId);
       await _cleanupCall();
-      emit(const CallEnded(reason: 'Baglanti kurulamadi'));
+      emit(const CallEnded(kind: CallMessageKind.connectionFailed));
     }
   }
 
@@ -1092,36 +1104,31 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     required int targetUserId,
   }) async {
     try {
+      // Sunucu "zaten aktif bir aramanız var" diyorsa takılı kalan kayıt
+      // ÇOĞU ZAMAN başka biriyle yapılmış, kapanmamış bir aramadır (ör. karşı
+      // taraf çevrimdışıyken kapatılan arama). Bu yüzden yalnızca yeni hedefle
+      // ilişkili kayıtlar değil, kullanıcının TÜM bekleyen aramaları kapatılır
+      // — aksi halde kullanıcı TTL dolana kadar kimseyi arayamıyordu.
+      // Endpoint zaten sadece bu kullanıcının kayıtlarını döndürür.
       final pendingCalls = await getPendingCallsUseCase.execute();
-      final currentCallId = _currentCallId;
+      final staleCalls = pendingCalls.where((c) => c.callId > 0).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-      final relatedCalls = pendingCalls.where((c) {
-        if (c.callId <= 0) return false;
-        if (c.callerId == targetUserId || c.targetUserId == targetUserId) {
-          return true;
-        }
-        if (currentCallId != null &&
-            currentCallId > 0 &&
-            c.callId == currentCallId) {
-          return true;
-        }
-        return false;
-      }).toList();
-
-      relatedCalls.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-      if (relatedCalls.isEmpty) {
+      if (staleCalls.isEmpty) {
         AppLogger.warning(
-          'CallBloc: Active call conflict detected but no related pending call found for target=$targetUserId',
+          'CallBloc: Active call conflict detected but no pending call was returned. target=$targetUserId',
         );
       }
 
-      for (final call in relatedCalls) {
+      for (final call in staleCalls) {
         try {
           await endCallUseCase.execute(call.callId);
+          AppLogger.info(
+            'CallBloc: Stale call cleared during conflict recovery. CallId=${call.callId}',
+          );
         } catch (e) {
           AppLogger.warning(
-            'CallBloc: Failed to clean related stale call ${call.callId}: $e',
+            'CallBloc: Failed to clean stale call ${call.callId}: $e',
           );
         }
       }
@@ -1215,17 +1222,26 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     final withValidId = pendingCalls.where((c) => c.callId > 0).toList();
     if (withValidId.isEmpty) return;
 
+    // Tercih edilen id ile karşı tarafa ait kayıtların BİRLEŞİMİ kapatılır.
+    // Eskiden preferredCallId bulununca diğerlerine hiç bakılmıyordu; sunucu
+    // aynı arama için ikinci bir kayıt açtığında o kayıt açık kalıyor ve
+    // kullanıcı "Zaten aktif bir aramanız bulunuyor" ile kilitleniyordu.
     final candidates = <CallResponseEntity>[];
+    void addCandidate(CallResponseEntity call) {
+      if (candidates.any((c) => c.callId == call.callId)) return;
+      candidates.add(call);
+    }
+
     if (preferredCallId != null && preferredCallId > 0) {
-      candidates.addAll(withValidId.where((c) => c.callId == preferredCallId));
+      withValidId
+          .where((c) => c.callId == preferredCallId)
+          .forEach(addCandidate);
     }
-    if (candidates.isEmpty) {
-      candidates.addAll(
-        withValidId.where(
+    withValidId
+        .where(
           (c) => c.callerId == remoteUserId || c.targetUserId == remoteUserId,
-        ),
-      );
-    }
+        )
+        .forEach(addCandidate);
 
     if (candidates.isEmpty) {
       AppLogger.warning(

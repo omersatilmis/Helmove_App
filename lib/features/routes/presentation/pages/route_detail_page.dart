@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
-import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
@@ -18,9 +18,14 @@ import 'package:helmove/features/my_routes/domain/entities/saved_route_entity.da
 import 'package:helmove/features/my_routes/presentation/providers/saved_route_provider.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/presentation/bloc/route_detail/route_detail_bloc.dart';
+import 'package:helmove/features/routes/presentation/route_type_l10n.dart';
+import 'package:helmove/features/share_card/domain/share_card_data.dart';
+import 'package:helmove/features/share_card/presentation/share_card_page.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/features/routes/presentation/widgets/edit_route_sheet.dart';
 import 'package:helmove/features/routes/presentation/widgets/route_comments_sheet.dart';
 import 'package:helmove/features/routes/presentation/widgets/route_stats_grid.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 /// [Rotalar] Paylaşılan rota detayı — kapak galerisi (harita + fotoğraflar,
 /// kaydırmalı, tam ekran zoom), istatistikler, rota sahibi kartı,
@@ -55,14 +60,14 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       listener: (context, state) {
         if (state.status == RouteDetailStatus.deleted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Rota kaldırıldı.')),
+            SnackBar(content: Text(AppLocalizations.of(context)!.routeRemoved)),
           );
           context.pop(true); // feed'e "silindi" bilgisi döner
         } else if (state.error != null &&
             state.status != RouteDetailStatus.failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.error!),
+              content: Text(resolveErrorText(state.error, AppLocalizations.of(context)!)),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
@@ -98,14 +103,16 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                   color: Theme.of(context).colorScheme.error,
                 ),
                 const SizedBox(height: 12),
-                Text(state.error ?? 'Rota yüklenemedi.'),
+                Text(
+                  errorTextOr(state.error, AppLocalizations.of(context)!.routeLoadFailed),
+                ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: () => context.read<RouteDetailBloc>().add(
                     RouteDetailRequested(widget.routeId),
                   ),
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Tekrar dene'),
+                  label: Text(AppLocalizations.of(context)!.retry),
                 ),
               ],
             ),
@@ -141,34 +148,34 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                 },
                 itemBuilder: (_) => [
                   if (route.polyline?.isNotEmpty ?? false)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'gpx',
                       child: Row(
                         children: [
-                          Icon(Icons.download_outlined, size: 20),
-                          SizedBox(width: 8),
-                          Text('GPX olarak dışa aktar'),
+                          const Icon(Icons.download_outlined, size: 20),
+                          const SizedBox(width: 8),
+                          Text(AppLocalizations.of(context)!.exportAsGpx),
                         ],
                       ),
                     ),
                   if (isOwner) ...[
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_rounded, size: 20),
-                          SizedBox(width: 8),
-                          Text('Düzenle'),
+                          const Icon(Icons.edit_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Text(AppLocalizations.of(context)!.edit),
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline_rounded, size: 20),
-                          SizedBox(width: 8),
-                          Text('Rotayı Kaldır'),
+                          const Icon(Icons.delete_outline_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Text(AppLocalizations.of(context)!.removeRoute),
                         ],
                       ),
                     ),
@@ -205,7 +212,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                   child: FilledButton.icon(
                     onPressed: () => _planThisRoute(context, route),
                     icon: const Icon(Icons.alt_route_rounded),
-                    label: const Text('Bu Rotayı Planla'),
+                    label: Text(AppLocalizations.of(context)!.planThisRoute),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -240,7 +247,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
               child: Text(
                 [
                   if (label.isNotEmpty) label,
-                  _formatDate(route.createdAt),
+                  _formatDate(context, route.createdAt),
                 ].join(' · '),
                 style: AppTextStyles.bodySmall.copyWith(
                   color: colorScheme.onSurfaceVariant,
@@ -269,7 +276,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                       ),
                     ),
                     child: Text(
-                      t.label,
+                      t.label(AppLocalizations.of(context)!),
                       style: TextStyle(
                         color: colorScheme.primary,
                         fontSize: 12,
@@ -306,7 +313,9 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
           color: route.likedByMe ? Colors.redAccent : colorScheme.onSurfaceVariant,
-          label: route.likeCount > 0 ? '${route.likeCount}' : 'Beğen',
+          label: route.likeCount > 0
+              ? '${route.likeCount}'
+              : AppLocalizations.of(context)!.like,
           onTap: () => context.read<RouteDetailBloc>().add(
             const RouteDetailLikeToggled(),
           ),
@@ -315,7 +324,9 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
         _DetailAction(
           icon: Icons.mode_comment_outlined,
           color: colorScheme.onSurfaceVariant,
-          label: route.commentCount > 0 ? '${route.commentCount}' : 'Yorum',
+          label: route.commentCount > 0
+              ? '${route.commentCount}'
+              : AppLocalizations.of(context)!.comment,
           onTap: () {
             final bloc = context.read<RouteDetailBloc>();
             RouteCommentsSheet.show(
@@ -332,18 +343,13 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
         _DetailAction(
           icon: Icons.share_outlined,
           color: colorScheme.onSurfaceVariant,
-          label: 'Paylaş',
-          onTap: () {
-            final label = route.routeLabel;
-            SharePlus.instance.share(
-              ShareParams(
-                text:
-                    '${route.title}${label.isNotEmpty ? ' ($label)' : ''} — '
-                    '${route.distanceFormatted}, ${route.durationFormatted}. '
-                    'helmove\'da keşfet!',
-              ),
-            );
-          },
+          label: AppLocalizations.of(context)!.share,
+          // Görsel kart — metin paylaşımı kart ekranındaki ikincil butonda.
+          onTap: () => ShareCardPage.open(
+            context,
+            load: () async => ShareCardData.fromSharedRoute(route),
+            fileBaseName: route.title,
+          ),
         ),
       ],
     );
@@ -355,11 +361,11 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     final args = RoutePlannerArgs(
       start: LocationEntity(
         point: Point(coordinates: Position(route.startLng, route.startLat)),
-        label: route.startCity ?? 'Başlangıç',
+        label: route.startCity ?? AppLocalizations.of(context)!.routeStart,
       ),
       end: LocationEntity(
         point: Point(coordinates: Position(route.endLng, route.endLat)),
-        label: route.endCity ?? 'Varış',
+        label: route.endCity ?? AppLocalizations.of(context)!.routeEnd,
       ),
     );
     final result = await context.push<RoutePlanResult>(
@@ -390,8 +396,8 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       await context.read<SavedRouteProvider>().save(draft);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Rota kaydedildi. Rotalarım bölümünden ulaşabilirsin.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.routeSavedToMyRoutes),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -430,7 +436,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     bloc.add(RouteDetailRouteUpdated(updated));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Rota güncellendi.')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.routeUpdated)),
       );
     }
   }
@@ -440,21 +446,19 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Rotayı Kaldır'),
-        content: const Text(
-          'Bu rota paylaşımı kalıcı olarak kaldırılacak. Emin misin?',
-        ),
+        title: Text(AppLocalizations.of(context)!.removeRoute),
+        content: Text(AppLocalizations.of(context)!.removeRouteMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(AppLocalizations.of(context)!.giveUp),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Kaldır'),
+            child: Text(AppLocalizations.of(context)!.removeAction),
           ),
         ],
       ),
@@ -464,14 +468,12 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     }
   }
 
-  static const _months = [
-    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
-  ];
-
-  static String _formatDate(DateTime d) {
-    final local = d.toLocal();
-    return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  /// Ay adları elle listelenmez — intl aktif dilin kısaltmalarını verir.
+  static String _formatDate(BuildContext context, DateTime d) {
+    return DateFormat(
+      'd MMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(d.toLocal());
   }
 }
 
@@ -782,14 +784,21 @@ class _FullScreenRouteMap extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.pinch_rounded, color: Colors.white60, size: 14),
-                      SizedBox(width: 6),
+                      const Icon(
+                        Icons.pinch_rounded,
+                        color: Colors.white60,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 6),
                       Text(
-                        'Yakınlaştırmak için sıkıştır',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                        AppLocalizations.of(context)!.pinchToZoom,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -857,7 +866,9 @@ class _OwnerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      stats != null ? stats.summaryLabel : 'Rota sahibi',
+                      stats != null
+                          ? stats.summaryLabel
+                          : AppLocalizations.of(context)!.routeOwner,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -929,10 +940,12 @@ class _RatingSection extends StatelessWidget {
           Flexible(
             child: Text(
               isOwner
-                  ? (hasRating ? 'Değerlendirmen' : 'Değerlendirilmemiş')
+                  ? (hasRating
+                      ? AppLocalizations.of(context)!.yourRating
+                      : AppLocalizations.of(context)!.notRated)
                   : (hasRating
-                      ? 'Rota sahibinin puanı'
-                      : 'Değerlendirilmemiş'),
+                      ? AppLocalizations.of(context)!.ownerRating
+                      : AppLocalizations.of(context)!.notRated),
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,

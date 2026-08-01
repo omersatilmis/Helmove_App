@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../controller/roaming_controller.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Harita üstü gezinti modu paneli — live ride panelinin görsel dilini izler.
 /// Aktif rozet + yakındaki sürücü sayısı + kapat butonu (Faz 1 kapsamı).
@@ -37,7 +38,7 @@ class RoamModePanel extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     suspended
-                        ? 'Gezinti askıda'
+                        ? AppLocalizations.of(context)!.roamingSuspended
                         : 'Gezinti • ${controller.riderCount}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -47,7 +48,7 @@ class RoamModePanel extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Gezinti modunu kapat',
+              tooltip: AppLocalizations.of(context)!.roamingTurnOff,
               onPressed: () => controller.stop(),
               icon: Icon(Icons.close_rounded, color: cs.error),
             ),

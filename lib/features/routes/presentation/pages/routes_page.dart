@@ -2,22 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 
-import 'package:helmove/core/utils/free_ride_notifier.dart';
+import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/widgets/app_background.dart';
+import 'package:helmove/features/content/posts/domain/entities/feed_scope.dart';
+import 'package:helmove/features/routes/domain/repositories/routes_repository.dart';
+import 'package:helmove/features/routes/presentation/routes_scope_l10n.dart';
+import 'package:helmove/features/share_card/domain/share_card_data.dart';
+import 'package:helmove/features/share_card/presentation/share_card_page.dart';
 import 'package:helmove/features/gpx/data/gpx_file_service.dart';
 import 'package:helmove/features/gpx/domain/gpx_exception.dart';
 import 'package:helmove/features/gpx/presentation/gpx_gate.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
-import 'package:helmove/features/routes/domain/repositories/routes_repository.dart';
 import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_bloc.dart';
 import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_event.dart';
 import 'package:helmove/features/routes/presentation/bloc/routes_feed/routes_feed_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/features/routes/presentation/widgets/shared_route_card.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 /// [Rotalar] Paylaşılan rotalar feed'i — bottom bar 2. sekme.
-/// DiscoverRidesPage iskeleti: arama → mod toggle → mesafe filtresi → liste.
+/// İskelet: arama → kapsam çipleri (Global/Ülkem/Arkadaşlar/Rotalarım) →
+/// mod toggle (Keşfet / Yakındakiler) → liste.
+///
+/// Kapsam çipleri anasayfa feed'iyle aynı `?scope=` sözleşmesini kullanır ve
+/// her iki modda da geçerlidir (Yakındakiler'de yarıçapın üstüne biner).
+///
+/// Mesafe aralığı chip'leri ve Yeni/Popüler sıralaması kaldırıldı: "Yakındakiler"
+/// zaten mesafe temelli bir mod olduğundan yanında km filtreleri olması kafa
+/// karıştırıyordu. Keşfet en yeniden sıralanır.
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key});
 
@@ -69,9 +82,10 @@ class _RoutesPageState extends State<RoutesPage> {
   }
 
   Future<Position> _currentPosition() async {
+    final l10n = AppLocalizations.of(context)!;
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      throw Exception('Konum servisleri kapalı.');
+      throw Exception(l10n.locationServicesDisabled);
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -79,7 +93,7 @@ class _RoutesPageState extends State<RoutesPage> {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      throw Exception('Konum izni gerekli.');
+      throw Exception(l10n.locationPermissionRequired);
     }
     return Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
@@ -99,6 +113,7 @@ class _RoutesPageState extends State<RoutesPage> {
 
     const service = GpxFileService();
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     try {
       final document = await service.pickAndParse();
@@ -108,26 +123,31 @@ class _RoutesPageState extends State<RoutesPage> {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('GPX dosyası okunamadı.')),
+        SnackBar(content: Text(l10n.gpxReadFailed)),
       );
     }
   }
 
-  /// "Sürüşe Başla": haritaya geç + serbest sürüş kaydını tetikle.
-  void _startFreeRide() {
-    freeRideRequestNotifier.value = true;
-    context.go('/map');
-  }
-
+  /// Paylaşılabilir görsel kartı açar.
+  ///
+  /// Feed entity'sinde `polyline` gelmiyor (yalnız detay ucunda dolu) — izi
+  /// çizebilmek için detay isteği yapılır; başarısız olursa kart özet veriyle
+  /// (izsiz) yine açılır.
   void _shareExternally(SharedRouteEntity route) {
-    final label = route.routeLabel;
-    SharePlus.instance.share(
-      ShareParams(
-        text:
-            '${route.title}${label.isNotEmpty ? ' ($label)' : ''} — '
-            '${route.distanceFormatted}, ${route.durationFormatted}. '
-            'helmove\'da keşfet!',
-      ),
+    ShareCardPage.open(
+      context,
+      load: () async {
+        final polyline = route.polyline;
+        if (polyline != null && polyline.isNotEmpty) {
+          return ShareCardData.fromSharedRoute(route);
+        }
+        final result = await sl<RoutesRepository>().getRouteDetail(route.id);
+        return result.fold(
+          (_) => ShareCardData.fromSharedRoute(route),
+          (full) => ShareCardData.fromSharedRoute(full),
+        );
+      },
+      fileBaseName: route.title,
     );
   }
 
@@ -141,29 +161,23 @@ class _RoutesPageState extends State<RoutesPage> {
         // (mesajlar ikonunun yanı) — home_page.dart / _HomeTopAppBar.
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: const Text('Rotalar'),
+          title: Text(AppLocalizations.of(context)!.bottomNavRoutes),
           actions: [
             IconButton(
               icon: const Icon(Icons.file_open_outlined),
-              tooltip: 'GPX içe aktar',
+              tooltip: AppLocalizations.of(context)!.gpxImport,
               onPressed: _importGpx,
             ),
           ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'routes_free_ride_fab',
-          onPressed: _startFreeRide,
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Sürüşe Başla'),
         ),
         body: SafeArea(
           top: false,
           child: Column(
             children: [
               _buildSearchBar(colorScheme),
+              _buildScopeChips(colorScheme),
               _buildModeToggle(colorScheme),
-              _buildFilterBar(colorScheme),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Expanded(child: _buildResults(colorScheme)),
             ],
           ),
@@ -181,7 +195,7 @@ class _RoutesPageState extends State<RoutesPage> {
             context.read<RoutesFeedBloc>().add(RoutesQueryChanged(q)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Rota ara (isim, şehir)...',
+          hintText: AppLocalizations.of(context)!.routeSearchHint,
           prefixIcon: const Icon(Icons.search_rounded),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,
@@ -208,6 +222,64 @@ class _RoutesPageState extends State<RoutesPage> {
     );
   }
 
+  /// Kapsam filtresi: Global / Ülkem / Arkadaşlar / Rotalarım — anasayfa
+  /// feed'indeki çiplerle aynı sözleşme ve aynı görsel dil.
+  Widget _buildScopeChips(ColorScheme colorScheme) {
+    return BlocBuilder<RoutesFeedBloc, RoutesFeedState>(
+      buildWhen: (p, c) => p.scope != c.scope,
+      builder: (context, state) {
+        return SizedBox(
+          height: 44,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            itemCount: FeedScope.values.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final scope = FeedScope.values[index];
+              final isSelected = scope == state.scope;
+              return Material(
+                color: isSelected
+                    ? colorScheme.primary.withValues(alpha: 0.12)
+                    : colorScheme.onSurface.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => context.read<RoutesFeedBloc>().add(
+                    RoutesScopeChanged(scope),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isSelected
+                            ? colorScheme.primary.withValues(alpha: 0.6)
+                            : colorScheme.onSurface.withValues(alpha: 0.1),
+                      ),
+                    ),
+                    child: Text(
+                      scope.routesLabel(AppLocalizations.of(context)!),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurface.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildModeToggle(ColorScheme colorScheme) {
     return BlocBuilder<RoutesFeedBloc, RoutesFeedState>(
       buildWhen: (p, c) => p.mode != c.mode,
@@ -220,7 +292,7 @@ class _RoutesPageState extends State<RoutesPage> {
               Expanded(
                 child: _modeButton(
                   colorScheme,
-                  label: 'Keşfet',
+                  label: AppLocalizations.of(context)!.discoverTab,
                   icon: Icons.explore_rounded,
                   selected: !isNearby,
                   onTap: () => context.read<RoutesFeedBloc>().add(
@@ -232,7 +304,7 @@ class _RoutesPageState extends State<RoutesPage> {
               Expanded(
                 child: _modeButton(
                   colorScheme,
-                  label: 'Yakındakiler',
+                  label: AppLocalizations.of(context)!.nearbyAction,
                   icon: _resolvingLocation
                       ? Icons.hourglass_top_rounded
                       : Icons.near_me_rounded,
@@ -300,66 +372,6 @@ class _RoutesPageState extends State<RoutesPage> {
     );
   }
 
-  Widget _buildFilterBar(ColorScheme colorScheme) {
-    return BlocBuilder<RoutesFeedBloc, RoutesFeedState>(
-      buildWhen: (p, c) =>
-          p.distanceFilter != c.distanceFilter || p.sort != c.sort,
-      builder: (context, state) {
-        final isPopular = state.sort == RoutesSort.popular;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              ChoiceChip(
-                avatar: isPopular
-                    ? null
-                    : Icon(Icons.schedule_rounded,
-                        size: 16, color: colorScheme.primary),
-                label: const Text('Yeni'),
-                selected: !isPopular,
-                onSelected: (_) => context.read<RoutesFeedBloc>().add(
-                  const RoutesSortChanged(popular: false),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                avatar: isPopular
-                    ? Icon(Icons.local_fire_department_rounded,
-                        size: 16, color: colorScheme.primary)
-                    : null,
-                label: const Text('Popüler'),
-                selected: isPopular,
-                onSelected: (_) => context.read<RoutesFeedBloc>().add(
-                  const RoutesSortChanged(popular: true),
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 24,
-                margin: const EdgeInsets.symmetric(horizontal: 10),
-                color: colorScheme.outlineVariant,
-              ),
-              ...RouteDistanceFilter.values.map((filter) {
-                final selected = state.distanceFilter == filter;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(filter.label),
-                    selected: selected,
-                    onSelected: (_) => context.read<RoutesFeedBloc>().add(
-                      RoutesDistanceFilterChanged(filter),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildResults(ColorScheme colorScheme) {
     return BlocBuilder<RoutesFeedBloc, RoutesFeedState>(
       builder: (context, state) {
@@ -371,7 +383,7 @@ class _RoutesPageState extends State<RoutesPage> {
 
         if (state.status == RoutesFeedStatus.failure && state.routes.isEmpty) {
           return _ErrorView(
-            message: state.error ?? 'Bir hata oluştu.',
+            message: errorTextOr(state.error, AppLocalizations.of(context)!.errorOccurred),
             onRetry: () =>
                 context.read<RoutesFeedBloc>().add(const RoutesRefreshed()),
           );
@@ -456,7 +468,7 @@ class _EmptyView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Henüz paylaşılan rota yok',
+              AppLocalizations.of(context)!.noSharedRoutesYet,
               style: TextStyle(
                 color: colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
@@ -464,7 +476,7 @@ class _EmptyView extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '"Sürüşe Başla" ile bir rota kaydet ve ilk paylaşan sen ol!',
+              AppLocalizations.of(context)!.noSharedRoutesHint,
               textAlign: TextAlign.center,
               style: TextStyle(color: colorScheme.onSurfaceVariant),
             ),
@@ -500,7 +512,7 @@ class _ErrorView extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tekrar dene'),
+              label: Text(AppLocalizations.of(context)!.retry),
             ),
           ],
         ),

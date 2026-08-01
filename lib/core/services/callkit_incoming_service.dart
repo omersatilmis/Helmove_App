@@ -93,7 +93,7 @@ class CallInvitePayload {
       callKitId: callKitId,
       callerId: callerId,
       callerDisplayName: displayName.isEmpty
-          ? 'Bilinmeyen kullanici'
+          ? 'Bilinmeyen kullanıcı'
           : displayName,
       callerProfileImageUrl: (map['callerProfileImageUrl'] ??
               map['callerProfilePictureUrl'] ??

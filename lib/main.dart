@@ -40,6 +40,7 @@ import 'package:helmove/features/presence/utils/timeago_setup.dart';
 import 'package:helmove/features/intercom/domain/intercom_engine.dart';
 import 'package:helmove/features/intercom/domain/intercom_models.dart';
 import 'package:helmove/core/services/app_background_service.dart';
+import 'package:helmove/core/localization/app_l10n_holder.dart';
 
 void main() async {
   // ── runZonedGuarded: Catches ALL unhandled async errors globally ──
@@ -139,8 +140,12 @@ void main() async {
         authBootstrapGate.complete();
       }
 
-      // 2. Date Formatting + Timeago Türkçe locale
-      await initializeDateFormatting('tr_TR', null);
+      // 2. Date Formatting + Timeago locale'leri
+      // Tarih biçimleri artık aktif uygulama diline göre seçiliyor
+      // (Localizations.localeOf), bu yüzden desteklenen her dil yüklenmeli.
+      for (final locale in AppLocalizations.supportedLocales) {
+        await initializeDateFormatting(locale.languageCode, null);
+      }
       setupTimeagoLocales();
 
       // 3. Root widget
@@ -380,6 +385,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: _router,
         builder: (context, child) {
+          // Context'i olmayan yerler (CallKit etiketleri, platform
+          // bildirimleri) aktif dili buradan okur.
+          AppL10nHolder.update(context);
           if (child == null) return const SizedBox.shrink();
           if (!kDebugMode) return child;
           return Stack(children: [child, const ConnectionStatusOverlay()]);

@@ -31,19 +31,29 @@ class _MyGaragePageState extends State<MyGaragePage> {
   }
 
   void _addNewBike() {
+    final l10n = AppLocalizations.of(context)!;
     final tier = context.read<AuthProvider>().currentUser?.tier ?? UserTier.free;
     final count = context.read<ProfileProvider>().motorcycles.length;
 
     if (!TierLimits.canAddMotorcycle(tier, count)) {
       final limit = TierLimits.motorcycleLimit(tier);
-      final nextTier = tier.isPro ? UserTier.pro : UserTier.plus;
+
+      // Plus zaten en üst seviye (Pro kaldırıldı): limitine ulaşan Plus
+      // kullanıcısına yükseltme önerilecek bir şey yok, sadece bilgi verilir.
+      if (tier.isPlus) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.bikeLimitReachedPlus(limit))),
+        );
+        return;
+      }
+
       TierUpsellSheet.show(
         context,
-        requiredTier: nextTier,
-        featureTitle: 'Motosiklet limiti doldu',
+        requiredTier: UserTier.plus,
+        featureTitle: l10n.motorcycleLimitReachedTitle,
         featureDescription:
-            'Mevcut planınla en fazla $limit motosiklet ekleyebilirsin. '
-            'Daha fazlası için ${nextTier == UserTier.plus ? 'Plus' : 'Pro'} paketine geç.',
+            '${l10n.bikeLimitReached(limit)} '
+            '${l10n.bikeLimitUpgradeHint('Plus')}',
         icon: Icons.motorcycle,
       );
       return;

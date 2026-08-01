@@ -3,6 +3,7 @@ import '../../../../../core/error/failures.dart';
 import '../../domain/entities/comment_entity.dart';
 import '../../domain/repositories/comment_repository.dart';
 import '../datasources/comment_remote_datasource.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class CommentRepositoryImpl implements CommentRepository {
   final CommentRemoteDataSource remoteDataSource;
@@ -23,7 +24,7 @@ class CommentRepositoryImpl implements CommentRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -39,7 +40,7 @@ class CommentRepositoryImpl implements CommentRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -49,7 +50,7 @@ class CommentRepositoryImpl implements CommentRepository {
       await remoteDataSource.deleteComment(commentId);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

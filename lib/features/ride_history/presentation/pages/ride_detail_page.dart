@@ -11,6 +11,9 @@ import 'package:helmove/features/gpx/presentation/gpx_export_action.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/ride_history/domain/repositories/ride_repository.dart';
 import 'package:helmove/features/routes/presentation/widgets/share_route_sheet.dart';
+import 'package:helmove/features/share_card/domain/share_card_data.dart';
+import 'package:helmove/features/share_card/presentation/share_card_page.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
 class RideDetailPage extends StatefulWidget {
@@ -67,15 +70,26 @@ class _RideDetailPageState extends State<RideDetailPage> {
     }
   }
 
+  /// Instagram'da paylaşılabilir görsel kart. İz için ham noktalar kullanılır;
+  /// detay yanıtı gelene kadar buton pasif.
+  void _openShareCard() {
+    ShareCardPage.open(
+      context,
+      load: () async => ShareCardData.fromRide(_ride),
+      fileBaseName: _ride.title,
+    );
+  }
+
   /// Sürüşü Rotalar feed'inde rota olarak paylaş.
   Future<void> _shareAsRoute() async {
+    final l10n = AppLocalizations.of(context)!;
     final route = await ShareRouteSheet.show(context, ride: _ride);
     if (!mounted || route == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Rotan paylaşıldı!'),
+        content: Text(l10n.routeSharedSuccess),
         action: SnackBarAction(
-          label: 'Gör',
+          label: l10n.viewAction,
           onPressed: () => context.push('/routes/${route.id}', extra: route),
         ),
       ),
@@ -93,8 +107,9 @@ class _RideDetailPageState extends State<RideDetailPage> {
             ride: _ride,
             loading: _loading,
             onShare: _ride.id != null ? _shareAsRoute : null,
-            // Noktalar detay yanıtıyla gelir; yüklenene kadar GPX üretilemez.
+            // Noktalar detay yanıtıyla gelir; yüklenene kadar GPX/kart üretilemez.
             onExportGpx: _ride.points.length >= 2 ? _exportGpx : null,
+            onShareCard: _ride.points.length >= 2 ? _openShareCard : null,
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -131,11 +146,13 @@ class _MapSliver extends StatelessWidget {
   final bool loading;
   final VoidCallback? onShare;
   final VoidCallback? onExportGpx;
+  final VoidCallback? onShareCard;
   const _MapSliver({
     required this.ride,
     required this.loading,
     this.onShare,
     this.onExportGpx,
+    this.onShareCard,
   });
 
   @override
@@ -154,8 +171,17 @@ class _MapSliver extends StatelessWidget {
         ),
       ),
       actions: [
+        // Instagram/dış paylaşım için görsel kart.
+        if (onShareCard != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: AppFrostedButton(
+              icon: Icons.image_outlined,
+              onTap: onShareCard!,
+            ),
+          ),
         // GPX dosyası olarak dışa aktar — aşağıdaki "paylaş" feed'e rota
-        // paylaşımıdır, ikisi farklı işlerdir.
+        // paylaşımıdır, üçü farklı işlerdir.
         if (onExportGpx != null)
           Padding(
             padding: const EdgeInsets.all(8),
@@ -209,7 +235,7 @@ class _MapPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Harita verisi yok',
+            AppLocalizations.of(context)!.noMapData,
             style: AppTextStyles.bodySmall.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -369,7 +395,7 @@ class _TitleRow extends StatelessWidget {
     final theme = Theme.of(context);
     final dateLabel = DateFormat(
       'd MMMM yyyy, HH:mm',
-      'tr_TR',
+      Localizations.localeOf(context).languageCode,
     ).format(ride.startedAt.toLocal());
 
     return Column(
@@ -399,6 +425,7 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return GridView.count(
       crossAxisCount: 2,
       crossAxisSpacing: 12,
@@ -409,28 +436,30 @@ class _StatsGrid extends StatelessWidget {
       children: [
         _StatCard(
           icon: Icons.straighten_rounded,
-          label: 'Mesafe',
+          label: l10n.distance,
           value: ride.distanceFormatted,
           color: const Color(0xFF2193b0),
         ),
         _StatCard(
           icon: Icons.timer_outlined,
-          label: 'Süre',
+          label: l10n.statDuration,
           value: ride.durationFormatted,
           color: const Color(0xFF6dd5ed),
         ),
         if (ride.avgSpeedKmh != null)
           _StatCard(
             icon: Icons.speed_rounded,
-            label: 'Ort. Hız',
-            value: '${ride.avgSpeedKmh!.toStringAsFixed(0)} km/s',
+            label: l10n.statAvgSpeed,
+            value:
+                '${ride.avgSpeedKmh!.toStringAsFixed(0)} ${l10n.speedUnitKmh}',
             color: const Color(0xFF43e97b),
           ),
         if (ride.maxSpeedKmh != null)
           _StatCard(
             icon: Icons.bolt_rounded,
-            label: 'Maks. Hız',
-            value: '${ride.maxSpeedKmh!.toStringAsFixed(0)} km/s',
+            label: l10n.statMaxSpeed,
+            value:
+                '${ride.maxSpeedKmh!.toStringAsFixed(0)} ${l10n.speedUnitKmh}',
             color: const Color(0xFFf12711),
           ),
       ],
@@ -512,7 +541,7 @@ class _PointsInfo extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            '${ride.points.length} GPS noktası kaydedildi',
+            AppLocalizations.of(context)!.gpsPointsRecorded(ride.points.length),
             style: AppTextStyles.bodyMedium.copyWith
               (color: theme.colorScheme.onSurface),
           ),
@@ -542,14 +571,17 @@ class _ErrorBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Detay yüklenemedi: $message',
+              AppLocalizations.of(context)!.detailLoadFailed(message),
               style: AppTextStyles.bodySmall.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
             ),
           ),
           if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Tekrar')),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(AppLocalizations.of(context)!.retry),
+            ),
         ],
       ),
     );

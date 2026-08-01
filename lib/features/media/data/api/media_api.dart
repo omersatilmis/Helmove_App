@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class MediaApi {
   final Dio _dio;
@@ -38,7 +39,7 @@ class MediaApi {
 
       return response.data.toString();
     } catch (e) {
-      throw Exception('Resim yüklenemedi: $e');
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -63,7 +64,7 @@ class MediaApi {
       }
       return response.data.toString();
     } catch (e) {
-      throw Exception('Ses dosyası yüklenemedi: $e');
+      throw ErrorHandler.asAppException(e);
     }
   }
 }

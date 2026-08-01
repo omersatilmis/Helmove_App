@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../models/ride_model.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class RidesApi {
   final Dio _dio;
@@ -23,7 +24,7 @@ class RidesApi {
           .toList();
       return (items: items, total: total);
     } on DioException catch (e) {
-      throw Exception('Rotalar alınamadı: ${e.response?.statusCode}');
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -32,7 +33,7 @@ class RidesApi {
       final response = await _dio.get('/api/rides/$id');
       return RideModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw Exception('Rota alınamadı: ${e.response?.statusCode}');
+      throw ErrorHandler.asAppException(e);
     }
   }
 

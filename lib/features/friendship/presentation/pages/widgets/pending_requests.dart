@@ -9,6 +9,7 @@ import '../../bloc/list/friendship_list_bloc.dart';
 import '../../bloc/list/friendship_list_event.dart';
 import '../../bloc/list/friendship_list_state.dart';
 import 'friend_status_card.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class PendingRequests extends StatefulWidget {
   const PendingRequests({super.key});
@@ -33,7 +34,7 @@ class _PendingRequestsState extends State<PendingRequests> {
         if (state is FriendshipActionSuccess) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          ).showSnackBar(SnackBar(content: Text(resolveErrorText(state.message, AppLocalizations.of(context)!))));
           context.read<FriendshipListBloc>().add(LoadPendingRequestsEvent());
         } else if (state is FriendshipActionFailure) {
           final mappedMessage = FriendshipErrorMapper.mapForUi(

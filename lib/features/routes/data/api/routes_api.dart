@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../models/route_comment_model.dart';
 import '../models/shared_route_model.dart';
+import 'package:helmove/core/error/app_exceptions.dart';
 
 /// Paylaşılan rotalar REST uçları. Sözleşme: docs/backend_shared_routes_spec.md
 class RoutesApi {
@@ -16,6 +17,7 @@ class RoutesApi {
     String? query,
     double? minKm,
     double? maxKm,
+    String? scope,
   }) async {
     try {
       final response = await _dio.get(
@@ -27,6 +29,7 @@ class RoutesApi {
           if (query != null && query.isNotEmpty) 'q': query,
           if (minKm != null) 'minKm': minKm,
           if (maxKm != null) 'maxKm': maxKm,
+          if (scope != null) 'scope': scope,
         },
       );
       return _parsePage(response.data);
@@ -39,11 +42,17 @@ class RoutesApi {
     required double lat,
     required double lng,
     double radiusKm = 100,
+    String? scope,
   }) async {
     try {
       final response = await _dio.get(
         '/api/routes/nearby',
-        queryParameters: {'lat': lat, 'lng': lng, 'radiusKm': radiusKm},
+        queryParameters: {
+          'lat': lat,
+          'lng': lng,
+          'radiusKm': radiusKm,
+          if (scope != null) 'scope': scope,
+        },
       );
       return _parsePage(response.data).items;
     } on DioException catch (e) {
@@ -88,7 +97,8 @@ class RoutesApi {
       return SharedRouteModel.fromJson(_unwrapData(response.data));
     } on DioException catch (e) {
       if (e.response?.statusCode == 409) {
-        throw Exception('Bu sürüş zaten rota olarak paylaşılmış.');
+        // Metin UI'da (l10n.errAlreadyExists) üretilir.
+        throw const ConflictException();
       }
       throw Exception(_parseErrorMessage(e));
     }
@@ -174,7 +184,8 @@ class RoutesApi {
         return (items: <RouteCommentModel>[], total: 0);
       }
       if (body['success'] == false) {
-        throw Exception(body['message'] ?? 'Yorumlar yüklenemedi');
+        // Sunucu metni yoksa UI genel hata metnine düşer.
+        throw ServerException(body['message']?.toString() ?? '');
       }
       final data = body['data'];
       List<dynamic> rawItems;
@@ -231,7 +242,7 @@ class RoutesApi {
       if (data is Map) return Map<String, dynamic>.from(data);
       return body; // zarfsız yanıt
     }
-    throw Exception('Beklenmeyen sunucu yanıtı');
+    throw const ServerException();
   }
 
   /// `{success, data: {total, items[]}}` veya `{success, data: [...]}`.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/features/map/domain/entities/location_entity.dart';
 import 'package:helmove/features/map/domain/usecases/search_location_suggestions_usecase.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Grup sürüşü başlangıç noktası seçici.
 ///
@@ -99,7 +100,7 @@ class _StartLocationPickerPageState extends State<StartLocationPickerPage> {
           textInputAction: TextInputAction.search,
           style: theme.textTheme.bodyLarge,
           decoration: InputDecoration(
-            hintText: 'Başlangıç noktasını yazın',
+            hintText: AppLocalizations.of(context)!.typeStartPointHint,
             hintStyle: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -138,11 +139,11 @@ class _StartLocationPickerPageState extends State<StartLocationPickerPage> {
       return _centerHint(
         theme,
         Icons.my_location_outlined,
-        'Başlangıç noktasını aramak için yazmaya başlayın',
+        AppLocalizations.of(context)!.startSearchPrompt,
       );
     }
     if (!_loading && _results.isEmpty) {
-      return _centerHint(theme, Icons.search_off_rounded, 'Sonuç bulunamadı');
+      return _centerHint(theme, Icons.search_off_rounded, AppLocalizations.of(context)!.noResultsFound);
     }
     return ListView.builder(
       padding: EdgeInsets.zero,

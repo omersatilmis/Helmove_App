@@ -14,6 +14,8 @@ import '../dto/session_dto.dart';
 import '../dto/send_register_otp_request_dto.dart';
 import '../dto/confirm_register_request_dto.dart';
 import '../../../../core/utils/app_logger.dart';
+import 'package:helmove/core/error/app_exceptions.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class AuthApi {
   final Dio _dio;
@@ -42,15 +44,12 @@ class AuthApi {
       AppLogger.error("Message: ${e.message}");
       AppLogger.error("======== LOGIN END ========");
 
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Giriş işlemi başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
       AppLogger.error("======== LOGIN UNEXPECTED ERROR ========");
       AppLogger.error("Error: $e");
       AppLogger.error("======== LOGIN END ========");
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -70,12 +69,9 @@ class AuthApi {
         final response = await _dio.post(AuthEndpoints.appleLogin, data: body);
         return LoginResponseDto.fromJson(response.data);
       } on DioException catch (e) {
-        final errorMessage =
-            _parseErrorMessage(e.response?.data) ??
-            'Apple giriş başarısız: ${e.response?.statusCode}';
-        throw Exception(errorMessage);
+        ErrorHandler.handleApiError(e);
       } catch (e) {
-        throw Exception("Beklenmedik bir hata oluştu: $e");
+        throw ErrorHandler.asAppException(e);
       }
     }
 
@@ -88,12 +84,9 @@ class AuthApi {
         );
         return LoginResponseDto.fromJson(response.data);
       } on DioException catch (e) {
-        final errorMessage =
-            _parseErrorMessage(e.response?.data) ??
-            'Google giriş başarısız: ${e.response?.statusCode}';
-        throw Exception(errorMessage);
+        ErrorHandler.handleApiError(e);
       } catch (e) {
-        throw Exception("Beklenmedik bir hata oluştu: $e");
+        throw ErrorHandler.asAppException(e);
       }
     }
 
@@ -112,17 +105,15 @@ class AuthApi {
           notFoundError = e;
           continue;
         }
-        final errorMessage =
-            _parseErrorMessage(e.response?.data) ??
-            'Sosyal giriş başarısız: ${e.response?.statusCode}';
-        throw Exception(errorMessage);
+        ErrorHandler.handleApiError(e);
       } catch (e) {
-        throw Exception("Beklenmedik bir hata oluştu: $e");
+        throw ErrorHandler.asAppException(e);
       }
     }
 
     final statusCode = notFoundError?.response?.statusCode;
-    throw Exception('Sosyal giriş endpointi bulunamadı: $statusCode');
+    // Metin UI'da hata kodundan üretilir; status kod tanılama için taşınır.
+    throw ServerException('', statusCode);
   }
 
   Future<RegisterResponseDto> register(RegisterRequestDto request) async {
@@ -146,16 +137,13 @@ class AuthApi {
       AppLogger.error("Response Data: ${e.response?.data}");
       AppLogger.error("====================================");
 
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Kayıt işlemi başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
       // 🔍 Debug: Beklenmedik hataları logla
       AppLogger.error("======== REGISTER UNEXPECTED ERROR ========");
       AppLogger.error("Error: $e");
       AppLogger.error("===========================================");
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -164,12 +152,9 @@ class AuthApi {
     try {
       await _dio.post(AuthEndpoints.forgotPassword, data: request.toJson());
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Şifre sıfırlama isteği başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -183,12 +168,9 @@ class AuthApi {
         data: request.toJson(),
       );
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Şifre sıfırlama onayı başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -197,12 +179,9 @@ class AuthApi {
     try {
       await _dio.post(AuthEndpoints.resetPassword, data: request.toJson());
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Şifre değiştirme başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -215,12 +194,9 @@ class AuthApi {
       );
       return LoginResponseDto.fromJson(response.data);
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Token yenileme başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -229,12 +205,9 @@ class AuthApi {
     try {
       await _dio.post(AuthEndpoints.revokeToken, data: request.toJson());
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Token iptal etme başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -256,12 +229,9 @@ class AuthApi {
 
       return [];
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Oturumları getirme başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -271,12 +241,9 @@ class AuthApi {
       final response = await _dio.post(AuthEndpoints.refreshCurrentUser);
       return LoginResponseDto.fromJson(response.data);
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Kullanıcı yenileme başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -285,12 +252,9 @@ class AuthApi {
     try {
       await _dio.post(AuthEndpoints.sendRegisterOtp, data: request.toJson());
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'OTP gönderilemedi: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -299,12 +263,9 @@ class AuthApi {
     try {
       await _dio.post(AuthEndpoints.confirmRegister, data: request.toJson());
     } on DioException catch (e) {
-      final errorMessage =
-          _parseErrorMessage(e.response?.data) ??
-          'Doğrulama başarısız: ${e.response?.statusCode}';
-      throw Exception(errorMessage);
+      ErrorHandler.handleApiError(e);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -317,35 +278,4 @@ class AuthApi {
     }
   }
 
-  /// Hata mesajını response body'den güvenli bir şekilde çıkarır
-  String? _parseErrorMessage(dynamic data) {
-    if (data == null) return null;
-
-    if (data is Map<String, dynamic>) {
-      return data['message'] ??
-          data['detail'] ??
-          data['error'] ??
-          data['description'];
-    }
-
-    if (data is String) {
-      return data;
-    }
-
-    if (data is List) {
-      // Eğer liste ise (örn: validasyon hataları), ilk elemanı string olarak döndür
-      if (data.isNotEmpty) {
-        final firstItem = data.first;
-        if (firstItem is Map) {
-          return firstItem['description'] ??
-              firstItem['message'] ??
-              firstItem['error'] ??
-              firstItem.toString();
-        }
-        return firstItem.toString();
-      }
-    }
-
-    return data.toString();
-  }
 }

@@ -133,11 +133,20 @@ class _NotificationsViewState extends State<_NotificationsView> {
         ),
         body: BlocConsumer<NotificationsBloc, NotificationsState>(
           listener: (context, state) {
-            if (state.status == NotificationsStatus.failure &&
-                state.errorMessage != null) {
+            if (state.status == NotificationsStatus.failure) {
+              final l10n = AppLocalizations.of(context)!;
+              final message = switch (state.feedback) {
+                NotificationsFeedback.loadFailed =>
+                  l10n.notificationsLoadFailed,
+                NotificationsFeedback.deleteFailed =>
+                  l10n.notificationDeleteFailed,
+                NotificationsFeedback.unexpected => l10n.unexpectedError,
+                null => state.errorMessage,
+              };
+              if (message == null) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(state.errorMessage!),
+                  content: Text(message),
                   backgroundColor: Colors.red,
                 ),
               );
@@ -505,7 +514,9 @@ class _NotificationGroupTile extends StatelessWidget {
     }
     _deleteGroup(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Arkadaşlık isteği kabul edildi')),
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.friendRequestAccepted),
+      ),
     );
   }
 
@@ -518,7 +529,9 @@ class _NotificationGroupTile extends StatelessWidget {
     }
     _deleteGroup(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Arkadaşlık isteği reddedildi')),
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.friendRequestRejected),
+      ),
     );
   }
 
@@ -541,7 +554,7 @@ class _NotificationGroupTile extends StatelessWidget {
 
   String _displayText(AppLocalizations l10n) {
     if (group.count > 1 && group.actorUsername != null) {
-      return '${group.actorUsername} ve ${group.count - 1} kişi daha';
+      return l10n.actorAndOthers(group.actorUsername!, group.count - 1);
     }
     return group.latestTitle;
   }
@@ -649,7 +662,9 @@ class _NotificationGroupTile extends StatelessWidget {
                                   ),
                                 ),
                                 TextSpan(
-                                  text: 've ${group.count - 1} kişi daha',
+                                  text: AppLocalizations.of(
+                                    context,
+                                  )!.andOthersCount(group.count - 1),
                                   style: TextStyle(
                                     color: isDark ? Colors.white70 : Colors.black54,
                                   ),

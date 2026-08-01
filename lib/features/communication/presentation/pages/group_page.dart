@@ -13,9 +13,15 @@ import 'group_page/sections/group_footer_section.dart';
 import 'group_page/sections/group_header_section.dart';
 import 'group_page/sections/group_lifecycle_section.dart';
 import 'group_page/sections/group_participants_section.dart';
+import 'group_page/sections/group_route_section.dart';
 import 'group_page/sections/join_requests_section.dart';
 import 'group_page/sections/voice_control_bar.dart';
 import '../../../../core/services/connectivity_watcher_service.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/error/app_error_code_l10n.dart';
+import '../../../../core/error/error_handler.dart';
+import '../../../group_ride/data/api/group_ride_route_api.dart';
+import '../../../map/presentation/models/route_plan_result.dart';
 
 // --- BACKEND BLOC & ENTITY İMPORTLARI ---
 import '../../../voice_session/domain/entities/voice_session_entity.dart';
@@ -24,21 +30,23 @@ import '../../../voice_session/presentation/bloc/voice_session_bloc.dart';
 import '../../../voice_session/presentation/bloc/voice_session_event.dart';
 import '../../../voice_session/presentation/bloc/voice_session_state.dart';
 import '../../../group_ride/domain/entities/group_ride_entity.dart';
+import '../../../group_ride/domain/entities/group_ride_status.dart';
 import '../../../group_ride/presentation/bloc/group_ride_bloc.dart';
 import '../../../group_ride/presentation/bloc/group_ride_event.dart';
 import '../../../group_ride/presentation/bloc/group_ride_state.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
 
 import 'package:helmove/core/utils/map_route_preload_notifier.dart';
-import 'package:helmove/core/utils/polyline_codec.dart';
 import 'package:helmove/core/utils/route_geometry.dart';
 import 'package:helmove/features/communication/presentation/models/invite_args.dart';
 import 'package:helmove/features/group_ride/presentation/models/group_ride_args.dart';
+import 'package:helmove/features/group_ride/presentation/pages/ride_route_preview_page.dart';
 import 'package:helmove/features/map/domain/entities/location_entity.dart';
 import 'package:helmove/features/map/presentation/models/route_planner_args.dart';
 import '../../../../core/navigation/base_navigation_args.dart';
 import '../../../../core/mixins/navigation_guard_mixin.dart';
 import '../../../attendance_management/domain/entities/group_role.dart';
+import 'package:helmove/features/voice_session/presentation/voice_session_message_l10n.dart';
 
 class GroupPage extends StatefulWidget {
   final GroupRideArgs data;
@@ -61,6 +69,9 @@ class _GroupPageState extends State<GroupPage>
   int? _resolvedRideId;
   bool _isLoadingSession = false;
   bool _isLoadingRide = false;
+
+  /// Rota planlayıcıdan dönen plan sunucuya yazılıyor mu.
+  bool _isSavingRoute = false;
   bool _isResolvingRideId = false;
   StreamSubscription<ConnectionStatus>? _connectivityWatcherSub;
   Timer? _refreshCooldownTimer;
@@ -186,29 +197,66 @@ class _GroupPageState extends State<GroupPage>
     );
   }
 
-  /// Grup rotasını harita sekmesine ROUTING STATE olarak taşır — böylece
-  /// haritada yalnızca dekoratif bir çizgi değil, üzerinden navigasyon
-  /// başlatılabilen gerçek bir rota oluşur ("Başlat" butonu görünür).
+  /// Canlı konum + ortak rota katmanını turun durumuna göre aç/kapat.
   ///
-  /// Köprü `mapRoutePreloadNotifier`; Rotalarım → "Haritada Aç" ile aynı
-  /// desen (planlama moduna girmez, bkz. my_routes_page.dart).
-  void _openRideOnMap() {
+  /// Katman eskiden grup sayfası açılır açılmaz koşulsuz başlatılıyordu; bu
+  /// yüzden sürüş günler sonra olsa bile harita sekmesinde ortak rota çizili
+  /// kalıyordu (bkz. MapPage._renderSharedRoute → `_liveRide.isActive`).
+  /// Canlı katman yalnızca tur fiilen sürerken (InProgress) anlamlı.
+  void _syncLiveRideLayer(GroupRideEntity ride) {
+    final liveRide = di.sl<LiveRideController>();
+    final isLive = parseGroupRideStatus(ride.status).isLive;
+
+    if (isLive) {
+      unawaited(liveRide.start(ride.id, organizerId: ride.adminId));
+    } else if (liveRide.activeRideId == ride.id) {
+      // Tur bitti/iptal edildi/ertelendi → katmanı kapat, harita temizlensin.
+      unawaited(liveRide.stop());
+    }
+  }
+
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Turun rotasını salt-okunur önizleme sayfasında açar.
+  ///
+  /// Rota artık doğrudan harita sekmesine yazılmıyor: sürüş günlerce sonra
+  /// olsa bile harita sekmesinde asılı kalıyordu. Rota turun kendi ekranından
+  /// incelenir; haritaya ancak önizlemedeki "Navigasyonu Başlat" ile ve geçici
+  /// olarak taşınır (bkz. app_router `route-preview`).
+  void _openRoutePreview() {
     final ride = _rideDetails;
     if (ride == null) {
-      // Detay henüz gelmedi — en azından haritayı aç (eski davranış).
-      context.go('/map');
+      _showSnackBar(AppLocalizations.of(context)!.rideInfoNotLoaded);
       return;
     }
 
-    // Kayıtlı güzergâhı koru: geometriden şekil-koruyan ara noktalar örnekle
-    // ki Directions organizatörün planladığı yoldan sapmasın.
-    var corridor = const <Point>[];
-    final geometry = ride.routeGeometry;
-    if (geometry != null && geometry.isNotEmpty) {
-      final decoded = PolylineCodec.decode(geometry);
-      if (decoded.length > 2) {
-        corridor = RouteGeometry.corridorFrom(decoded);
-      }
+    context.push(
+      '/communication/route-preview',
+      extra: RideRoutePreviewArgs(
+        title: ride.title,
+        startLabel: ride.startLocation,
+        endLabel: ride.endLocation,
+        startLat: ride.startLatitude,
+        startLng: ride.startLongitude,
+        endLat: ride.endLatitude,
+        endLng: ride.endLongitude,
+        geometry: ride.routeGeometry,
+        distanceMeters: ride.routeDistanceMeters,
+        durationSeconds: ride.routeDurationSeconds,
+      ),
+    );
+  }
+
+  /// Rotayı doğrudan harita sekmesine taşır ve navigasyona hazırlar.
+  /// Önizlemeyi atlamak isteyenler için kart üzerindeki kısayol.
+  void _startRouteNavigation() {
+    final ride = _rideDetails;
+    if (ride == null) {
+      _showSnackBar(AppLocalizations.of(context)!.rideInfoNotLoaded);
+      return;
     }
 
     mapRoutePreloadNotifier.value = RoutePlannerArgs(
@@ -224,7 +272,10 @@ class _GroupPageState extends State<GroupPage>
         ),
         label: ride.endLocation,
       ),
-      corridor: corridor,
+      // Kayıtlı güzergâhı koru: geometriden şekil-koruyan ara noktalar örnekle
+      // ki Directions organizatörün planladığı yoldan sapmasın.
+      corridor: RouteGeometry.corridorFromEncoded(ride.routeGeometry),
+      label: ride.title,
     );
     context.go('/map');
   }
@@ -347,7 +398,7 @@ class _GroupPageState extends State<GroupPage>
     context.read<VoiceSessionBloc>().add(
       RejectVoiceSessionInviteEvent(sessionId),
     );
-    _exitGroupPage(message: 'Davet reddedildi');
+    _exitGroupPage(message: AppLocalizations.of(context)!.inviteRejected);
   }
 
   void _kickUser(int targetUserId, String userName) {
@@ -458,6 +509,86 @@ class _GroupPageState extends State<GroupPage>
     });
   }
 
+  /// Rotasız oluşturulmuş tura rota ekler (organizatör).
+  ///
+  /// Rota planlayıcı tur oluşturma akışındakiyle aynı; dönen planı yalnızca
+  /// rota alanlarına dokunan `/route` ucuna yazar (tam güncelleme ucu başlık ve
+  /// tarih gibi alanları ezdiği için oradan yapılmaz).
+  Future<void> _createRouteForRide() async {
+    final rideId = _effectiveRideId;
+    if (rideId <= 0 || _isSavingRoute) return;
+
+    final plan = await context.push<RoutePlanResult>(
+      '/communication/route-planner',
+    );
+    if (plan == null || !mounted) return;
+
+    setState(() => _isSavingRoute = true);
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      // GroupRideRouteApi deferred kayıtta; sayfa açılışındaki
+      // ensureCommunicationRuntimeStarted çağrısı unawaited olduğu için
+      // burada hazır olduğundan emin oluyoruz.
+      await di.initDeferredFeatures();
+      await sl<GroupRideRouteApi>().setRoute(rideId, plan);
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(l10n.routeSaved)));
+      // Kart yeni rotayla çizilsin diye detayları tazele.
+      context.read<GroupRideBloc>().add(
+        LoadGroupRideDetailsEvent(rideId, force: true),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final exception = ErrorHandler.asAppException(e);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            exception.message.isNotEmpty
+                ? exception.message
+                : exception.code.text(l10n),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingRoute = false);
+    }
+  }
+
+  /// Grup sohbetine giriş.
+  ///
+  /// Sesli interkom Plus'a özel; sohbet herkese açık — free kullanıcı grup
+  /// sürüşünde iletişimsiz kalmasın diye. Sürüş öncesi organizasyon içindir.
+  Widget _buildChatButton(ColorScheme colorScheme, AppLocalizations l10n) {
+    final rideId = _effectiveRideId;
+    if (rideId <= 0) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => context.push(
+            '/communication/group-chat',
+            extra: {'rideId': rideId, 'title': widget.data.groupName},
+          ),
+          icon: const Icon(Icons.forum_outlined, size: 20),
+          label: Text(l10n.groupChatOpen),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colorScheme.onSurface,
+            side: BorderSide(color: colorScheme.outlineVariant),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInviteBanner(ColorScheme colorScheme) {
     return Container(
       width: double.infinity,
@@ -478,7 +609,7 @@ class _GroupPageState extends State<GroupPage>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Bu grup sürüşüne davet edildin',
+                  AppLocalizations.of(context)!.invitedToGroupRide,
                   style: TextStyle(
                     color: colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.w600,
@@ -494,7 +625,7 @@ class _GroupPageState extends State<GroupPage>
                 child: FilledButton.icon(
                   onPressed: _acceptInvite,
                   icon: const Icon(Icons.check_rounded),
-                  label: const Text('Kabul Et'),
+                  label: Text(AppLocalizations.of(context)!.acceptAction),
                 ),
               ),
               const SizedBox(width: 12),
@@ -502,7 +633,7 @@ class _GroupPageState extends State<GroupPage>
                 child: OutlinedButton.icon(
                   onPressed: _rejectInvite,
                   icon: const Icon(Icons.close_rounded),
-                  label: const Text('Reddet'),
+                  label: Text(AppLocalizations.of(context)!.reject),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colorScheme.error,
                     side: BorderSide(color: colorScheme.error),
@@ -584,9 +715,9 @@ class _GroupPageState extends State<GroupPage>
                 setState(() => _isLoadingSession = false);
               }
 
-              if (state.status == VoiceSessionStatus.error &&
-                  state.message != null) {
-                final errorMessage = state.message!.trim();
+              if (state.status == VoiceSessionStatus.error) {
+                final errorMessage =
+                    state.messageText(l10n)?.trim() ?? '';
                 if (errorMessage.isNotEmpty &&
                     _lastVoiceErrorMessage != errorMessage) {
                   _lastVoiceErrorMessage = errorMessage;
@@ -606,10 +737,9 @@ class _GroupPageState extends State<GroupPage>
                 _exitGroupPage();
               }
 
-              if (state.message != null &&
-                  state.status != VoiceSessionStatus.error &&
+              if (state.status != VoiceSessionStatus.error &&
                   state.status != VoiceSessionStatus.loading) {
-                final infoMessage = state.message!.trim();
+                final infoMessage = state.messageText(l10n)?.trim() ?? '';
                 final shouldShowInfoMessage =
                     infoMessage.isNotEmpty &&
                     _lastVoiceInfoMessage != infoMessage;
@@ -668,11 +798,7 @@ class _GroupPageState extends State<GroupPage>
                     !_isLoadingSession) {
                   _loadSessionDetails();
                 }
-                // Canlı konum + ortak rota katmanını aktif et.
-                di.sl<LiveRideController>().start(
-                  state.ride.id,
-                  organizerId: state.ride.adminId,
-                );
+                _syncLiveRideLayer(state.ride);
               } else if (state is GroupRideDeleted) {
                 final rideId = _effectiveRideId;
                 if (state.rideId == null || state.rideId == rideId) {
@@ -708,9 +834,18 @@ class _GroupPageState extends State<GroupPage>
                 }
               } else if (state is GroupRideStatusChanged) {
                 if (!_didNavigateAway) {
+                  final message = switch (state.action) {
+                    GroupRideStatusAction.started => l10n.rideStartedMessage,
+                    GroupRideStatusAction.completed =>
+                      l10n.rideCompletedMessage,
+                    GroupRideStatusAction.cancelled =>
+                      l10n.rideCancelledMessage,
+                    GroupRideStatusAction.postponed =>
+                      l10n.ridePostponedMessage,
+                  };
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(state.message),
+                      content: Text(message),
                       backgroundColor: Colors.green,
                     ),
                   );
@@ -817,22 +952,19 @@ class _GroupPageState extends State<GroupPage>
                                     );
                                   },
                                 ),
-                                if (_effectiveRideId > 0) ...[
-                                  const SizedBox(height: 16),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: FilledButton.icon(
-                                      onPressed: _openRideOnMap,
-                                      icon: const Icon(Icons.map_rounded),
-                                      label: const Text('Haritada Göster'),
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                      ),
-                                    ),
+                                if (_effectiveRideId > 0)
+                                  GroupRouteSection(
+                                    rideDetails: _rideDetails,
+                                    onPreview: _openRoutePreview,
+                                    onNavigate: _startRouteNavigation,
+                                    // Rota ekleme yalnızca organizatörde;
+                                    // rotasız oluşturulan turun rotayı
+                                    // ekleyebileceği tek yer burası.
+                                    onCreateRoute: _isRideOrganizer(currentUserId)
+                                        ? _createRouteForRide
+                                        : null,
+                                    isSavingRoute: _isSavingRoute,
                                   ),
-                                ],
                               ],
                             ),
                           ),
@@ -860,6 +992,10 @@ class _GroupPageState extends State<GroupPage>
                       ],
                     ),
                   ),
+                  // Grup sohbeti — sesli interkomun ücretsiz muadili, sürüş
+                  // öncesi organizasyon için. Ses barının hemen üstünde ki
+                  // ikisinin ilişkisi görünür olsun.
+                  _buildChatButton(colorScheme, l10n),
                   // [ODA MODEL] Ses kontrol barı — her zaman erişilebilir.
                   BlocBuilder<VoiceSessionBloc, VoiceSessionState>(
                     buildWhen: (previous, current) =>

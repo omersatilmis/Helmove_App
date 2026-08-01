@@ -7,6 +7,7 @@ import '../../domain/repositories/group_ride_repository.dart';
 import '../datasources/group_ride_remote_data_source.dart';
 import '../dto/create_group_ride_request_dto.dart';
 import '../models/group_ride_model.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class GroupRideRepositoryImpl implements GroupRideRepository {
   final GroupRideRemoteDataSource remoteDataSource;
@@ -21,7 +22,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       final result = await remoteDataSource.createGroupRide(request);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -31,7 +32,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       final result = await remoteDataSource.getActiveGroupRides();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -41,7 +42,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       final result = await remoteDataSource.getGroupRideById(rideId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -55,7 +56,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       final result = await remoteDataSource.updateGroupRide(rideId, model);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -65,7 +66,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       final result = await remoteDataSource.deleteGroupRide(rideId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -95,7 +96,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -113,7 +114,7 @@ class GroupRideRepositoryImpl implements GroupRideRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 

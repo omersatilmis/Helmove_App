@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart' as share_plus;
+import 'package:helmove/features/map/presentation/location_label_l10n.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
 import 'package:helmove/core/theme/text_styles.dart';
@@ -135,6 +136,7 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
 
     final theme = Theme.of(context);
     final lineColor = colorScheme.outlineVariant;
+    final l10n = AppLocalizations.of(context)!;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -191,7 +193,8 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
                         children: [
                           Expanded(
                             child: Text(
-                              start?.label ?? 'Mevcut Konumunuz',
+                              start?.label.displayLabel(l10n) ??
+                                  l10n.yourCurrentLocation,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurface,
                                 fontWeight: FontWeight.w500,
@@ -217,7 +220,7 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
                       horizontal: 4,
                     ),
                     child: Text(
-                      end.label,
+                      end.label.displayLabel(l10n),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
@@ -1028,7 +1031,9 @@ class _MapBottomSheetRouteState extends State<MapBottomSheetRoute> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  point.label,
+                                  point.label.displayLabel(
+                                    AppLocalizations.of(context)!,
+                                  ),
                                   style: AppTextStyles.bodyMedium.copyWith(
                                     color: colorScheme.onSurface,
                                     fontWeight: isFirst || isLast

@@ -81,6 +81,17 @@ class DeleteMessageEvent extends ChatEvent {
   List<Object> get props => [messageId];
 }
 
+/// Sohbeti yalnızca bu kullanıcının görünümünden temizler (clear-for-me).
+/// Karşı taraf etkilenmez; bkz. [ClearConversationUseCase].
+class ClearConversationEvent extends ChatEvent {
+  final int otherUserId;
+
+  const ClearConversationEvent(this.otherUserId);
+
+  @override
+  List<Object> get props => [otherUserId];
+}
+
 class MarkAsRead extends ChatEvent {
   final int otherUserId;
 

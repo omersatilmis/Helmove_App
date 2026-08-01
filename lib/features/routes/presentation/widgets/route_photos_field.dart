@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/features/media/data/api/media_api.dart';
 
@@ -88,7 +89,9 @@ class _RoutePhotosFieldState extends State<RoutePhotosField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Fotoğraflar (${_photos.length}/${widget.maxPhotos})',
+          AppLocalizations.of(
+            context,
+          )!.photosCounter(_photos.length, widget.maxPhotos),
           style: AppTextStyles.bodySmall.copyWith(
             color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w700,

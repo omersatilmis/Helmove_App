@@ -7,6 +7,7 @@ import '../../domain/entities/friendship_entity.dart';
 import '../../domain/entities/friendship_status.dart';
 import '../../domain/repositories/friendship_repository.dart';
 import '../datasources/friendship_remote_datasource.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class FriendshipRepositoryImpl implements FriendshipRepository {
   final FriendshipRemoteDataSource remoteDataSource;
@@ -49,7 +50,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _cacheTime[cacheKey] = DateTime.now();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString())); // Assuming ServerFailure exists
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e))); // Assuming ServerFailure exists
     }
   }
 
@@ -68,7 +69,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateCache('stats');
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -81,7 +82,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateAllCaches(); // Accepting usually changes friend list, pending, stats
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -95,7 +96,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateCache('stats');
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -123,7 +124,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateAllCaches();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -134,7 +135,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateAllCaches();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -147,7 +148,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       _invalidateAllCaches(); // Safe bet
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -192,7 +193,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       final result = await remoteDataSource.getMutualFriends(targetUserId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -204,7 +205,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       final result = await remoteDataSource.searchFriends(query);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -214,7 +215,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       final result = await remoteDataSource.checkAreFriends(targetUserId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -226,7 +227,7 @@ class FriendshipRepositoryImpl implements FriendshipRepository {
       final result = await remoteDataSource.getFriendshipStatus(targetUserId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 

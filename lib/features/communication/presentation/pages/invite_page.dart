@@ -43,6 +43,7 @@ import '../widgets/invite_rider_card.dart';
 import '../../../../core/navigation/base_navigation_args.dart';
 import '../../../../core/mixins/navigation_guard_mixin.dart';
 import '../models/invite_args.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class InvitePage extends StatefulWidget {
   final InviteArgs args;
@@ -156,7 +157,7 @@ class _InviteViewState extends State<_InviteView> {
               context.pop();
             } else if (state.status == VoiceSessionStatus.error) {
               final mappedMessage = FriendshipErrorMapper.mapForUi(
-                rawMessage: state.message ?? l10n.unknownError,
+                rawMessage: errorTextOr(state.message, l10n.unknownError),
                 l10n: l10n,
                 fallback: l10n.unknownError,
               );
@@ -210,7 +211,7 @@ class _InviteViewState extends State<_InviteView> {
             } else if (state is GroupRideSuccess) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(state.message),
+                  content: Text(resolveErrorText(state.message, AppLocalizations.of(context)!)),
                   backgroundColor: Colors.orange,
                 ),
               );

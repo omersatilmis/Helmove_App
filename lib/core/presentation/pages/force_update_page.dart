@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/di/injection_container.dart';
 import '../../services/version_service.dart';
 import '../../theme/text_styles.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class ForceUpdatePage extends StatelessWidget {
   const ForceUpdatePage({super.key});
@@ -68,7 +69,7 @@ class ForceUpdatePage extends StatelessWidget {
 
                   // Text Section
                   Text(
-                    "Kaskını Temizle!",
+                    AppLocalizations.of(context)!.forceUpdateTitle,
                     style: AppTextStyles.h2.copyWith(
                       color: colorScheme.onSurface,
                       fontWeight: FontWeight.bold,
@@ -77,7 +78,7 @@ class ForceUpdatePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    "Sürüş kalitesini ve güvenliğini artırmak için yeni bir güncelleme geldi. Devam etmek için uygulamayı güncellemen gerekiyor.",
+                    AppLocalizations.of(context)!.forceUpdateMessage,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       height: 1.5,
@@ -106,7 +107,7 @@ class ForceUpdatePage extends StatelessWidget {
                             ),
                           ),
                       child: Text(
-                        "Şimdi Güncelle",
+                        AppLocalizations.of(context)!.updateNow,
                         style: AppTextStyles.medium.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -119,7 +120,7 @@ class ForceUpdatePage extends StatelessWidget {
 
                   // Secondary Text
                   Text(
-                    "Güncelleme yapmadan sürüşe devam edemezsin.",
+                    AppLocalizations.of(context)!.cannotContinueWithoutUpdate,
                     style: AppTextStyles.bodySmall.copyWith(
                       color: colorScheme.onSurfaceVariant.withValues(
                         alpha: 0.5,

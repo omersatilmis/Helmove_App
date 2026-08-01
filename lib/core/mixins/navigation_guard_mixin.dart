@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../navigation/base_navigation_args.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Mixin to enforce navigation argument validation and security policies.
 /// Usage:
@@ -21,8 +22,14 @@ mixin NavigationGuardMixin<T extends StatefulWidget> on State<T> {
   void _validateArgs() {
     final arguments = args;
     if (arguments == null || !arguments.isValid) {
-      final reason =
-          arguments?.errorMessage ?? 'Eksik veya geçersiz parametreler.';
+      final l10n = AppLocalizations.of(context)!;
+      final reason = switch (arguments?.error) {
+        NavigationArgsError.invalidGroupOrSessionId => l10n.invalidGroupId,
+        NavigationArgsError.invalidInviteInfo => l10n.invalidInviteInfo,
+        NavigationArgsError.invalidRideOrSessionId =>
+          l10n.invalidRideOrSessionId,
+        null => l10n.invalidOrMissingParams,
+      };
       _handleInvalidNavigation(reason);
     }
   }
@@ -55,7 +62,11 @@ mixin NavigationGuardMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// Manually trigger a security exit (e.g. from BlocListener)
-  void forceExitPage({String message = 'Oturum sonlandırıldı.'}) {
-    _handleInvalidNavigation(message);
+  /// Manuel güvenlik çıkışı. [message] verilmezse çevrilmiş varsayılan
+  /// kullanılır.
+  void forceExitPage({String? message}) {
+    _handleInvalidNavigation(
+      message ?? AppLocalizations.of(context)!.sessionTerminatedShort,
+    );
   }
 }

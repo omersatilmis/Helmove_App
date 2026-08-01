@@ -143,6 +143,9 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
+    // await'lerden önce yakalanır; sonrasında context'ten okunamaz.
+    final l10n = AppLocalizations.of(context)!;
+
     try {
       final googleSignIn = GoogleSignIn(
       serverClientId:
@@ -154,7 +157,7 @@ class _LoginPageState extends State<LoginPage> {
 
       final googleAuth = await account.authentication;
       final idToken = googleAuth.idToken;
-      if (idToken == null) throw Exception('Google ID token alınamadı');
+      if (idToken == null) throw Exception(l10n.googleIdTokenMissing);
 
       final success = await authProvider.socialSignIn(
         provider: 'google',
@@ -188,6 +191,9 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
+    // await'lerden önce yakalanır; sonrasında context'ten okunamaz.
+    final l10n = AppLocalizations.of(context)!;
+
     try {
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: [
@@ -197,7 +203,9 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       final identityToken = credential.identityToken;
-      if (identityToken == null) throw Exception('Apple identity token alınamadı');
+      if (identityToken == null) {
+        throw Exception(l10n.appleIdentityTokenMissing);
+      }
 
       final nameParts = [credential.givenName, credential.familyName]
           .where((s) => s != null && s.isNotEmpty)

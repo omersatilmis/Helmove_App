@@ -126,7 +126,7 @@ class RideDetailBloc extends Bloc<RideDetailEvent, RideDetailState> {
         emit(
           state.copyWith(
             actionInProgress: false,
-            feedbackMessage: 'Katılma isteğin gönderildi.',
+            feedback: RideDetailFeedback.joinRequestSent,
             feedbackIsError: false,
             feedbackSeq: _nextSeq,
           ),
@@ -158,7 +158,7 @@ class RideDetailBloc extends Bloc<RideDetailEvent, RideDetailState> {
         emit(
           state.copyWith(
             actionInProgress: false,
-            feedbackMessage: 'Turdan ayrıldın.',
+            feedback: RideDetailFeedback.leftRide,
             feedbackIsError: false,
             feedbackSeq: _nextSeq,
           ),
@@ -190,7 +190,7 @@ class RideDetailBloc extends Bloc<RideDetailEvent, RideDetailState> {
         emit(
           state.copyWith(
             actionInProgress: false,
-            feedbackMessage: 'Katılımcı onaylandı.',
+            feedback: RideDetailFeedback.participantApproved,
             feedbackIsError: false,
             feedbackSeq: _nextSeq,
           ),
@@ -222,7 +222,7 @@ class RideDetailBloc extends Bloc<RideDetailEvent, RideDetailState> {
         emit(
           state.copyWith(
             actionInProgress: false,
-            feedbackMessage: 'Katılımcı reddedildi.',
+            feedback: RideDetailFeedback.participantRejected,
             feedbackIsError: false,
             feedbackSeq: _nextSeq,
           ),

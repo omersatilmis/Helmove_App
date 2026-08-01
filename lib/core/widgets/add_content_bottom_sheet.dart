@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/l10n/app_localizations.dart';
@@ -232,38 +231,25 @@ class AddContentBottomSheet {
       // Bottom sheet kapanış animasyonunun tamamlanmasını bekle.
       await Future<void>.delayed(const Duration(milliseconds: 120));
 
-      // Android: READ_MEDIA_IMAGES (API 33+) or READ_EXTERNAL_STORAGE (older).
-      // iOS: Permission.photos. image_picker handles its own prompts internally
-      // but an explicit check catches denied states before we even open the picker.
-      if (Platform.isAndroid) {
-        var status = await Permission.photos.request();
-        if (!status.isGranted) {
-          // On Android < 13 Permission.photos maps to READ_MEDIA_IMAGES which
-          // doesn't exist, so the OS returns denied — fall back to storage.
-          status = await Permission.storage.request();
-        }
-        if (!status.isGranted) {
-          AppLogger.warning('Gallery permission denied: $status');
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.image_upload_error)),
-            );
-          }
-          return;
-        }
-      } else if (Platform.isIOS) {
-        final status = await Permission.photos.request();
-        if (!status.isGranted && !status.isLimited) {
-          AppLogger.warning('iOS photos permission denied: $status');
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.image_upload_error)),
-            );
-          }
-          return;
-        }
-      }
-
+      // GALERİ İÇİN İZİN İSTENMEZ — bilinçli.
+      //
+      // Eskiden burada `Permission.photos` / `Permission.storage` kapısı vardı
+      // ve reddedilince picker hiç açılmıyordu. Oysa iki platformda da galeri
+      // seçici izin gerektirmiyor:
+      //   * iOS 14+ → PHPickerViewController (uygulama dışı process; fotoğraf
+      //     kitaplığı izniyle ilgisi yok). image_picker_ios yalnızca iOS 14
+      //     altındaki UIImagePicker yolunda PHPhotoLibrary izni sorar.
+      //   * Android → Photo Picker (PickVisualMedia) veya ACTION_GET_CONTENT;
+      //     plugin sadece KAMERA için izin ister.
+      //
+      // Dahası kapı aktif zarar veriyordu: kullanıcı bir kez reddettiğinde iOS
+      // `permanentlyDenied` dönüyor ve `request()` artık sistem diyaloğunu
+      // GÖSTERMİYOR — yani kullanıcı hiç gerekmeyen bir izin yüzünden galeriye
+      // kalıcı olarak erişemiyordu. Android 13+'ta ise `Permission.storage`
+      // zaten var olmayan bir izin olduğu için hep reddedilmiş dönüyordu.
+      //
+      // Seçiciyi doğrudan açıyoruz; kullanıcı iptal ederse `pickImage` null
+      // döner ve sessizce çıkarız.
       final picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,

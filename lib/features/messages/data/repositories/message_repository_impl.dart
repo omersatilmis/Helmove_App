@@ -43,6 +43,11 @@ class MessageRepositoryImpl implements MessageRepository {
   }
 
   @override
+  Future<void> clearConversation(int otherUserId) async {
+    await remoteDataSource.clearConversation(otherUserId);
+  }
+
+  @override
   Future<void> deleteConversation(int otherUserId) async {
     await remoteDataSource.deleteConversation(otherUserId);
   }

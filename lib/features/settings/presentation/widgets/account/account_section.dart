@@ -36,8 +36,8 @@ class AccountSection extends StatelessWidget {
 
         SettingsTile(
           icon: Icons.route_rounded,
-          title: 'Geçmiş Rotalarım',
-          subtitle: 'Kaydettiğin sürüşleri gör',
+          title: l10n.pastRoutes,
+          subtitle: l10n.pastRoutesSubtitle,
           onTap: () {
             context.push('/ride-history');
           },

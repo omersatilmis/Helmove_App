@@ -1,8 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../content/posts/domain/entities/feed_scope.dart';
 import '../../../domain/entities/shared_route_entity.dart';
-import '../../../domain/repositories/routes_repository.dart';
-import 'routes_feed_event.dart';
 
 enum RoutesFeedMode { feed, nearby }
 
@@ -14,9 +13,10 @@ const Object _undefined = Object();
 class RoutesFeedState extends Equatable {
   final RoutesFeedMode mode;
   final RoutesFeedStatus status;
+
+  /// Kapsam filtresi — hem Keşfet hem Yakındakiler modunda geçerli.
+  final FeedScope scope;
   final String query;
-  final RouteDistanceFilter distanceFilter;
-  final RoutesSort sort;
   final List<SharedRouteEntity> routes;
   final String? error;
   final double? lastLat;
@@ -31,9 +31,8 @@ class RoutesFeedState extends Equatable {
   const RoutesFeedState({
     this.mode = RoutesFeedMode.feed,
     this.status = RoutesFeedStatus.initial,
+    this.scope = FeedScope.global,
     this.query = '',
-    this.distanceFilter = RouteDistanceFilter.any,
-    this.sort = RoutesSort.newest,
     this.routes = const [],
     this.error,
     this.lastLat,
@@ -47,9 +46,8 @@ class RoutesFeedState extends Equatable {
   RoutesFeedState copyWith({
     RoutesFeedMode? mode,
     RoutesFeedStatus? status,
+    FeedScope? scope,
     String? query,
-    RouteDistanceFilter? distanceFilter,
-    RoutesSort? sort,
     List<SharedRouteEntity>? routes,
     Object? error = _undefined,
     Object? lastLat = _undefined,
@@ -62,9 +60,8 @@ class RoutesFeedState extends Equatable {
     return RoutesFeedState(
       mode: mode ?? this.mode,
       status: status ?? this.status,
+      scope: scope ?? this.scope,
       query: query ?? this.query,
-      distanceFilter: distanceFilter ?? this.distanceFilter,
-      sort: sort ?? this.sort,
       routes: routes ?? this.routes,
       error: error == _undefined ? this.error : error as String?,
       lastLat: lastLat == _undefined ? this.lastLat : lastLat as double?,
@@ -80,9 +77,8 @@ class RoutesFeedState extends Equatable {
   List<Object?> get props => [
     mode,
     status,
+    scope,
     query,
-    distanceFilter,
-    sort,
     routes,
     error,
     lastLat,

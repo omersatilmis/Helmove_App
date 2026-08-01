@@ -23,6 +23,9 @@ abstract class MessageRemoteDataSource {
 
   Future<void> deleteConversation(int otherUserId);
 
+  /// Sohbeti yalnızca oturum sahibinin görünümünden temizler.
+  Future<void> clearConversation(int otherUserId);
+
   Future<List<ConversationModel>> getConversations();
 
   Future<void> markAsRead(List<int> messageIds);
@@ -99,6 +102,11 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   @override
   Future<void> deleteConversation(int otherUserId) async {
     await dio.delete(MessageEndpoints.deleteConversation(otherUserId));
+  }
+
+  @override
+  Future<void> clearConversation(int otherUserId) async {
+    await dio.post(MessageEndpoints.clearConversation(otherUserId));
   }
 
   @override

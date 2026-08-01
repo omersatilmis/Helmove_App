@@ -20,6 +20,7 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../../core/services/subscription_service.dart';
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:flutter/foundation.dart';
+import 'package:helmove/core/error/app_exceptions.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource _remoteDataSource;
@@ -38,7 +39,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final responseDto = await _remoteDataSource.login(requestDto);
 
       if (!responseDto.success || responseDto.data == null) {
-        throw Exception(responseDto.message ?? "Giriş başarısız");
+        throw ServerException(responseDto.message ?? '');
       }
 
       final entity = AuthMapper.toEntity(responseDto);
@@ -60,7 +61,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       return entity;
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -86,7 +87,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final responseDto = await _remoteDataSource.socialSignIn(requestDto);
 
       if (!responseDto.success || responseDto.data == null) {
-        throw Exception(responseDto.message ?? "Sosyal giriş başarısız");
+        throw ServerException(responseDto.message ?? '');
       }
 
       final entity = AuthMapper.toEntity(responseDto);
@@ -107,7 +108,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       return entity;
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -133,10 +134,10 @@ class AuthRepositoryImpl implements AuthRepository {
       final responseDto = await _remoteDataSource.register(requestDto);
 
       if (!responseDto.success) {
-        throw Exception(responseDto.message ?? "Kayıt başarısız");
+        throw ServerException(responseDto.message ?? '');
       }
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -252,7 +253,7 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       await _remoteDataSource.sendRegisterOtp(requestDto);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -265,7 +266,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final requestDto = ConfirmRegisterRequestDto(email: email, code: code);
       await _remoteDataSource.confirmRegister(requestDto);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -275,7 +276,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final requestDto = ForgotPasswordRequestDto(email: email);
       await _remoteDataSource.forgotPassword(requestDto);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -295,7 +296,7 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       await _remoteDataSource.confirmForgotPassword(requestDto);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -315,7 +316,7 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       await _remoteDataSource.resetPassword(requestDto);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -331,7 +332,7 @@ class AuthRepositoryImpl implements AuthRepository {
         }
       }
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -340,7 +341,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _remoteDataSource.revokeToken(request);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -349,7 +350,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       return await _remoteDataSource.getSessions();
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -359,7 +360,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final responseDto = await _remoteDataSource.refreshCurrentUser();
 
       if (!responseDto.success || responseDto.data == null) {
-        throw Exception(responseDto.message ?? "Kullanıcı yenileme başarısız");
+        throw ServerException(responseDto.message ?? '');
       }
 
       final entity = AuthMapper.toEntity(responseDto);
@@ -380,7 +381,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       return entity;
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 }

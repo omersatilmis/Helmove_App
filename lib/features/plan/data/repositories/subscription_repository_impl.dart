@@ -16,7 +16,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       final plans = await remoteDataSource.getPlans();
       return Right(plans);
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -35,7 +35,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
         ),
       );
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 }

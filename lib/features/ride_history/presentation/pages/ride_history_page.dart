@@ -5,6 +5,7 @@ import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/ride_history/presentation/providers/ride_history_provider.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -72,7 +73,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            'Geçmiş Rotalarım',
+            AppLocalizations.of(context)!.rideHistoryTitle,
             style: AppTextStyles.h3.copyWith(
               color: theme.colorScheme.onSurface,
             ),
@@ -151,7 +152,10 @@ class _ErrorState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: onRetry, child: const Text('Tekrar Dene')),
+          FilledButton(
+            onPressed: onRetry,
+            child: Text(AppLocalizations.of(context)!.tryAgainButton),
+          ),
         ],
       ),
     );
@@ -181,7 +185,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            'Henüz kaydedilmiş rota yok',
+            AppLocalizations.of(context)!.rideHistoryNoSavedRoutes,
             style: AppTextStyles.bodyLarge.copyWith(
               color: theme.colorScheme.onSurface,
               fontWeight: FontWeight.w600,
@@ -189,7 +193,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Harita sayfasından kaydı başlatabilirsin.',
+            AppLocalizations.of(context)!.rideHistoryStartFromMap,
             style: AppTextStyles.bodyMedium.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -208,7 +212,10 @@ class _RideTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dateLabel = DateFormat('d MMM yyyy', 'tr_TR').format(ride.startedAt);
+    final dateLabel = DateFormat(
+      'd MMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(ride.startedAt);
 
     return GestureDetector(
       onTap: () => context.push('/ride-history/${ride.id}', extra: ride),

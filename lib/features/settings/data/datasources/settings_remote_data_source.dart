@@ -39,7 +39,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
         data: settings.toJson(),
       );
       if (response.statusCode != 200) {
-        throw ServerException('Gizlilik ayarları güncellenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
@@ -51,7 +51,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
     try {
       final response = await client.put('/api/settings/units');
       if (response.statusCode != 200) {
-        throw ServerException('Birim ayarları güncellenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
@@ -63,7 +63,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
     try {
       final response = await client.put('/api/settings/map');
       if (response.statusCode != 200) {
-        throw ServerException('Harita ayarları güncellenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
@@ -78,7 +78,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
         final data = _extractPayload(response.data);
         return AudioSettingsModel.fromJson(data);
       }
-      throw ServerException('Ses ayarları alınamadı');
+      throw const ServerException();
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
     }
@@ -92,7 +92,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
         data: settings.toJson(),
       );
       if (response.statusCode != 200) {
-        throw ServerException('Ses ayarları güncellenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
@@ -107,7 +107,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
         final data = _extractPayload(response.data);
         return NetworkSettingsModel.fromJson(data);
       }
-      throw ServerException('Ağ ayarları alınamadı');
+      throw const ServerException();
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);
     }
@@ -121,7 +121,7 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
         data: settings.toJson(),
       );
       if (response.statusCode != 200) {
-        throw ServerException('Ağ ayarları güncellenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);

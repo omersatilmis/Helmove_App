@@ -63,7 +63,9 @@ class AlternateRouteCards extends StatelessWidget {
               final route = routes[index];
               final isSelected = index == selectedIndex;
               final isFree = route.category == RouteCategory.free;
-              final badgeText = isFree ? 'Ücretsiz Yollar' : 'En Hızlı';
+              final badgeText = isFree
+                  ? AppLocalizations.of(context)!.routeBadgeTollFree
+                  : AppLocalizations.of(context)!.routeBadgeFastest;
               final badgeIcon =
                   isFree ? Icons.money_off_rounded : Icons.bolt_rounded;
               final badgeColor =

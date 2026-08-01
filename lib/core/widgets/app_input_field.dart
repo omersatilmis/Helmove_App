@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 enum AppInputType {
   standard,
@@ -437,9 +438,9 @@ class _AppInputFieldState extends State<AppInputField>
       case AppInputType.email:
         return "E-Posta";
       case AppInputType.password:
-        return "Şifre";
+        return AppLocalizations.of(context)!.password;
       case AppInputType.newPassword:
-        return "Yeni Şifre";
+        return AppLocalizations.of(context)!.newPasswordLabelShort;
       case AppInputType.firstName:
         return "Ad";
       case AppInputType.lastName:
@@ -463,7 +464,7 @@ class _AppInputFieldState extends State<AppInputField>
       case AppInputType.phone:
         return "5XX XXX XX XX";
       case AppInputType.discover:
-        return "Kullanıcı veya grup ara...";
+        return AppLocalizations.of(context)!.searchUserOrGroupHint;
       default:
         return widget.hint;
     }

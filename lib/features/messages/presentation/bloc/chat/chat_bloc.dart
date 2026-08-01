@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/models/message_model.dart';
+import '../../../domain/usecases/clear_conversation_usecase.dart';
 import '../../../domain/usecases/delete_message_usecase.dart';
 import '../../../domain/usecases/edit_message_usecase.dart';
 import '../../../domain/usecases/get_conversation_messages_usecase.dart';
@@ -11,12 +12,14 @@ import 'chat_event.dart';
 import 'chat_state.dart';
 import '../../../../../core/services/message_signalr_service.dart';
 import '../../../../media/data/api/media_api.dart';
+import 'package:helmove/features/messages/domain/entities/message_placeholders.dart';
 
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final GetConversationMessagesUseCase getMessages;
   final SendMessageUseCase sendMessage;
   final EditMessageUseCase editMessage;
   final DeleteMessageUseCase deleteMessage;
+  final ClearConversationUseCase clearConversation;
   final MarkConversationAsReadUseCase markConversationAsRead;
   final MessageSignalRService messageSignalRService;
   final MediaApi mediaApi;
@@ -32,6 +35,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     required this.sendMessage,
     required this.editMessage,
     required this.deleteMessage,
+    required this.clearConversation,
     required this.markConversationAsRead,
     required this.messageSignalRService,
     required this.mediaApi,
@@ -42,6 +46,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<SendVoiceMessageEvent>(_onSendVoiceMessage);
     on<EditMessageEvent>(_onEditMessage);
     on<DeleteMessageEvent>(_onDeleteMessage);
+    on<ClearConversationEvent>(_onClearConversation);
     on<MarkAsRead>(_onMarkAsRead);
     on<ReceiveMessageEvent>(_onReceiveMessage);
     on<MessageEditedReceived>(_onMessageEditedReceived);
@@ -185,7 +190,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       final caption = event.caption?.trim() ?? '';
       final newMessage = await sendMessage(
         receiverId: event.receiverId,
-        content: caption.isEmpty ? '📷 Fotoğraf' : caption,
+        content: caption.isEmpty ? kPhotoMessagePlaceholder : caption,
         type: 1,
         attachmentUrl: url,
       );
@@ -216,7 +221,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       final url = await mediaApi.uploadAudio(File(event.filePath));
       final newMessage = await sendMessage(
         receiverId: event.receiverId,
-        content: '🎤 Sesli mesaj',
+        content: kVoiceMessagePlaceholder,
         type: 2,
         attachmentUrl: url,
         attachmentDurationSeconds: event.durationSeconds,
@@ -359,6 +364,25 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       } catch (e) {
         // Handle error
       }
+    }
+  }
+
+  /// Sohbeti tek taraflı temizler. Başarıda liste anında boşalır; karşı tarafa
+  /// hiçbir bildirim gitmez (backend SignalR yayını yapmaz). Hata olursa
+  /// mesajlar yerinde kalır ve [ChatError] ile kullanıcı bilgilendirilir.
+  Future<void> _onClearConversation(
+    ClearConversationEvent event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! ChatLoaded) return;
+
+    try {
+      await clearConversation(event.otherUserId);
+      emit(currentState.copyWith(messages: const []));
+    } catch (e) {
+      emit(const ChatError('', type: ChatErrorType.clearFailed));
+      emit(currentState);
     }
   }
 

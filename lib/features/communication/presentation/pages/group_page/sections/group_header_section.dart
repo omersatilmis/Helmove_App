@@ -196,13 +196,12 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
 
   Widget _buildIntercomBanner(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isTurkish = Localizations.localeOf(context).languageCode == 'tr';
 
     // Bluetooth durumuna gore intercom aktiflik kartini ozellestir
     final Color intercomColor = _isBluetoothConnected ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
     final String intercomText = _isBluetoothConnected
         ? l10n.intercomActive
-        : (isTurkish ? "İnterkom Yok" : "No Intercom");
+        : l10n.noIntercom;
     final IconData intercomIcon = _isBluetoothConnected ? Icons.bluetooth : Icons.bluetooth_disabled;
 
     final isP2P =

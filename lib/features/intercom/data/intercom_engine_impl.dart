@@ -2164,7 +2164,7 @@ class IntercomEngineImpl implements IntercomEngine {
       _emitFailure(
         const IntercomFailure(
           code: IntercomFailureCode.reconnectTtlExceeded,
-          message: 'Baglanti saglanamadi (Max deneme asildi)',
+          message: 'Connection failed (max retries exceeded)',
           recoverable: false,
         ),
       );

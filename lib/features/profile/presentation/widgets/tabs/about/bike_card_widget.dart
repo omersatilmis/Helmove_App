@@ -6,6 +6,7 @@ import 'package:helmove/features/profile/domain/entities/motorcycle_entity.dart'
 import 'package:provider/provider.dart';
 import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
 import 'package:helmove/core/widgets/app_input_field.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class BikeCardWidget extends StatefulWidget {
   final MotorcycleEntity bike;
@@ -117,7 +118,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
       widget.onSave?.call(); // 🔥 Kayıt başarılı callback
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text("Motosiklet kaydedildi")));
+      ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.bikeSaved)));
     }
   }
 
@@ -269,7 +270,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _infoRow(
-          "Marka ve Model",
+          AppLocalizations.of(context)!.brandAndModel,
           widget.bike.fullName,
           labelStyle,
           valueStyle.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
@@ -287,7 +288,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
             ),
             Expanded(
               child: _infoRow(
-                "Yıl",
+                AppLocalizations.of(context)!.yearLabel,
                 widget.bike.year?.toString() ?? "-",
                 labelStyle,
                 valueStyle,
@@ -319,7 +320,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
         if (widget.bike.description != null &&
             widget.bike.description!.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text("Açıklama", style: labelStyle),
+          Text(AppLocalizations.of(context)!.description, style: labelStyle),
           const SizedBox(height: 4),
           Text(
             widget.bike.description!,
@@ -348,7 +349,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
   Widget _buildEditForm(ThemeData theme) {
     return Column(
       children: [
-        _editField(theme, "Marka ve Model", _makeModelCtrl),
+        _editField(theme, AppLocalizations.of(context)!.brandAndModel, _makeModelCtrl),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -365,7 +366,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
             Expanded(
               child: _editField(
                 theme,
-                "Yıl",
+                AppLocalizations.of(context)!.yearLabel,
                 _yearCtrl,
                 isNumber: true,
                 hint: "xxxx",
@@ -382,7 +383,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
           ],
         ),
         const SizedBox(height: 10),
-        _editField(theme, "Açıklama", _descCtrl, maxLines: 3),
+        _editField(theme, AppLocalizations.of(context)!.description, _descCtrl, maxLines: 3),
       ],
     );
   }

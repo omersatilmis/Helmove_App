@@ -9,6 +9,8 @@ import 'package:helmove/features/auth/presentation/widgets/auth_header_widget.da
 import 'package:helmove/features/auth/presentation/widgets/eula_consent_widget.dart';
 import 'package:helmove/features/auth/presentation/widgets/eula_webview_bottom_sheet.dart';
 import 'register/register_form_widget.dart';
+import 'package:helmove/core/error/app_error_code.dart';
+import 'package:helmove/core/error/app_error_code_l10n.dart';
 import 'package:helmove/core/presentation/widgets/professional_error_bottom_sheet.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -113,20 +115,40 @@ class _RegisterPageState extends State<RegisterPage> {
         'confirmPassword': _confirmPasswordController.text,
       });
     } else {
-      final error = authProvider.errorMessage ?? '';
+      final l10n = AppLocalizations.of(context)!;
+      final serverMessage = authProvider.errorMessage ?? '';
+      final error = serverMessage.toLowerCase();
+
+      // Sunucu "zaten kayıtlı/kullanılıyor" diyorsa kendi çevirimizi göster:
+      // backend mesajları Türkçe sabittir, İngilizce arayüzde yamalı durur.
+      final isDuplicate =
+          error.contains('zaten') || error.contains('already');
+
       // Alan bazlı hata tespiti
-      if (error.toLowerCase().contains('e-posta') ||
-          error.toLowerCase().contains('email') ||
-          error.toLowerCase().contains('mail')) {
-        setState(() => _emailApiError = error);
-      } else if (error.toLowerCase().contains('kullanıcı adı') ||
-          error.toLowerCase().contains('username')) {
-        setState(() => _usernameApiError = error);
+      if (error.contains('e-posta') ||
+          error.contains('email') ||
+          error.contains('mail')) {
+        setState(
+          () => _emailApiError = isDuplicate
+              ? l10n.emailAlreadyRegistered
+              : serverMessage,
+        );
+      } else if (error.contains('kullanıcı adı') ||
+          error.contains('username')) {
+        setState(
+          () => _usernameApiError = isDuplicate
+              ? l10n.usernameAlreadyTaken
+              : serverMessage,
+        );
       } else {
+        // Sunucu açıklama göndermediyse (5xx, boş gövde) hata sınıfının
+        // çevirisine düşülür — ham "serverError" gösterilmez.
         ProfessionalErrorBottomSheet.show(
           context,
-          message: error,
-          title: AppLocalizations.of(context)!.registrationFailed,
+          message: serverMessage.isNotEmpty
+              ? serverMessage
+              : (authProvider.errorCode ?? AppErrorCode.unknown).text(l10n),
+          title: l10n.registrationFailed,
         );
       }
     }

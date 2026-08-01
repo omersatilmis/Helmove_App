@@ -27,8 +27,12 @@ class ETagInterceptor extends Interceptor {
   }
 
   String _cacheKeyFor(RequestOptions options) {
+    // Dil anahtara DAHİL: backend bazı içerikleri (ör. anasayfa vizör mesajı)
+    // Accept-Language'e göre döndürüyor. Anahtar yalnızca URL olsaydı kullanıcı
+    // TR→EN geçtiğinde eski dildeki yanıt 304 ile geri servis edilirdi.
+    final language = options.headers['Accept-Language']?.toString() ?? '';
     final url = options.uri.toString();
-    final encoded = base64Url.encode(utf8.encode(url));
+    final encoded = base64Url.encode(utf8.encode('$url|$language'));
     return '$_cachePrefix:$encoded';
   }
 

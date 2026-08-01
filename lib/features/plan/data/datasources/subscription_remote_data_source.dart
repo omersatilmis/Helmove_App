@@ -40,7 +40,7 @@ class SubscriptionRemoteDataSourceImpl implements SubscriptionRemoteDataSource {
             )
             .toList();
       } else {
-        throw ServerException('Planlar yüklenemedi');
+        throw const ServerException();
       }
     } on DioException catch (e) {
       ErrorHandler.handleApiError(e);

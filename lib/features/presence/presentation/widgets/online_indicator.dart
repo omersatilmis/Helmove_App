@@ -4,6 +4,7 @@ import 'package:timeago/timeago.dart' as timeago;
 
 import '../../data/models/user_presence_model.dart';
 import '../../services/presence_controller.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Yeşil çevrimiçi noktası veya "son görülme" yazısı gösterir.
 ///
@@ -106,21 +107,21 @@ class OnlineStatusText extends StatelessWidget {
         const TextStyle(fontSize: 12, color: Colors.grey);
 
     if (presence == null) {
-      return Text('Bilinmiyor', style: defaultOfflineStyle);
+      return Text(AppLocalizations.of(context)!.unknownStatus, style: defaultOfflineStyle);
     }
 
     if (presence.isOnline) {
-      return Text('Şu an çevrimiçi', style: defaultOnlineStyle);
+      return Text(AppLocalizations.of(context)!.currentlyOnline, style: defaultOnlineStyle);
     }
 
     final lastSeen = presence.lastSeen;
     if (lastSeen == null) {
-      return Text('Çevrimdışı', style: defaultOfflineStyle);
+      return Text(AppLocalizations.of(context)!.offlineStatus, style: defaultOfflineStyle);
     }
 
     // timeago paketi ile Türkçe görece zaman
     final relative = timeago.format(lastSeen, locale: 'tr');
-    return Text('Son görülme: $relative', style: defaultOfflineStyle);
+    return Text(AppLocalizations.of(context)!.lastSeenPrefix(relative), style: defaultOfflineStyle);
   }
 }
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
@@ -10,6 +11,8 @@ import 'package:geolocator/geolocator.dart' as geo;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/core/config/app_feature_flags.dart';
+import 'package:helmove/core/enums/app_feature.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/services/deep_link_store.dart';
 import 'package:helmove/core/enums/user_tier.dart';
 import 'package:helmove/core/utils/tier_limits.dart';
@@ -28,6 +31,10 @@ import '../widgets/map_bottom_sheet.dart';
 import '../widgets/route_poi_panel.dart';
 import '../widgets/navigation_overlay.dart';
 import '../widgets/map_settings_sheet.dart';
+import '../widgets/free_ride_start_sheet.dart';
+import '../widgets/puck_skin_picker_sheet.dart';
+import '../../domain/entities/puck_skin.dart';
+import '../../domain/repositories/puck_skin_repository.dart';
 import '../../../ride_history/domain/entities/ride_entity.dart';
 import '../../../ride_history/domain/repositories/ride_repository.dart';
 import '../../../ride_history/domain/services/ride_recording_service.dart';
@@ -41,6 +48,7 @@ import '../../../roaming/presentation/controller/roaming_controller.dart';
 import '../../../roaming/presentation/map/roaming_map_layer.dart';
 import '../../../roaming/presentation/widgets/roam_mode_panel.dart';
 import '../../../routes/presentation/widgets/share_route_sheet.dart';
+import '../../../share_card/presentation/ride_summary_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../live_share/presentation/controller/live_share_controller.dart';
 import '../../../../core/utils/free_ride_notifier.dart';
@@ -59,17 +67,8 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  // Motosiklet navigasyonu için optimize Mapbox stilleri: yüksek kontrast,
-  // az POI. Gündüz = day, gece = night.
-  static const String _dayStyleUri = 'mapbox://styles/mapbox/navigation-day-v1';
-  static const String _nightStyleUri =
-      'mapbox://styles/mapbox/navigation-night-v1';
-  // Modern stiller: 3D bina + dinamik ışık (lightPreset), tek URI — gündüz/gece
-  // geçişi stil reload gerektirmeden setStyleImportConfigProperty ile yapılır.
-  static const String _standardStyleUri = 'mapbox://styles/mapbox/standard';
-  static const String _standardSatelliteStyleUri =
-      'mapbox://styles/mapbox/standard-satellite';
-  static const String _prefsMapStyleType = 'map.styleType';
+  // Stil URI'leri ve prefs anahtarı MapStyleType'ta (rota önizleme sayfası da
+  // aynı seçimi kullanır — bkz. MapStyleType.styleUri / loadSaved).
   static const int _diskQuotaBytes = 200 * 1024 * 1024;
   static const int _prefetchLowResDelta = 2;
   static const int _prefetchNormalDelta = 0;
@@ -114,6 +113,17 @@ class _MapPageState extends State<MapPage> {
   StreamSubscription<RidePoint>? _recordingSub;
   final List<Point> _trailPoints = [];
   double? _currentSpeedKmh;
+
+  // Özgür Sürüş "hazır ol" geri sayımı. null → overlay yok; 3..1 → sayı;
+  // 0 → "GO". Kayıt ancak geri sayım bitince MapStartFreeRide ile başlar.
+  int? _freeRideCountdown;
+  bool _freeRideStarting = false;
+
+  // Dışarıdan (grup turu rotası, Rotalarım) yüklenen rotanın etiketi. Rota
+  // harita sekmesinde kalıcı olmamalı: etiket varken üstte "geçici rota"
+  // şeridi çizilir, sekmeden çıkılınca rota otomatik temizlenir.
+  String? _preloadedRouteLabel;
+  GoRouter? _router;
 
   // Live ride (grup canlı konum + ortak rota)
   late final LiveRideController _liveRide = sl<LiveRideController>();
@@ -168,16 +178,7 @@ class _MapPageState extends State<MapPage> {
     return brightness == Brightness.dark;
   }
 
-  String _resolveStyleUri() {
-    switch (_mapStyleType) {
-      case MapStyleType.modern:
-        return _standardStyleUri;
-      case MapStyleType.satellite:
-        return _standardSatelliteStyleUri;
-      case MapStyleType.navigation:
-        return _isDarkMode() ? _nightStyleUri : _dayStyleUri;
-    }
-  }
+  String _resolveStyleUri() => _mapStyleType.styleUri(isDark: _isDarkMode());
 
   /// Planlama modu mu? (grup sürüşü rota planlayıcı olarak açıldıysa)
   bool get _isPlanning => widget.plannerArgs != null;
@@ -224,12 +225,47 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  /// Rotalar sekmesinden gelen serbest sürüş kaydı isteğini işler.
+  /// Rotalar sekmesinden / Hızlı İşlemler'den gelen serbest sürüş kaydı
+  /// isteğini işler. Doğrudan kayda başlamaz; hazırlık ara katmanını açar.
   void _onFreeRideRequested() {
     if (!mounted || _isPlanning) return;
     if (!freeRideRequestNotifier.value) return;
     freeRideRequestNotifier.value = false;
-    context.read<MapBloc>().add(MapStartFreeRide());
+    unawaited(_beginFreeRide());
+  }
+
+  /// Özgür Sürüş için ortak "ara katman" akışı: hazırlık sheet'i (GPS durumu +
+  /// onay) → 3-2-1 geri sayım → gerçek kayıt (MapStartFreeRide). Hem Hızlı
+  /// İşlemler köprüsü hem de haritadaki kayıt FAB'ı buradan geçer, böylece
+  /// yanlışlıkla basınca anında kayıt başlamaz.
+  Future<void> _beginFreeRide() async {
+    if (!mounted || _freeRideStarting) return;
+    final bloc = context.read<MapBloc>();
+    if (bloc.state.isNavigating || bloc.state.isFreeRiding) return;
+
+    _freeRideStarting = true;
+    try {
+      final confirmed = await showFreeRideStartSheet(context);
+      if (confirmed != true || !mounted) return;
+      await _runFreeRideCountdown();
+      if (!mounted) return;
+      context.read<MapBloc>().add(MapStartFreeRide());
+    } finally {
+      _freeRideStarting = false;
+    }
+  }
+
+  /// Kayıt başlamadan önceki kısa "hazır ol" geri sayımı (3 → 2 → 1 → GO).
+  Future<void> _runFreeRideCountdown() async {
+    for (final n in [3, 2, 1]) {
+      if (!mounted) return;
+      setState(() => _freeRideCountdown = n);
+      await Future.delayed(const Duration(seconds: 1));
+    }
+    if (!mounted) return;
+    setState(() => _freeRideCountdown = 0); // 0 → "GO"
+    await Future.delayed(const Duration(milliseconds: 650));
+    if (mounted) setState(() => _freeRideCountdown = null);
   }
 
   /// Rotalarım'dan "Haritada Aç" / grup sürüşünden "Haritada Göster"
@@ -258,6 +294,31 @@ class _MapPageState extends State<MapPage> {
         corridor: args.corridor,
       ),
     );
+    setState(() => _preloadedRouteLabel = args.label);
+  }
+
+  /// Harita sekmesinden çıkıldığında dışarıdan yüklenmiş rotayı düşür.
+  ///
+  /// Rota "şimdi kullanılmak üzere" taşınır; kullanıcı başka sekmeye geçtiyse
+  /// o iş bitmiştir. Navigasyon/serbest sürüş sürerken dokunulmaz — o durumda
+  /// rota zaten aktif sürüşün parçası.
+  void _onRouterLocationChanged() {
+    if (!mounted || _preloadedRouteLabel == null) return;
+
+    final location = _router?.routerDelegate.currentConfiguration.uri.path ?? '';
+    if (location.startsWith('/map')) return;
+
+    final bloc = context.read<MapBloc>();
+    if (bloc.state.isNavigating || bloc.state.isFreeRiding) return;
+
+    bloc.add(MapClearRoutingRequested());
+    setState(() => _preloadedRouteLabel = null);
+  }
+
+  /// Şeritteki ✕ — rotayı ve etiketi birlikte temizler.
+  void _clearPreloadedRoute() {
+    context.read<MapBloc>().add(MapClearRoutingRequested());
+    setState(() => _preloadedRouteLabel = null);
   }
 
   @override
@@ -265,6 +326,13 @@ class _MapPageState extends State<MapPage> {
     super.didChangeDependencies();
     // system temasında cihaz gündüz/gece değişince MediaQuery güncellenir.
     _maybeUpdateMapStyle();
+
+    // Sekme değişimini yakalamak için router'ı dinle: MapPage shell branch'inde
+    // dispose edilmediğinden başka sekmeye geçiş yalnızca location'dan anlaşılır.
+    if (!_isPlanning && _router == null) {
+      _router = GoRouter.of(context)
+        ..routerDelegate.addListener(_onRouterLocationChanged);
+    }
   }
 
   void _onThemeChanged() => _maybeUpdateMapStyle();
@@ -289,21 +357,13 @@ class _MapPageState extends State<MapPage> {
   Future<void> _applyLightPreset() async {
     final mapboxMap = _mapboxMap;
     if (mapboxMap == null) return;
-    try {
-      await mapboxMap.style.setStyleImportConfigProperty(
-        'basemap',
-        'lightPreset',
-        _isDarkMode() ? 'night' : 'day',
-      );
-    } catch (_) {
-      // Stil henüz "basemap" import'unu yüklememiş olabilir — sessizce geç.
-    }
+    await _mapStyleType.applyLightPreset(mapboxMap, isDark: _isDarkMode());
   }
 
   Future<void> _loadMapStyleType() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final saved = MapStyleType.fromName(prefs.getString(_prefsMapStyleType));
+    final saved = MapStyleType.fromName(prefs.getString(MapStyleType.prefsKey));
     if (saved == _mapStyleType) return;
     _mapStyleType = saved;
     _maybeUpdateMapStyle();
@@ -316,7 +376,7 @@ class _MapPageState extends State<MapPage> {
     setState(() => _mapStyleType = type);
     _maybeUpdateMapStyle();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsMapStyleType, type.name);
+    await prefs.setString(MapStyleType.prefsKey, type.name);
   }
 
   Future<void> _resolveInitialCamera() async {
@@ -419,6 +479,7 @@ class _MapPageState extends State<MapPage> {
     _liveShare.removeListener(_onLiveShareChanged);
     freeRideRequestNotifier.removeListener(_onFreeRideRequested);
     mapRoutePreloadNotifier.removeListener(_onRoutePreloadRequested);
+    _router?.routerDelegate.removeListener(_onRouterLocationChanged);
     _toastTimer?.cancel();
     _toastEntry?.remove();
     _toastEntry = null;
@@ -1244,15 +1305,26 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  static const _routeSelectedColor = Color(0xFF00B4FF);
+  /// Seçili rota — marka turuncusu.
+  static const _routeSelectedColor = AppColors.primary;
+
   // Alternatif (seçili olmayan) rota tema-bağımlı: gecede açık gri-mavi
   // (koyu harita üzerinde görünür), gündüzde koyu gri.
   Color get _routeUnselectedColor =>
       _isDarkMode() ? const Color(0xFFAAB8CC) : const Color(0xFF556677);
+
   // Casing (rota kenarlığı) tema-bağımlı: gündüzde beyaz, gecede koyu —
   // böylece rota çizgisi haritanın yeşil/açık yollarından her zaman ayrışır.
+  // Gece tonu haritanın kendi zeminiyle (AppColors.darkBackground) aynı sıcak
+  // koyulukta: eskiden lacivert #002B55 idi ve turuncu çizgiyle çakışıyordu.
   Color get _routeCasingColor =>
-      _isDarkMode() ? const Color(0xFF002B55) : Colors.white;
+      _isDarkMode() ? const Color(0xFF12100E) : Colors.white;
+
+  // Casing ile asıl çizginin genişlik farkı. Casing eskiden 11'e karşı 6'ydı;
+  // görünen kalınlığın yarısından fazlası kenarlık olduğu için rota gece
+  // modunda "siyah çizgi" gibi okunuyordu. Fark daraltıldı, renk baskın.
+  static const double _routeCasingWidth = 9.5;
+  static const double _routeSelectedWidth = 7.0;
 
   List<PolylineAnnotationOptions> _buildRoutePolylineOptions(
     RouteEntity route, {
@@ -1275,7 +1347,7 @@ class _MapPageState extends State<MapPage> {
     final casingOpt = PolylineAnnotationOptions(
       geometry: route.geometry,
       lineColor: _routeCasingColor.toARGB32(),
-      lineWidth: 11.0,
+      lineWidth: _routeCasingWidth,
       lineOpacity: 0.95,
       lineSortKey: 0,
       customData: <String, Object>{'routeIndex': routeIndex},
@@ -1328,8 +1400,8 @@ class _MapPageState extends State<MapPage> {
     return PolylineAnnotationOptions(
       geometry: route.geometry,
       lineColor: color.toARGB32(),
-      lineWidth: isSelected ? 6.0 : 4.0,
-      lineOpacity: isSelected ? 0.9 : 0.6,
+      lineWidth: isSelected ? _routeSelectedWidth : 4.0,
+      lineOpacity: isSelected ? 0.95 : 0.6,
       lineSortKey: isSelected ? 2 : 1,
       customData: <String, Object>{'routeIndex': routeIndex},
     );
@@ -1343,7 +1415,7 @@ class _MapPageState extends State<MapPage> {
     return PolylineAnnotationOptions(
       geometry: LineString.fromPoints(points: List<Point>.from(points)),
       lineColor: _congestionColor(congestionLevel).toARGB32(),
-      lineWidth: 6.0,
+      lineWidth: _routeSelectedWidth,
       lineOpacity: 0.95,
       lineSortKey: 3,
       customData: <String, Object>{'routeIndex': routeIndex},
@@ -1815,19 +1887,37 @@ class _MapPageState extends State<MapPage> {
 
   // ── Motorcycle puck ─────────────────────────────────────────────────────────
 
-  /// Kullanıcının konum puck'ı için motor görseli. Asset varsa onu (tasarım
-  /// görseli) kullanır; yoksa Material `two_wheeler` glyph'ine düşer.
+  /// Kullanıcının konum puck'ı için motor görseli.
+  ///
+  /// Öncelik sırası: kullanıcının backend kataloğundan seçtiği varyant →
+  /// gömülü asset → Material `two_wheeler` glyph'i.
   /// Görsel yukarı (kuzey) bakmalı — Mapbox heading'e göre döndürür.
   static const String _motorPuckAsset = 'assets/icons/ic_motor_puck.png';
+
+  /// Ayarlar sheet'inde seçili varyantın adını göstermek için tutulur.
+  PuckSkin? _selectedPuckSkin;
+
+  /// 3D modelin haritadaki büyüklüğü. Modeller uzun kenarı 1 birim olacak
+  /// şekilde normalize edildiği için bu değer doğrudan "piksel" gibi okunur
+  /// (ModelScaleMode.VIEWPORT). Backend skin başına override edebilir.
+  static const double _defaultPuckModelScale = 50;
 
   Future<void> _setupMotorcyclePuck() async {
     final mapboxMap = _mapboxMap;
     if (mapboxMap == null) return;
     try {
-      final puckBytes = await _loadPuckBytes();
-      if (puckBytes == null) return;
-      // Şeffaf topImage → Mapbox'ın varsayılan mavi noktasını gizler.
-      final transparent = await _transparentPng();
+      // Seçili varyantı katalogdan (offline'da son seçimden) al.
+      final skin = _selectedPuckSkin ?? await sl<PuckSkinRepository>().getSelectedSkin();
+      if (skin != null && mounted && _selectedPuckSkin?.key != skin.key) {
+        setState(() => _selectedPuckSkin = skin);
+      }
+
+      final modelUrl = skin?.modelUrl;
+      final locationPuck = (modelUrl != null && modelUrl.isNotEmpty)
+          ? await _buildModelPuck(modelUrl, skin!.modelScale)
+          : await _build2DPuck(skin);
+
+      if (locationPuck == null) return;
 
       await mapboxMap.location.updateSettings(
         LocationComponentSettings(
@@ -1837,13 +1927,7 @@ class _MapPageState extends State<MapPage> {
           // Cihaz pusulası ile motor ikonu telefonun baktığı yöne döner.
           puckBearingEnabled: true,
           puckBearing: PuckBearing.HEADING,
-          locationPuck: LocationPuck(
-            locationPuck2D: LocationPuck2D(
-              // bearingImage → heading'e göre döner; topImage şeffaf → mavi nokta yok.
-              bearingImage: puckBytes,
-              topImage: transparent,
-            ),
-          ),
+          locationPuck: locationPuck,
         ),
       );
     } catch (e) {
@@ -1851,12 +1935,64 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  /// glTF model puck'ı. Mapbox modeli `modelUri`'den kendisi indirir, byte
+  /// yüklemesine gerek yoktur.
+  Future<LocationPuck> _buildModelPuck(String modelUrl, double? modelScale) async {
+    final scale = modelScale ?? _defaultPuckModelScale;
+
+    return LocationPuck(
+      locationPuck3D: LocationPuck3D(
+        modelUri: modelUrl,
+        modelScale: [scale, scale, scale],
+        // Modeller uzun kenarı 1 birim olacak şekilde normalize edildiğinden
+        // ekranda sabit boyutta kalması için VIEWPORT kullanılıyor; MAP modunda
+        // uzaklaşınca puck kaybolurdu.
+        modelScaleMode: ModelScaleMode.VIEWPORT,
+        modelRotation: [0, 0, 0],
+        // Gölge düşük seviye cihazlarda kare düşürüyor.
+        modelCastShadows: false,
+        modelReceiveShadows: false,
+      ),
+    );
+  }
+
+  /// Klasik 2D puck — modeli olmayan varyantlar ve tüm fallback yolları için.
+  Future<LocationPuck?> _build2DPuck(PuckSkin? skin) async {
+    final puckBytes = await _loadPuckBytes(skin);
+    if (puckBytes == null) return null;
+
+    // Şeffaf topImage → Mapbox'ın varsayılan mavi noktasını gizler.
+    final transparent = await _transparentPng();
+
+    return LocationPuck(
+      locationPuck2D: LocationPuck2D(
+        // bearingImage → heading'e göre döner; topImage şeffaf → mavi nokta yok.
+        bearingImage: puckBytes,
+        topImage: transparent,
+      ),
+    );
+  }
+
   // Puck görselinin en uzun kenarı bu piksele küçültülür (kaynak ne olursa olsun
   // orantılı kalır). Çok büyük/küçük gelirse bu değeri değiştir.
   static const int _puckTargetPx = 120;
 
-  Future<Uint8List?> _loadPuckBytes() async {
-    // 1) Asset (varsa) — tasarım motor görseli (PNG, şeffaf, yukarı bakan).
+  Future<Uint8List?> _loadPuckBytes(PuckSkin? skin) async {
+    // 1) Kullanıcının seçtiği varyantın görseli — indirilen dosya cache'lenir.
+    try {
+      if (skin != null && skin.imageUrl.isNotEmpty) {
+        final remoteBytes = await sl<PuckSkinRepository>().loadPuckBytes(
+          skin.imageUrl,
+        );
+        if (remoteBytes != null) {
+          return await _resizePng(remoteBytes, _puckTargetPx);
+        }
+      }
+    } catch (e) {
+      debugPrint('Puck skin yüklenemedi, asset kullanılıyor: $e');
+    }
+
+    // 2) Gömülü asset — tasarım motor görseli (PNG, şeffaf, yukarı bakan).
     try {
       final data = await rootBundle.load(_motorPuckAsset);
       final raw = data.buffer.asUint8List();
@@ -1864,7 +2000,7 @@ class _MapPageState extends State<MapPage> {
     } catch (_) {
       // Asset henüz eklenmemiş — glyph fallback'e düş.
     }
-    // 2) Fallback: Material two_wheeler glyph'ini PNG bitmap'e çiz.
+    // 3) Son çare: Material two_wheeler glyph'ini PNG bitmap'e çiz.
     try {
       const size = 72.0;
       final recorder = ui.PictureRecorder();
@@ -2129,7 +2265,7 @@ class _MapPageState extends State<MapPage> {
           ),
           const SizedBox(width: 8),
           Text(
-            'Canlı yayında',
+            AppLocalizations.of(context)!.liveBroadcast,
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurface,
               fontWeight: FontWeight.bold,
@@ -2142,6 +2278,9 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _checkRideRecovery() async {
     if (!mounted) return;
+    // await'lerden önce yakalanır — sonrasında context'ten okumak
+    // use_build_context_synchronously ihlali olurdu.
+    final l10n = AppLocalizations.of(context)!;
     final service = sl<RideRecordingService>();
     final recovered = await service.recoverIfNeeded();
     if (!mounted || recovered == null) return;
@@ -2150,18 +2289,20 @@ class _MapPageState extends State<MapPage> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tamamlanmamış Sürüş'),
+        title: Text(AppLocalizations.of(ctx)!.unfinishedRideTitle),
         content: Text(
-          '${recovered.distanceFormatted} mesafeli tamamlanmamış bir sürüş kaydı bulundu. Kaydetmek ister misiniz?',
+          AppLocalizations.of(
+            ctx,
+          )!.unfinishedRideMessage(recovered.distanceFormatted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Yoksay'),
+            child: Text(AppLocalizations.of(ctx)!.ignore),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Kaydet'),
+            child: Text(AppLocalizations.of(ctx)!.save),
           ),
         ],
       ),
@@ -2173,9 +2314,9 @@ class _MapPageState extends State<MapPage> {
         final repo = sl<RideRepository>();
         await repo.createRide(recovered);
         await service.discardRecovery();
-        _showSnackBar('Sürüş kaydedildi.');
+        _showSnackBar(l10n.rideSaved);
       } catch (_) {
-        _showSnackBar('Sürüş kaydedilemedi.');
+        _showSnackBar(l10n.rideSaveFailed);
       }
     } else {
       await service.discardRecovery();
@@ -2200,6 +2341,18 @@ class _MapPageState extends State<MapPage> {
         return l10n.map_error_invalid_response;
       case 'map_error_unknown':
         return l10n.map_error_unknown;
+      case 'map_error_select_start_end':
+        return l10n.map_error_select_start_end;
+      case 'map_error_suggestions_failed':
+        return l10n.map_error_suggestions_failed;
+      case 'map_error_route_fetch_failed':
+        return l10n.map_error_route_fetch_failed;
+      case 'map_error_route_not_found':
+        return l10n.map_error_route_not_found;
+      case 'map_error_create_route_first':
+        return l10n.map_error_create_route_first;
+      case 'map_error_location_unavailable':
+        return l10n.map_error_location_unavailable;
       default:
         return key;
     }
@@ -2212,8 +2365,35 @@ class _MapPageState extends State<MapPage> {
       onTypeSelected: (type) => unawaited(_applyMapStyleType(type)),
       isDarkMode: _isDarkMode(),
       onDarkModeChanged: _setDarkMode,
+      puckSection: _buildPuckSection(),
       liveShareSection: _buildLiveShareSection(),
     );
+  }
+
+  Widget _buildPuckSection() {
+    return Builder(
+      builder: (rowContext) => PuckSkinOption(
+        selectedName: _selectedPuckSkin?.name,
+        onTap: () {
+          Navigator.of(rowContext).maybePop();
+          unawaited(_openPuckSkinPicker());
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPuckSkinPicker() async {
+    final selected = await PuckSkinPickerSheet.show(
+      context,
+      repository: sl<PuckSkinRepository>(),
+    );
+
+    if (selected == null || !mounted) return;
+
+    setState(() => _selectedPuckSkin = selected);
+
+    // Yeni görseli haritaya hemen uygula.
+    await _setupMotorcyclePuck();
   }
 
   Widget _buildLiveShareSection() {
@@ -2236,9 +2416,10 @@ class _MapPageState extends State<MapPage> {
   /// tier kontrolü yapıp başlatır ve `helmove://track/{token}` linkini
   /// paylaşım sheet'iyle gönderir.
   Future<void> _toggleLiveShare() async {
+    final l10n = AppLocalizations.of(context)!;
     if (_liveShare.isSharing) {
       await _liveShare.stop();
-      if (mounted) _showSnackBar('Canlı konum paylaşımı durduruldu.');
+      if (mounted) _showSnackBar(l10n.liveShareStopped);
       return;
     }
 
@@ -2248,10 +2429,12 @@ class _MapPageState extends State<MapPage> {
       TierUpsellSheet.show(
         context,
         requiredTier: UserTier.plus,
-        featureTitle: 'Canlı konum paylaşımı Plus üyelere özel',
-        featureDescription:
-            'Sürüşünü linkle paylaşıp arkadaşlarının canlı takip etmesi için Plus üyeliğe geçmen gerekiyor.',
+        featureTitle: AppLocalizations.of(context)!.liveSharePlusOnlyTitle,
+        featureDescription: AppLocalizations.of(
+          context,
+        )!.liveSharePlusOnlyMessage,
         icon: Icons.share_location_rounded,
+        feature: AppFeature.liveLocationSharing,
       );
       return;
     }
@@ -2268,11 +2451,9 @@ class _MapPageState extends State<MapPage> {
           ),
         );
       }
-      _showSnackBar('Canlı konum paylaşımı başladı — iyi sürüşler!');
+      _showSnackBar(l10n.liveShareStarted);
     } else {
-      _showSnackBar(
-        'Canlı konum paylaşımı başlatılamadı. Bağlantını ve konum ayarlarını kontrol et.',
-      );
+      _showSnackBar(l10n.liveShareStartFailed);
     }
   }
 
@@ -2311,28 +2492,31 @@ class _MapPageState extends State<MapPage> {
           if (state.rideSaved != null) {
             final savedRide = state.lastSavedRide;
             if (state.rideSaved! && savedRide != null && savedRide.id != null) {
-              // Kayıt başarılı → rotayı paylaşma prompt'u.
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Sürüş kaydedildi. Rotanı paylaşmak ister misin?'),
-                  duration: const Duration(seconds: 6),
-                  action: SnackBarAction(
-                    label: 'Paylaş',
-                    onPressed: () async {
-                      final route = await ShareRouteSheet.show(
-                        context,
-                        ride: savedRide,
-                      );
-                      if (route != null && mounted) {
-                        _showSnackBar('Rotan paylaşıldı!');
-                      }
-                    },
-                  ),
+              // Kayıt başarılı → sürüş özeti: Instagram kartı veya feed'e rota.
+              // (Eski 6 saniyelik snackbar kolayca kaçırılıyordu.)
+              final sharedMessage =
+                  AppLocalizations.of(context)!.routeSharedSuccess;
+              unawaited(
+                RideSummarySheet.show(
+                  context,
+                  ride: savedRide,
+                  onShareToFeed: () async {
+                    if (!mounted) return;
+                    final route = await ShareRouteSheet.show(
+                      context,
+                      ride: savedRide,
+                    );
+                    if (route != null && mounted) {
+                      _showSnackBar(sharedMessage);
+                    }
+                  },
                 ),
               );
             } else {
               _showSnackBar(
-                state.rideSaved! ? 'Sürüş kaydedildi.' : 'Sürüş kaydedilemedi.',
+                state.rideSaved!
+                    ? AppLocalizations.of(context)!.rideSaved
+                    : AppLocalizations.of(context)!.rideSaveFailed,
               );
             }
             context.read<MapBloc>().add(MapRideSaveAcknowledged());
@@ -2573,6 +2757,25 @@ class _MapPageState extends State<MapPage> {
                   top: topSafe + 12 + 52 + 16,
                   child: _buildPlannerCloseButton(theme),
                 ),
+
+              // Dışarıdan yüklenmiş rota: "bu geçici" bağlam şeridi + temizle.
+              // Navigasyon başlayınca gizlenir (rota artık aktif sürüşün parçası).
+              if (_preloadedRouteLabel != null &&
+                  state.isRouteActive &&
+                  !isNavigating)
+                Positioned(
+                  left: 16,
+                  // Sağ üstteki harita kontrol sütununun soluna hizalan.
+                  right: 72,
+                  top: topSafe + 12 + 52 + 16,
+                  child: _buildPreloadedRouteBanner(theme),
+                ),
+
+              // Özgür Sürüş "hazır ol" geri sayımı — kayıt başlamadan önce.
+              if (_freeRideCountdown != null)
+                Positioned.fill(
+                  child: _buildFreeRideCountdownOverlay(theme),
+                ),
             ],
           );
         },
@@ -2658,6 +2861,94 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
+  /// Dışarıdan (grup turu / Rotalarım) yüklenen rotanın bağlam şeridi.
+  /// Rotanın nereden geldiğini söyler ve tek dokunuşla temizlenmesini sağlar —
+  /// böylece rota haritada "sahipsiz" biçimde asılı kalmaz.
+  Widget _buildPreloadedRouteBanner(ThemeData theme) {
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surface.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(14),
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            Icon(Icons.route_rounded, size: 18, color: cs.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                AppLocalizations.of(
+                  context,
+                )!.routeLabelSuffix(_preloadedRouteLabel!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _clearPreloadedRoute,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              tooltip: AppLocalizations.of(context)!.clearRoute,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Özgür Sürüş başlamadan önceki tam ekran "hazır ol" geri sayımı.
+  /// AbsorbPointer ile alttaki haritaya dokunmayı engeller; sayı değişimini
+  /// AnimatedSwitcher ile yumuşatır.
+  Widget _buildFreeRideCountdownOverlay(ThemeData theme) {
+    final n = _freeRideCountdown!;
+    final label = n > 0 ? '$n' : 'GO';
+    return AbsorbPointer(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.55),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: Tween<double>(begin: 0.6, end: 1.0).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Text(
+                label,
+                key: ValueKey<int>(n),
+                style: TextStyle(
+                  fontSize: n > 0 ? 120 : 96,
+                  fontWeight: FontWeight.w900,
+                  color: n > 0 ? Colors.white : Colors.greenAccent,
+                  height: 1,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              n > 0
+                  ? AppLocalizations.of(context)!.getReady
+                  : AppLocalizations.of(context)!.rideSafe,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Serbest sürüş kayıt göstergesi: kırmızı nokta + anlık hız + durdur.
   Widget _buildFreeRideHud(ThemeData theme, BuildContext context) {
     final cs = theme.colorScheme;
@@ -2682,8 +2973,11 @@ class _MapPageState extends State<MapPage> {
             const SizedBox(width: 8),
             Text(
               speed != null
-                  ? 'Rota kaydediliyor · ${speed.toStringAsFixed(0)} km/s'
-                  : 'Rota kaydediliyor',
+                  ? AppLocalizations.of(context)!.recordingRouteWithSpeed(
+                      speed.toStringAsFixed(0),
+                      AppLocalizations.of(context)!.speedUnitKmh,
+                    )
+                  : AppLocalizations.of(context)!.recordingRoute,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -2693,7 +2987,7 @@ class _MapPageState extends State<MapPage> {
               onPressed: () =>
                   context.read<MapBloc>().add(MapStopFreeRide()),
               icon: const Icon(Icons.stop_circle_rounded, size: 20),
-              label: const Text('Bitir'),
+              label: Text(AppLocalizations.of(context)!.finishAction),
               style: TextButton.styleFrom(
                 foregroundColor: cs.error,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -2738,7 +3032,9 @@ class _MapPageState extends State<MapPage> {
             ),
             // Konum paylaşımı toggle (opt-out)
             IconButton(
-              tooltip: sharing ? 'Konum paylaşımı açık' : 'Konum paylaşımı kapalı',
+              tooltip: sharing
+                  ? AppLocalizations.of(context)!.locationSharingOn
+                  : AppLocalizations.of(context)!.locationSharingOff,
               onPressed: () => _liveRide.setSharing(!sharing),
               icon: Icon(
                 sharing
@@ -2753,7 +3049,7 @@ class _MapPageState extends State<MapPage> {
                 child: TextButton.icon(
                   onPressed: () => _publishRouteToGroup(context),
                   icon: const Icon(Icons.alt_route_rounded, size: 18),
-                  label: const Text('Rotayı Paylaş'),
+                  label: Text(AppLocalizations.of(context)!.shareRouteTitle),
                   style: TextButton.styleFrom(
                     foregroundColor: cs.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -2769,15 +3065,16 @@ class _MapPageState extends State<MapPage> {
   Future<void> _publishRouteToGroup(BuildContext context) async {
     final mapState = context.read<MapBloc>().state;
     if (mapState.routeOptions.isEmpty) {
-      _showSnackBar('Önce bir rota oluşturun.');
+      _showSnackBar(AppLocalizations.of(context)!.createRouteFirst);
       return;
     }
     final route = mapState.routeOptions[mapState.selectedRouteIndex];
     final points = route.geometry.coordinates
         .map((p) => Point(coordinates: p))
         .toList();
+    final l10n = AppLocalizations.of(context)!;
     if (points.length < 2) {
-      _showSnackBar('Rota geçersiz.');
+      _showSnackBar(l10n.routeInvalid);
       return;
     }
     final encoded = PolylineCodec.encode(points);
@@ -2788,7 +3085,7 @@ class _MapPageState extends State<MapPage> {
       durationSeconds: route.durationSeconds.round(),
     );
     if (!mounted) return;
-    _showSnackBar(ok ? 'Rota gruba gönderildi.' : 'Rota gönderilemedi.');
+    _showSnackBar(ok ? l10n.routeSentToGroup : l10n.routeSendFailed);
   }
 
   // ── Rota planlama modu (grup sürüşü oluşturma) ──────────────────────────────
@@ -2811,7 +3108,9 @@ class _MapPageState extends State<MapPage> {
     final start = mapState.startPoint;
     final end = mapState.endPoint;
     if (start == null || end == null || mapState.routeOptions.isEmpty) {
-      _showSnackBar('Önce başlangıç ve hedef seçip rota oluşturun.');
+      _showSnackBar(
+        AppLocalizations.of(context)!.selectStartAndDestinationFirst,
+      );
       return;
     }
     final route = mapState.routeOptions[mapState.selectedRouteIndex];
@@ -2819,7 +3118,7 @@ class _MapPageState extends State<MapPage> {
         .map((p) => Point(coordinates: p))
         .toList();
     if (points.length < 2) {
-      _showSnackBar('Rota geçersiz.');
+      _showSnackBar(AppLocalizations.of(context)!.routeInvalid);
       return;
     }
     final result = RoutePlanResult(
@@ -2859,7 +3158,11 @@ class _MapPageState extends State<MapPage> {
         return FloatingActionButton.extended(
           onPressed: ready ? _confirmRoutePlan : null,
           icon: const Icon(Icons.check_rounded),
-          label: Text(ready ? 'Bu rotayı kullan' : 'Rota seçin'),
+          label: Text(
+            ready
+                ? AppLocalizations.of(context)!.useThisRoute
+                : AppLocalizations.of(context)!.selectRoute,
+          ),
         );
       },
     );
@@ -2949,12 +3252,12 @@ class _MapPageState extends State<MapPage> {
             heroTag: 'mapFreeRideFab',
             mini: true,
             elevation: 6,
-            tooltip: 'Sürüşü kaydetmeye başla',
+            tooltip: AppLocalizations.of(context)!.startRecordingRide,
             backgroundColor: theme.colorScheme.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
-            onPressed: () => context.read<MapBloc>().add(MapStartFreeRide()),
+            onPressed: () => unawaited(_beginFreeRide()),
             child: const Icon(
               Icons.fiber_manual_record_rounded,
               color: Colors.redAccent,

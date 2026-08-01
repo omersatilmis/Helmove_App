@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_summary.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
 
 /// [Keşfet] Grup turu özet kartı — search/nearby sonuçları için.
 class RideSummaryCard extends StatelessWidget {
@@ -23,6 +25,7 @@ class RideSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -69,7 +72,8 @@ class RideSummaryCard extends StatelessWidget {
                   _iconLine(
                     colorScheme,
                     Icons.event_outlined,
-                    '${_formatDate(ride.startDateTime)} · ${_styleLabel(ride.ridingStyle)}',
+                    '${_formatDate(context, ride.startDateTime)} · '
+                    '${_styleLabel(ride.ridingStyle, l10n)}',
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -78,7 +82,7 @@ class RideSummaryCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          ride.organizerName ?? 'Organizatör',
+                          ride.organizerName ?? l10n.organizer,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodySmall.copyWith(
@@ -204,22 +208,18 @@ class RideSummaryCard extends StatelessWidget {
         .toUpperCase();
   }
 
-  static const _months = [
-    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
-  ];
+  /// Ay adları elle listelenmez — intl aktif dilin kısaltmalarını verir.
+  static String _formatDate(BuildContext context, DateTime d) => DateFormat(
+    'd MMM HH:mm',
+    Localizations.localeOf(context).languageCode,
+  ).format(d.toLocal());
 
-  static String _formatDate(DateTime d) {
-    final local = d.toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${local.day} ${_months[local.month - 1]} ${two(local.hour)}:${two(local.minute)}';
-  }
-
-  static String _styleLabel(String raw) => switch (raw) {
-    'Sakin' => 'Sakin',
-    'Tour' => 'Tur',
-    'Viraj' => 'Viraj',
-    'Sehir' => 'Şehir',
+  /// Backend'in gönderdiği ham tarz değeri → ekran etiketi.
+  static String _styleLabel(String raw, AppLocalizations l10n) => switch (raw) {
+    'Sakin' => l10n.chill,
+    'Tour' => l10n.tour,
+    'Viraj' => l10n.rideStyleCurves,
+    'Sehir' => l10n.city,
     _ => raw,
   };
 }
@@ -230,11 +230,12 @@ class _DifficultyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final ({String label, Color color}) v = switch (difficulty) {
-      'Beginner' => (label: 'Başlangıç', color: Colors.green),
-      'Intermediate' => (label: 'Orta', color: Colors.orange),
-      'Advanced' => (label: 'İleri', color: Colors.deepOrange),
-      'Expert' => (label: 'Uzman', color: Colors.red),
+      'Beginner' => (label: l10n.beginner, color: Colors.green),
+      'Intermediate' => (label: l10n.intermediate, color: Colors.orange),
+      'Advanced' => (label: l10n.advanced, color: Colors.deepOrange),
+      'Expert' => (label: l10n.expert, color: Colors.red),
       _ => (label: difficulty, color: Theme.of(context).colorScheme.outline),
     };
     return Container(

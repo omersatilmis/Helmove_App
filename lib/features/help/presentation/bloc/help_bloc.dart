@@ -30,10 +30,8 @@ class HelpBloc extends Bloc<HelpEvent, HelpState> {
         status: HelpStatus.failure,
         errorMessage: failure.message,
       )),
-      (_) => emit(state.copyWith(
-        status: HelpStatus.success,
-        successMessage: 'Raporunuz başarıyla iletildi. Teşekkür ederiz.',
-      )),
+      // Başarı metni UI'da (l10n.reportSuccess) üretilir; bloc'un dili yok.
+      (_) => emit(state.copyWith(status: HelpStatus.success)),
     );
   }
 
@@ -50,10 +48,8 @@ class HelpBloc extends Bloc<HelpEvent, HelpState> {
         status: HelpStatus.failure,
         errorMessage: failure.message,
       )),
-      (_) => emit(state.copyWith(
-        status: HelpStatus.success,
-        successMessage: 'Geri bildiriminiz alındı. Katkınız için teşekkürler!',
-      )),
+      // Başarı metni UI'da (l10n.feedbackSuccess) üretilir.
+      (_) => emit(state.copyWith(status: HelpStatus.success)),
     );
   }
 

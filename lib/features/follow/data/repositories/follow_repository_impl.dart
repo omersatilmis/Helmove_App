@@ -3,6 +3,7 @@ import '../../../../core/error/failures.dart';
 import '../../domain/entities/follow_user.dart';
 import '../../domain/repositories/follow_repository.dart';
 import '../data_sources/follow_remote_data_source.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class FollowRepositoryImpl implements FollowRepository {
   final FollowRemoteDataSource remoteDataSource;
@@ -15,7 +16,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.followUser(userId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -25,7 +26,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.unfollowUser(userId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -35,7 +36,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.getFollowers(userId, page: page, pageSize: pageSize);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -45,7 +46,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.getFollowing(userId, page: page, pageSize: pageSize);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -55,7 +56,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.getMyFollowers(page: page, pageSize: pageSize);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -65,7 +66,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.getMyFollowing(page: page, pageSize: pageSize);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -75,7 +76,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.blockUser(userId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -85,7 +86,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.unblockUser(userId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -95,7 +96,7 @@ class FollowRepositoryImpl implements FollowRepository {
       final result = await remoteDataSource.getBlockedUsers();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

@@ -10,6 +10,7 @@ import 'package:helmove/core/config/env_config.dart';
 import 'package:helmove/core/network/auth_interceptor.dart';
 import 'package:helmove/core/network/auth_bootstrap_gate.dart';
 import 'package:helmove/core/network/etag_interceptor.dart';
+import 'locale_interceptor.dart';
 
 class NetworkModule {
   static String? _cachedBaseUrl;
@@ -130,7 +131,14 @@ class NetworkModule {
     );
 
     // Order is important:
-    // AuthInterceptor -> ETagInterceptor -> LogInterceptor
+    // AuthInterceptor -> LocaleInterceptor -> ETagInterceptor -> LogInterceptor
+    //
+    // LocaleInterceptor ETag'den ÖNCE gelmeli: ETag cache anahtarı
+    // Accept-Language başlığını da içeriyor (bkz. ETagInterceptor._cacheKeyFor),
+    // dolayısıyla başlığın anahtar hesaplanmadan önce eklenmiş olması gerekir.
+    // Aksi halde dil değişince eski dildeki yanıt 304 ile geri servis edilirdi.
+    dio.interceptors.add(LocaleInterceptor(sharedPreferences));
+
     dio.interceptors.add(ETagInterceptor(sharedPreferences));
 
     dio.interceptors.add(

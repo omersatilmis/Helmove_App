@@ -62,7 +62,10 @@ class NavigationTopHud extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              step?.instruction ?? 'Rotaya devam edin',
+                              step?.instruction ??
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.continueOnRoute,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
@@ -198,7 +201,11 @@ class NavigationSpeakingIndicator extends StatelessWidget {
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
-                        _label(speakers, state.currentUserId),
+                        _label(
+                          speakers,
+                          state.currentUserId,
+                          AppLocalizations.of(context)!,
+                        ),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -218,8 +225,12 @@ class NavigationSpeakingIndicator extends StatelessWidget {
     );
   }
 
-  static String _displayName(VoiceSessionParticipantEntity p, int? me) {
-    if (me != null && p.userId == me) return 'Sen';
+  static String _displayName(
+    VoiceSessionParticipantEntity p,
+    int? me,
+    AppLocalizations l10n,
+  ) {
+    if (me != null && p.userId == me) return l10n.you;
     final full = [p.firstName, p.lastName]
         .where((s) => s != null && s.trim().isNotEmpty)
         .map((s) => s!.trim())
@@ -228,16 +239,25 @@ class NavigationSpeakingIndicator extends StatelessWidget {
     if (p.username != null && p.username!.trim().isNotEmpty) {
       return p.username!.trim();
     }
-    return 'Sürücü';
+    return l10n.riderLabel;
   }
 
-  static String _label(List<VoiceSessionParticipantEntity> speakers, int? me) {
+  static String _label(
+    List<VoiceSessionParticipantEntity> speakers,
+    int? me,
+    AppLocalizations l10n,
+  ) {
     if (speakers.length == 1) {
-      final n = _displayName(speakers.first, me);
-      return n == 'Sen' ? 'Konuşuyorsun' : '$n konuşuyor';
+      final speaker = speakers.first;
+      // Kimlik üzerinden karşılaştırılır — çevrilmiş ada bakmak dil
+      // değiştiğinde sessizce yanlış dalı seçerdi.
+      if (me != null && speaker.userId == me) return l10n.youAreSpeaking;
+      return l10n.someoneSpeaking(_displayName(speaker, me, l10n));
     }
-    final first = _displayName(speakers.first, me);
-    return '$first +${speakers.length - 1} konuşuyor';
+    return l10n.multipleSpeaking(
+      _displayName(speakers.first, me, l10n),
+      speakers.length - 1,
+    );
   }
 }
 

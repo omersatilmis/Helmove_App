@@ -2,6 +2,10 @@ import 'package:equatable/equatable.dart';
 import '../../domain/entities/notification_entity.dart';
 import '../../domain/entities/notification_group_entity.dart';
 
+/// Bildirim akışının kullanıcıya gösterdiği hata kimlikleri. Bloc'un
+/// [BuildContext]'i olmadığı için metin değil kimlik taşınır.
+enum NotificationsFeedback { loadFailed, deleteFailed, unexpected }
+
 enum NotificationsStatus { initial, loading, success, failure }
 
 class NotificationsState extends Equatable {
@@ -13,6 +17,9 @@ class NotificationsState extends Equatable {
   final int currentPage;
   final String? errorMessage;
 
+  /// Uygulama kaynaklı hata kimliği; doluysa UI bunu çevirip gösterir.
+  final NotificationsFeedback? feedback;
+
   const NotificationsState({
     this.status = NotificationsStatus.initial,
     this.groups = const [],
@@ -21,6 +28,7 @@ class NotificationsState extends Equatable {
     this.hasReachedMax = false,
     this.currentPage = 1,
     this.errorMessage,
+    this.feedback,
   });
 
   NotificationsState copyWith({
@@ -31,6 +39,7 @@ class NotificationsState extends Equatable {
     bool? hasReachedMax,
     int? currentPage,
     String? errorMessage,
+    NotificationsFeedback? feedback,
   }) {
     return NotificationsState(
       status: status ?? this.status,
@@ -40,6 +49,7 @@ class NotificationsState extends Equatable {
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       currentPage: currentPage ?? this.currentPage,
       errorMessage: errorMessage ?? this.errorMessage,
+      feedback: feedback ?? this.feedback,
     );
   }
 
@@ -52,5 +62,6 @@ class NotificationsState extends Equatable {
         hasReachedMax,
         currentPage,
         errorMessage,
+        feedback,
       ];
 }

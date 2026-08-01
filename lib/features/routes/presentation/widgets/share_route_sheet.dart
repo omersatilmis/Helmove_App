@@ -5,7 +5,9 @@ import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/domain/repositories/routes_repository.dart';
+import 'package:helmove/features/routes/presentation/route_type_l10n.dart';
 import 'package:helmove/features/routes/presentation/widgets/route_photos_field.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Kayıtlı bir sürüşü rota olarak paylaşma sheet'i.
 /// Başarıda oluşan [SharedRouteEntity] ile kapanır; iptal/başarısızlıkta null.
@@ -61,11 +63,9 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
   @override
   void initState() {
     super.initState();
-    // Rota etiketi varsa ("İstanbul → Şile") başlığa onu öner, yoksa ride adı.
-    final label = widget.ride.routeLabel;
-    _titleController = TextEditingController(
-      text: label.isNotEmpty ? label : widget.ride.title,
-    );
+    // Başlık otomatik doldurulmaz — kullanıcı rotasına bilinçli bir isim verir
+    // (zorunlu alan). Konum/ride adıyla ön doldurmak tek düze isimler üretiyordu.
+    _titleController = TextEditingController();
   }
 
   @override
@@ -76,13 +76,14 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
   }
 
   Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = 'Rotana bir isim ver.');
+      setState(() => _error = l10n.routeNameRequired);
       return;
     }
     if (_stars == 0) {
-      setState(() => _error = 'Rotanı değerlendirmen gerekiyor.');
+      setState(() => _error = l10n.routeRatingRequired);
       return;
     }
     // Kapanış/route değişimi sırasında odaklı EditableText'in dirty kalmasını
@@ -126,6 +127,7 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -148,12 +150,25 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
             children: [
               Icon(Icons.route_rounded, color: colorScheme.primary),
               const SizedBox(width: 10),
-              Text(
-                'Rotayı Paylaş',
-                style: AppTextStyles.h3.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  l10n.shareRouteTitle,
+                  style: AppTextStyles.h3.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+              ),
+              // Tam ekran scroll-controlled sheet'te barrier görünmez ve
+              // drag-to-dismiss uzun içerikte çalışmaz; açık bir kapat butonu
+              // olmadan kullanıcı sheet'te sıkışıp kalıyordu.
+              IconButton(
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: l10n.close,
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
@@ -169,9 +184,11 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
           TextField(
             controller: _titleController,
             maxLength: 60,
-            decoration: const InputDecoration(
-              labelText: 'Rota adı',
-              border: OutlineInputBorder(),
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: l10n.routeNameLabelRequired,
+              hintText: l10n.routeNameHint,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -179,15 +196,15 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
             controller: _descriptionController,
             maxLines: 3,
             maxLength: 280,
-            decoration: const InputDecoration(
-              labelText: 'Açıklama (opsiyonel)',
-              hintText: 'Yol durumu, manzara, mola noktaları...',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: l10n.descriptionOptional,
+              hintText: l10n.routeDescriptionHint,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Rotanı değerlendir (zorunlu)',
+            l10n.rateYourRouteRequired,
             style: AppTextStyles.bodySmall.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
@@ -218,7 +235,7 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Rota tipi',
+            l10n.routeTypeLabel,
             style: AppTextStyles.bodySmall.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
@@ -231,7 +248,7 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
             children: RouteType.values.map((t) {
               final selected = _selectedTypes.contains(t);
               return FilterChip(
-                label: Text(t.label),
+                label: Text(t.label(l10n)),
                 selected: selected,
                 onSelected: (_) => setState(() {
                   selected ? _selectedTypes.remove(t) : _selectedTypes.add(t);
@@ -247,9 +264,9 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Herkese açık'),
+            title: Text(l10n.publicToggle),
             subtitle: Text(
-              'Kapalıysa yalnızca sen görürsün',
+              l10n.publicToggleSubtitle,
               style: AppTextStyles.bodySmall.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -260,9 +277,9 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Hız istatistiklerini göster'),
+            title: Text(l10n.showSpeedStats),
             subtitle: Text(
-              'Kapalıysa ort./maks. hız başkalarına görünmez',
+              l10n.showSpeedStatsSubtitle,
               style: AppTextStyles.bodySmall.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -289,7 +306,7 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.public_rounded),
-              label: Text(_submitting ? 'Paylaşılıyor...' : 'Paylaş'),
+              label: Text(_submitting ? l10n.sharing : l10n.share),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),

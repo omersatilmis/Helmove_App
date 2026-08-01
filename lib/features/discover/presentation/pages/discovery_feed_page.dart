@@ -250,7 +250,7 @@ class _DiscoveryFeedPageState extends State<DiscoveryFeedPage>
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
           onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: 'Geri',
+          tooltip: AppLocalizations.of(context)!.back,
         ),
         title: Text(AppLocalizations.of(context)!.bottomNavDiscover),
       ),

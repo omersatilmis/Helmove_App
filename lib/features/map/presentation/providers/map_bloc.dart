@@ -31,6 +31,16 @@ class MapBloc extends Bloc<MapEvent, MapState> {
   static const String _errorNetworkKey = 'map_error_network';
   static const String _errorInvalidResponseKey = 'map_error_invalid_response';
   static const String _errorUnknownKey = 'map_error_unknown';
+  static const String _errorSelectStartEndKey = 'map_error_select_start_end';
+  static const String _errorSuggestionsFailedKey =
+      'map_error_suggestions_failed';
+  static const String _errorRouteFetchFailedKey =
+      'map_error_route_fetch_failed';
+  static const String _errorRouteNotFoundKey = 'map_error_route_not_found';
+  static const String _errorCreateRouteFirstKey =
+      'map_error_create_route_first';
+  static const String _errorLocationUnavailableKey =
+      'map_error_location_unavailable';
 
   final SearchLocationUseCase _searchLocation;
   final SearchLocationSuggestionsUseCase _searchSuggestions;
@@ -326,7 +336,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       emit(
         state.copyWith(
           status: MapStatus.error,
-          error: 'Başlangıç ve bitiş seçin.',
+          error: _errorSelectStartEndKey,
           isRouting: false,
         ),
       );
@@ -434,7 +444,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
         state.copyWith(
           suggestions: const [],
           isSuggesting: false,
-          error: 'Arama önerileri alınamadı.',
+          error: _errorSuggestionsFailedKey,
         ),
       );
     }
@@ -761,7 +771,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       emit(
         state.copyWith(
           status: MapStatus.error,
-          error: 'Rota alınamadı.',
+          error: _errorRouteFetchFailedKey,
           isRouting: false,
           isRouteActive: false,
           routePois: const [],
@@ -778,7 +788,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       emit(
         state.copyWith(
           status: MapStatus.error,
-          error: 'Rota bulunamadı',
+          error: _errorRouteNotFoundKey,
           isRouting: false,
           isRouteActive: false,
           clearSelectedStepIndex: true,
@@ -982,7 +992,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     if (routeStart == null || routeEnd == null) {
       emit(state.copyWith(
         status: MapStatus.error,
-        error: 'Önce bir rota oluştur.',
+        error: _errorCreateRouteFirstKey,
       ));
       return;
     }
@@ -995,7 +1005,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     if (gpsLocation == null) {
       emit(state.copyWith(
         status: MapStatus.error,
-        error: 'Konum alınamadı. GPS ve konum iznini kontrol et.',
+        error: _errorLocationUnavailableKey,
       ));
       return;
     }
@@ -1213,7 +1223,10 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       ];
 
       emit(state.copyWith(
-        startPoint: LocationEntity(point: position, label: 'Konumun'),
+        startPoint: LocationEntity(
+          point: position,
+          label: LocationEntity.currentLocationLabel,
+        ),
         routeCorridor: corridor,
         isRerouting: true,
       ));

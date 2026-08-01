@@ -210,9 +210,9 @@ class _CommunicationPageState extends State<CommunicationPage> {
       TierUpsellSheet.show(
         context,
         requiredTier: UserTier.plus,
-        featureTitle: 'SOS özelliği Plus üyelere özel',
+        featureTitle: AppLocalizations.of(context)!.sosPlusOnlyTitle,
         featureDescription:
-            'Acil durum SOS bildirimi göndermek için Plus üyeliğe geçmen gerekiyor.',
+            AppLocalizations.of(context)!.sosPlusOnlyMessage,
         icon: Icons.sos_rounded,
       );
       return;
@@ -518,10 +518,10 @@ class _CommunicationPageState extends State<CommunicationPage> {
                                       context,
                                       requiredTier: UserTier.plus,
                                       featureTitle:
-                                          'Grup sürüşü oluşturma Plus özelliği',
-                                      featureDescription:
-                                          'Free üyeler grup sürüşlerine katılabilir. '
-                                          'Yeni grup oluşturmak için Plus üyeliğe geç.',
+                                          AppLocalizations.of(context)!.createRidePlusOnlyTitle,
+                                      featureDescription: AppLocalizations.of(
+                                        context,
+                                      )!.createRidePlusOnlyMessage,
                                       icon: Icons.group_add_rounded,
                                     );
                                     return;

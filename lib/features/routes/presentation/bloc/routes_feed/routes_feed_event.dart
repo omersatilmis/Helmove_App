@@ -1,17 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-/// Mesafe aralığı filtresi (chip'ler).
-enum RouteDistanceFilter {
-  any(null, null, 'Tümü'),
-  short(null, 50, '< 50 km'),
-  medium(50, 150, '50–150 km'),
-  long(150, null, '150+ km');
-
-  final double? minKm;
-  final double? maxKm;
-  final String label;
-  const RouteDistanceFilter(this.minKm, this.maxKm, this.label);
-}
+import '../../../../content/posts/domain/entities/feed_scope.dart';
 
 sealed class RoutesFeedEvent extends Equatable {
   const RoutesFeedEvent();
@@ -29,22 +18,14 @@ class RoutesQueryChanged extends RoutesFeedEvent {
   List<Object?> get props => [query];
 }
 
-/// Mesafe filtresi değişti.
-class RoutesDistanceFilterChanged extends RoutesFeedEvent {
-  final RouteDistanceFilter filter;
-  const RoutesDistanceFilterChanged(this.filter);
+/// Kapsam çipi değişti (Global / Ülkem / Arkadaşlar / Rotalarım).
+/// Aktif mod (Keşfet veya Yakındakiler) korunur, liste baştan yüklenir.
+class RoutesScopeChanged extends RoutesFeedEvent {
+  final FeedScope scope;
+  const RoutesScopeChanged(this.scope);
 
   @override
-  List<Object?> get props => [filter];
-}
-
-/// Sıralama değişti (Yeni ↔ Popüler).
-class RoutesSortChanged extends RoutesFeedEvent {
-  final bool popular;
-  const RoutesSortChanged({required this.popular});
-
-  @override
-  List<Object?> get props => [popular];
+  List<Object?> get props => [scope];
 }
 
 /// Mod değişti (Keşfet ↔ Yakındakiler).

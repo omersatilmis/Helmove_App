@@ -21,6 +21,7 @@ import '../../../../features/group_ride/domain/entities/group_ride_entity.dart';
 import '../../../../core/navigation/base_navigation_args.dart';
 import '../../../../core/mixins/navigation_guard_mixin.dart';
 import '../../../../features/attendance_management/domain/entities/group_role.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class GroupSettings extends StatefulWidget {
   final GroupRideArgs data;
@@ -232,7 +233,7 @@ class _GroupSettingsState extends State<GroupSettings>
           if (state.message.contains(l10n.updated)) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text(state.message)));
+            ).showSnackBar(SnackBar(content: Text(resolveErrorText(state.message, AppLocalizations.of(context)!))));
           }
         }
       },

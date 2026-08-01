@@ -21,7 +21,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
       return ProfileMapper.toProfileEntity(response.data!);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -63,7 +63,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
       return ProfileMapper.toProfileEntity(response.data!);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -76,7 +76,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
       return ProfileMapper.toProfileEntity(response.data!);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -89,7 +89,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
       return response.data!.profileImageUrl ?? '';
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -99,7 +99,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       final url = await _remoteDataSource.updateCoverPhoto(imagePath);
       return url;
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -112,7 +112,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       );
       await _remoteDataSource.updateLocation(request);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -125,7 +125,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
       return ProfileMapper.toMotorcycleEntityList(response.data!);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -154,7 +154,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       final result = await _remoteDataSource.addMotorcycle(dto);
       return ProfileMapper.toMotorcycleEntity(result);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -187,7 +187,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       );
       return ProfileMapper.toMotorcycleEntity(result);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -196,7 +196,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     try {
       await _remoteDataSource.deleteMotorcycle(motorcycleId);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -205,7 +205,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     try {
       await _remoteDataSource.setPrimaryMotorcycle(motorcycleId);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -214,7 +214,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     try {
       await _remoteDataSource.setOnlineStatus(isOnline);
     } catch (e) {
-      throw Exception(ErrorHandler.getErrorMessage(e));
+      throw ErrorHandler.asAppException(e);
     }
   }
 

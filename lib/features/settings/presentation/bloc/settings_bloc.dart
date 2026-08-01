@@ -53,7 +53,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       (_) => emit(
         state.copyWith(
           status: SettingsStatus.success,
-          successMessage: 'Gizlilik ayarları güncellendi',
+          successMessage: SettingsSuccessMessage.privacyUpdated,
         ),
       ),
     );
@@ -75,7 +75,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       (_) => emit(
         state.copyWith(
           status: SettingsStatus.success,
-          successMessage: 'Birim ayarları güncellendi',
+          successMessage: SettingsSuccessMessage.unitsUpdated,
         ),
       ),
     );
@@ -97,7 +97,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       (_) => emit(
         state.copyWith(
           status: SettingsStatus.success,
-          successMessage: 'Harita ayarları güncellendi',
+          successMessage: SettingsSuccessMessage.mapUpdated,
         ),
       ),
     );

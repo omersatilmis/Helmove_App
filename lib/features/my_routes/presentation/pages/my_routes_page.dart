@@ -20,6 +20,9 @@ import 'package:helmove/features/my_routes/presentation/widgets/my_route_card.da
 import 'package:helmove/features/ride_history/domain/entities/ride_entity.dart';
 import 'package:helmove/features/ride_history/presentation/providers/ride_history_provider.dart';
 import 'package:helmove/features/routes/presentation/widgets/share_route_sheet.dart';
+import 'package:helmove/features/share_card/domain/share_card_data.dart';
+import 'package:helmove/features/share_card/presentation/share_card_page.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class MyRoutesPage extends StatefulWidget {
   const MyRoutesPage({super.key});
@@ -52,6 +55,7 @@ class _MyRoutesPageState extends State<MyRoutesPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -68,7 +72,7 @@ class _MyRoutesPageState extends State<MyRoutesPage>
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Rotalarım',
+                    l10n.myRoutesTitle,
                     style: AppTextStyles.h3.copyWith(color: cs.onSurface),
                   ),
                 ],
@@ -82,9 +86,9 @@ class _MyRoutesPageState extends State<MyRoutesPage>
               ),
               unselectedLabelStyle: AppTextStyles.bodyMedium,
               indicatorSize: TabBarIndicatorSize.label,
-              tabs: const [
-                Tab(text: 'Geçmiş Rotalarım'),
-                Tab(text: 'Planlanan Rotalar'),
+              tabs: [
+                Tab(text: l10n.myRoutesTabHistory),
+                Tab(text: l10n.myRoutesTabPlanned),
               ],
             ),
             Expanded(
@@ -145,10 +149,11 @@ class _RideHistoryTabState extends State<_RideHistoryTab> {
           );
         }
         if (provider.isEmpty) {
+          final l10n = AppLocalizations.of(context)!;
           return _EmptyState(
             icon: Icons.route_rounded,
-            title: 'Henüz sürüş geçmişin yok',
-            subtitle: 'Sürüşe çıktığında burada görünecek.',
+            title: l10n.rideHistoryEmptyTitle,
+            subtitle: l10n.rideHistoryEmptySubtitle,
           );
         }
         return RefreshIndicator(
@@ -179,13 +184,14 @@ class _RideTile extends StatelessWidget {
 
   /// Sürüşü rota olarak paylaş (Rotalar feed'ine).
   Future<void> _share(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final route = await ShareRouteSheet.show(context, ride: ride);
     if (route == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Rotan paylaşıldı!'),
+        content: Text(l10n.routeSharedSuccess),
         action: SnackBarAction(
-          label: 'Gör',
+          label: l10n.viewAction,
           onPressed: () => context.push('/routes/${route.id}', extra: route),
         ),
       ),
@@ -194,24 +200,23 @@ class _RideTile extends StatelessWidget {
 
   Future<void> _delete(BuildContext context) async {
     final provider = context.read<RideHistoryProvider>();
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sürüşü Sil'),
-        content: const Text(
-          'Bu sürüş kaydı kalıcı olarak silinecek. Emin misin?',
-        ),
+        title: Text(l10n.deleteRideTitle),
+        content: Text(l10n.deleteRideMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.giveUp),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Sil'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -223,7 +228,11 @@ class _RideTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateLabel = DateFormat('d MMM yyyy', 'tr_TR').format(ride.startedAt);
+    final l10n = AppLocalizations.of(context)!;
+    final dateLabel = DateFormat(
+      'd MMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(ride.startedAt);
     final isShared = ride.sharedRouteId != null;
 
     return MyRouteCard(
@@ -231,36 +240,57 @@ class _RideTile extends StatelessWidget {
       title: ride.routeLabel.isNotEmpty ? ride.routeLabel : ride.title,
       infoLine:
           '$dateLabel · ${ride.distanceFormatted} · ${ride.durationFormatted}',
-      badge: isShared ? 'Paylaşıldı' : null,
+      badge: isShared ? l10n.sharedBadge : null,
       onTap: () => context.push('/ride-history/${ride.id}', extra: ride),
       actionButton: isShared
           ? FilledButton.tonalIcon(
               onPressed: () => context.push('/routes/${ride.sharedRouteId}'),
               icon: const Icon(Icons.visibility_rounded, size: 16),
-              label: const Text('Rotayı Gör'),
+              label: Text(l10n.viewRouteAction),
               style: _actionStyle,
             )
           : FilledButton.tonalIcon(
               onPressed: ride.id != null ? () => _share(context) : null,
               icon: const Icon(Icons.ios_share_rounded, size: 16),
-              label: const Text('Paylaş'),
+              label: Text(l10n.share),
               style: _actionStyle,
             ),
       menuItems: [
         if (ride.id != null)
           MyRouteCardMenuItem(
+            icon: Icons.image_outlined,
+            label: l10n.shareCardShareAction,
+            onTap: () => _openShareCard(context),
+          ),
+        if (ride.id != null)
+          MyRouteCardMenuItem(
             icon: Icons.ios_share_rounded,
-            label: 'GPX olarak dışa aktar',
+            label: l10n.exportAsGpx,
             onTap: () => _exportGpx(context),
           ),
         if (ride.id != null)
           MyRouteCardMenuItem(
             icon: Icons.delete_outline_rounded,
-            label: 'Sürüşü Sil',
+            label: l10n.deleteRideAction,
             destructive: true,
             onTap: () => _delete(context),
           ),
       ],
+    );
+  }
+
+  /// Paylaşılabilir görsel kart. Liste ucu nokta listesi döndürmüyor →
+  /// iz için detay tembel olarak çekilir (kart sayfası spinner gösterir).
+  void _openShareCard(BuildContext context) {
+    final rideId = ride.id;
+    if (rideId == null) return;
+    final repository = sl<RideRepository>();
+
+    ShareCardPage.open(
+      context,
+      load: () async =>
+          ShareCardData.fromRide(await repository.getRideById(rideId)),
+      fileBaseName: ride.title,
     );
   }
 
@@ -306,11 +336,11 @@ class _PlannedRoutesTab extends StatelessWidget {
           );
         }
         if (provider.isEmpty) {
+          final l10n = AppLocalizations.of(context)!;
           return _EmptyState(
             icon: Icons.map_outlined,
-            title: 'Kayıtlı rota yok',
-            subtitle:
-                'Rota keşfederken "Bu rotayı kullan" dersen\nburada saklanır.',
+            title: l10n.plannedRoutesEmptyTitle,
+            subtitle: l10n.plannedRoutesEmptySubtitle,
           );
         }
         return ListView.builder(
@@ -354,28 +384,32 @@ class _SavedRouteTile extends StatelessWidget {
             ),
           )
           .toList(),
+      // Harita sekmesindeki "geçici rota" şeridinde görünür; kullanıcı sekmeden
+      // çıkınca rota otomatik temizlenir (bkz. MapPage._onRouterLocationChanged).
+      label: route.displayTitle,
     );
     mapRoutePreloadNotifier.value = args;
     context.go('/map');
   }
 
   Future<void> _delete(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rotayı Sil'),
-        content: const Text('Bu rota kayıtlardan silinecek. Emin misin?'),
+        title: Text(l10n.deleteRouteTitle),
+        content: Text(l10n.deleteRouteMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.giveUp),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Sil'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -387,19 +421,22 @@ class _SavedRouteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateLabel =
-        DateFormat('d MMM yyyy', 'tr_TR').format(route.savedAt.toLocal());
+    final l10n = AppLocalizations.of(context)!;
+    final dateLabel = DateFormat(
+      'd MMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(route.savedAt.toLocal());
 
     return MyRouteCard(
       imageUrl: route.routeImageUrl,
       title: route.displayTitle,
       infoLine:
-          'Kaydedildi: $dateLabel · ${route.distanceFormatted} · ${route.durationFormatted}',
+          '${l10n.savedOnPrefix}: $dateLabel · ${route.distanceFormatted} · ${route.durationFormatted}',
       onTap: () => _openOnMap(context),
       actionButton: FilledButton.tonalIcon(
         onPressed: () => _openOnMap(context),
         icon: const Icon(Icons.map_rounded, size: 16),
-        label: const Text('Haritada Aç'),
+        label: Text(l10n.openOnMap),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           textStyle:
@@ -408,8 +445,18 @@ class _SavedRouteTile extends StatelessWidget {
       ),
       menuItems: [
         MyRouteCardMenuItem(
+          icon: Icons.image_outlined,
+          label: l10n.shareCardShareAction,
+          onTap: () => ShareCardPage.open(
+            context,
+            // Planlanan rotanın geometrisi zaten elde — ağ çağrısı yok.
+            load: () async => ShareCardData.fromSavedRoute(route),
+            fileBaseName: route.displayTitle,
+          ),
+        ),
+        MyRouteCardMenuItem(
           icon: Icons.ios_share_rounded,
-          label: 'GPX olarak dışa aktar',
+          label: l10n.exportAsGpx,
           onTap: () => exportGpx(
             context,
             fileBaseName: route.displayTitle,
@@ -419,7 +466,7 @@ class _SavedRouteTile extends StatelessWidget {
         ),
         MyRouteCardMenuItem(
           icon: Icons.delete_outline_rounded,
-          label: 'Rotayı Sil',
+          label: l10n.deleteRouteAction,
           destructive: true,
           onTap: () => _delete(context),
         ),
@@ -500,7 +547,10 @@ class _ErrorState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: onRetry, child: const Text('Tekrar Dene')),
+          FilledButton(
+            onPressed: onRetry,
+            child: Text(AppLocalizations.of(context)!.tryAgainButton),
+          ),
         ],
       ),
     );

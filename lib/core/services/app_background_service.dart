@@ -5,7 +5,9 @@ import 'dart:ui';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:helmove/l10n/app_localizations.dart';
 import '../utils/app_logger.dart';
 
 @pragma('vm:entry-point')
@@ -152,6 +154,39 @@ class AppBackgroundService {
 
   /// Background isolate entrypoint. Use only ServiceInstance here.
   @pragma('vm:entry-point')
+
+  /// Uygulama adı — marka, çevrilmez.
+  static const String _appName = 'Moto Comm';
+
+  /// Arka plan isolate'i widget ağacına bağlı olmadığı için
+  /// [AppLocalizations.of] kullanılamaz; kayıtlı dil tercihi okunup çeviriler
+  /// elle yüklenir. Tercih yoksa cihaz dili, o da desteklenmiyorsa ilk
+  /// desteklenen dil kullanılır.
+  static Future<AppLocalizations> _loadLocalizations() async {
+    Locale locale = const Locale('tr');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('language_code');
+      if (saved != null && saved.isNotEmpty) {
+        locale = Locale(saved);
+      } else {
+        final deviceTag = PlatformDispatcher.instance.locale.languageCode;
+        if (AppLocalizations.supportedLocales.any(
+          (l) => l.languageCode == deviceTag,
+        )) {
+          locale = Locale(deviceTag);
+        }
+      }
+    } catch (e) {
+      AppLogger.warning('BackgroundService: dil tercihi okunamadı: $e');
+    }
+
+    if (!AppLocalizations.delegate.isSupported(locale)) {
+      locale = AppLocalizations.supportedLocales.first;
+    }
+    return AppLocalizations.delegate.load(locale);
+  }
+
   static void _onStart(ServiceInstance service) async {
     // [CLEANUP] Arka plan isolate'inde herhangi bir iş mantığı veya API isteği
     // çalışmadığı için gereksiz bellek tüketimini önlemek adına DI kaydı kaldırıldı.
@@ -170,9 +205,10 @@ class AppBackgroundService {
     });
 
     if (service is AndroidServiceInstance) {
+      final l10n = await _loadLocalizations();
       service.setForegroundNotificationInfo(
-        title: 'Moto Comm',
-        content: 'Sesli iletisim arkaplanda aktif',
+        title: _appName,
+        content: l10n.backgroundVoiceActive,
       );
     }
 

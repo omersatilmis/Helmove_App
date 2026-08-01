@@ -9,6 +9,7 @@ import '../../../../../core/widgets/app_button.dart';
 import '../../../../../core/widgets/app_input_field.dart';
 import '../bloc/create_post_cubit.dart';
 import '../bloc/create_post_state.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class CreatePostPage extends StatefulWidget {
   const CreatePostPage({super.key});
@@ -46,7 +47,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
           } else if (state.status == CreatePostStatus.failure) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(state.errorMessage ?? AppLocalizations.of(context)!.unknownError),
+                content: Text(errorTextOr(state.errorMessage, AppLocalizations.of(context)!.unknownError)),
                 backgroundColor: AppColors.error,
               ),
             );

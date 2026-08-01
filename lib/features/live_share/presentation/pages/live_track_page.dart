@@ -2,18 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:signalr_netcore/signalr_client.dart' show HubConnectionState;
 
 import '../../../map/config/mapbox_config.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/services/models/live_share_payloads.dart';
 import '../../../../core/services/signalr_service.dart';
 import '../../../group_ride/presentation/live_ride/rider_marker_factory.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// `helmove://track/{token}` deep link'inden açılır — takipçi tarafı.
 /// Yayıncının `share:{token}` grubuna katılır, konum güncellemelerini
-/// dinleyip haritada tek marker olarak render eder. Backend hazır olmadan
-/// hiç veri gelmeyebilir; bu durumda "Bağlanılıyor…" gösterilir — bkz.
-/// `docs/backend_live_share_spec.md`.
+/// dinleyip haritada tek marker olarak render eder. Yayın yoksa/bittiyse
+/// `broadcastUnavailable`, veri beklenirken `connectingEllipsis` gösterilir —
+/// bkz. `docs/backend_live_share_spec.md`.
 class LiveTrackPage extends StatefulWidget {
   final String token;
 
@@ -34,10 +36,13 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
   StreamSubscription<LiveShareLocationPayload>? _snapshotSub;
   StreamSubscription<LiveShareLocationPayload>? _updateSub;
   StreamSubscription<LiveShareEndedPayload>? _endedSub;
+  StreamSubscription<HubConnectionState>? _connSub;
+  HubConnectionState? _lastConnState;
 
   LiveShareLocationPayload? _publisher;
   bool _ended = false;
   bool _joined = false;
+  bool _joinFailed = false;
 
   @override
   void initState() {
@@ -55,6 +60,9 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
           if (!mounted) return;
           setState(() => _ended = true);
         });
+    // Reconnect'te grup üyeliği (connection-scoped) düşer; yeniden katılmazsak
+    // sayfa sessizce sağır kalır.
+    _connSub = _signalR.connectionStateStream.listen(_onConnectionState);
     unawaited(_join());
   }
 
@@ -62,7 +70,30 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
     await ensureCommunicationRuntimeStarted();
     final ok = await _signalR.joinShareGroup(widget.token);
     if (!mounted) return;
-    setState(() => _joined = ok);
+    setState(() {
+      _joined = ok;
+      // Sunucu geçersiz/bitmiş token'da HubException atar — sonsuz
+      // "Bağlanılıyor…" yerine kullanıcıya durumu söyle.
+      _joinFailed = !ok;
+    });
+  }
+
+  void _onConnectionState(HubConnectionState state) {
+    final previous = _lastConnState;
+    _lastConnState = state;
+    if (state == HubConnectionState.Connected &&
+        previous != null &&
+        previous != HubConnectionState.Connected) {
+      unawaited(_join());
+    }
+  }
+
+  Future<void> _retryJoin() async {
+    setState(() {
+      _joinFailed = false;
+      _ended = false;
+    });
+    await _join();
   }
 
   void _onLocation(LiveShareLocationPayload payload) {
@@ -70,6 +101,7 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
     setState(() {
       _publisher = payload;
       _ended = false;
+      _joinFailed = false;
     });
     unawaited(_renderMarker(payload));
     unawaited(
@@ -126,6 +158,7 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
     _snapshotSub?.cancel();
     _updateSub?.cancel();
     _endedSub?.cancel();
+    _connSub?.cancel();
     if (_joined) unawaited(_signalR.leaveShareGroup(widget.token));
     super.dispose();
   }
@@ -139,8 +172,10 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
       appBar: AppBar(
         title: Text(
           publisher?.publisherName != null
-              ? '${publisher!.publisherName} — Canlı Konum'
-              : 'Canlı Konum',
+              ? AppLocalizations.of(
+                  context,
+                )!.livePublisherLocation(publisher!.publisherName!)
+              : AppLocalizations.of(context)!.liveLocationTitle,
         ),
       ),
       body: Stack(
@@ -160,14 +195,36 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
             Positioned.fill(
               child: Container(
                 color: theme.colorScheme.surface.withValues(alpha: 0.85),
-                child: const Center(
+                child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 16),
-                      Text('Bağlanılıyor…'),
-                    ],
+                    children: _joinFailed
+                        ? [
+                            Icon(
+                              Icons.link_off_rounded,
+                              size: 40,
+                              color: theme.colorScheme.error,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.broadcastUnavailable,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            TextButton(
+                              onPressed: _retryJoin,
+                              child: Text(AppLocalizations.of(context)!.retry),
+                            ),
+                          ]
+                        : [
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 16),
+                            Text(
+                              AppLocalizations.of(context)!.connectingEllipsis,
+                            ),
+                          ],
                   ),
                 ),
               ),
@@ -191,7 +248,7 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Yayın sona erdi.',
+                          AppLocalizations.of(context)!.broadcastEnded,
                           style: TextStyle(
                             color: theme.colorScheme.onErrorContainer,
                             fontWeight: FontWeight.bold,
@@ -227,7 +284,7 @@ class _LiveTrackPageState extends State<LiveTrackPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          publisher.publisherName ?? 'Sürücü',
+                          publisher.publisherName ?? AppLocalizations.of(context)!.riderLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),

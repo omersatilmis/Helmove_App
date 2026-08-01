@@ -8,7 +8,7 @@ abstract class ChatState extends Equatable {
   List<Object> get props => [];
 }
 
-enum ChatErrorType { generic, friendshipRequired }
+enum ChatErrorType { generic, friendshipRequired, clearFailed }
 
 class ChatInitial extends ChatState {}
 

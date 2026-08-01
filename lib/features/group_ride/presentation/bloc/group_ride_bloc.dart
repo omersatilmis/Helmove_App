@@ -545,7 +545,8 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
 
       if (failureMessage != null && _isNotFoundFailure(failureMessage!)) {
         refreshCoordinator.reportNotFound(
-          message: 'Grup artık mevcut değil',
+          // Boş: metin UI'da (VoiceSessionErrorKind.groupGoneSafeExit) üretilir.
+          message: '',
           source: RealtimeStateCoordinator.sourceGroupRide,
           dedupKey: 'group_ride_404:${event.rideId}',
         );
@@ -594,7 +595,8 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
       (failure) {
         if (_isNotFoundFailure(failure.message)) {
           refreshCoordinator.reportNotFound(
-            message: 'Grup artık mevcut değil',
+            // Boş: metin UI'da (VoiceSessionErrorKind.groupGoneSafeExit) üretilir.
+          message: '',
             source: RealtimeStateCoordinator.sourceGroupRide,
             dedupKey: 'group_ride_404:$rideId',
           );
@@ -686,7 +688,7 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
   ) async {
     try {
       await startRideUseCase.execute(event.rideId);
-      emit(GroupRideStatusChanged(event.rideId, 'Tur başlatıldı'));
+      emit(GroupRideStatusChanged(event.rideId, GroupRideStatusAction.started));
       add(LoadGroupRideDetailsEvent(event.rideId, force: true));
     } catch (e) {
       emit(GroupRideFailure(_statusActionError(e)));
@@ -699,7 +701,9 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
   ) async {
     try {
       await completeRideUseCase.execute(event.rideId);
-      emit(GroupRideStatusChanged(event.rideId, 'Tur tamamlandı'));
+      emit(
+        GroupRideStatusChanged(event.rideId, GroupRideStatusAction.completed),
+      );
       add(LoadGroupRideDetailsEvent(event.rideId, force: true));
     } catch (e) {
       emit(GroupRideFailure(_statusActionError(e)));
@@ -712,7 +716,9 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
   ) async {
     try {
       await cancelRideUseCase.execute(event.rideId);
-      emit(GroupRideStatusChanged(event.rideId, 'Tur iptal edildi'));
+      emit(
+        GroupRideStatusChanged(event.rideId, GroupRideStatusAction.cancelled),
+      );
       add(LoadGroupRideDetailsEvent(event.rideId, force: true));
     } catch (e) {
       emit(GroupRideFailure(_statusActionError(e)));
@@ -725,7 +731,9 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
   ) async {
     try {
       await postponeRideUseCase.execute(event.rideId, event.newDateTime);
-      emit(GroupRideStatusChanged(event.rideId, 'Tur ertelendi'));
+      emit(
+        GroupRideStatusChanged(event.rideId, GroupRideStatusAction.postponed),
+      );
       add(LoadGroupRideDetailsEvent(event.rideId, force: true));
     } catch (e) {
       emit(GroupRideFailure(_statusActionError(e)));

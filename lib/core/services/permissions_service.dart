@@ -161,21 +161,18 @@ class PermissionsService {
     final foregroundResults = await _requestPermissions(foregroundPermissions);
     final results = <Permission, PermissionStatus>{...foregroundResults};
 
-    final whenInUseGranted = _isGranted(
-      foregroundResults[Permission.locationWhenInUse],
-    );
-
-    if (whenInUseGranted) {
-      AppLogger.info(
-        'PermissionsService: "When In Use" granted. Requesting BACKGROUND location...',
-      );
-      final bgResults = await _requestPermissions([Permission.locationAlways]);
-      results.addAll(bgResults);
-    } else {
-      AppLogger.warning(
-        'PermissionsService: "When In Use" denied. Skipping Background Location request.',
-      );
-    }
+    // "Her Zaman" (locationAlways) BİLİNÇLİ OLARAK İSTENMİYOR.
+    //
+    // iOS'un periyodik "Helmove arka planda konumunu N kez kullandı" haritalı
+    // gizlilik bildirimi yalnızca Always izninde çıkar ve kullanıcı güvenini
+    // ciddi şekilde zedeler. Buna ihtiyacımız yok: arka planda konum kullanan
+    // iki özellik de (sürüş kaydı, canlı konum paylaşımı) kullanıcının ÖN
+    // PLANDA başlattığı oturumlar. "When In Use" + allowBackgroundLocationUpdates
+    // bu oturumların arka planda sürmesi için yeterlidir; iOS mavi durum
+    // çubuğunu gösterir, kullanıcı neyin çalıştığını görür.
+    //
+    // Kaybedilen tek şey: uygulama TAMAMEN KAPATILDIĞINDA konum. Bunu kullanan
+    // bir özellik yok (geofence/significant-change kullanılmıyor).
 
     final micOk = _isGranted(results[Permission.microphone]);
     final btOk = _isIOS
@@ -183,11 +180,11 @@ class PermissionsService {
         : _isGranted(results[Permission.bluetoothConnect]);
     final notificationOk = _isGranted(results[Permission.notification]);
     final phoneOk = _isAndroid ? _isGranted(results[Permission.phone]) : true;
-    final locationWhenInUseOk = _isGranted(
-      results[Permission.locationWhenInUse],
-    );
-    final locationAlwaysOk = _isGranted(results[Permission.locationAlways]);
-    final locationOk = locationWhenInUseOk || locationAlwaysOk;
+    // Always artık istenmiyor; eski kurulumlarda kullanıcı vermiş olabilir,
+    // o yüzden durum kontrolü korunuyor — verilmişse de yeterli sayılır.
+    final locationOk =
+        _isGranted(results[Permission.locationWhenInUse]) ||
+        _isGranted(results[Permission.locationAlways]);
 
     final allOk = micOk && btOk && notificationOk && locationOk && phoneOk;
 

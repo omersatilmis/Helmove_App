@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/enums/app_feature.dart';
 import '../../../../core/enums/user_tier.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/utils/tier_limits.dart';
@@ -160,11 +161,12 @@ class ActiveSessionCard extends StatelessWidget {
                     TierUpsellSheet.show(
                       context,
                       requiredTier: UserTier.plus,
-                      featureTitle: 'Sesli interkom Plus özelliği',
-                      featureDescription:
-                          'Grup içinde canlı sesli iletişim için Plus üyeliğe geçmen gerekiyor. '
-                          'Free üyeler grubu görüntüleyebilir, ama mikrofon Plus\'a özel.',
+                      featureTitle: AppLocalizations.of(context)!.intercomPlusOnlyTitle,
+                      featureDescription: AppLocalizations.of(
+                        context,
+                      )!.intercomPlusOnlyMessage,
                       icon: Icons.mic_none_rounded,
+                      feature: AppFeature.voiceIntercom,
                     );
                     return;
                   }

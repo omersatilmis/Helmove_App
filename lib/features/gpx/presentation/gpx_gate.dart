@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:helmove/core/enums/app_feature.dart';
 import 'package:helmove/core/enums/user_tier.dart';
 import 'package:helmove/core/utils/tier_limits.dart';
 import 'package:helmove/core/widgets/tier_upsell_sheet.dart';
 import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// GPX içe/dışa aktarma için Plus kontrolü — import butonu ve dört export
 /// girişi aynı metni ve davranışı paylaşsın diye tek noktada toplanmıştır.
@@ -20,10 +22,9 @@ Future<bool> ensureGpxAccess(BuildContext context) async {
     context,
     requiredTier: UserTier.plus,
     icon: Icons.route_outlined,
-    featureTitle: 'GPX Rota Aktarımı',
-    featureDescription:
-        'Dışarıdan GPX rotalarını helmove\'a aktar, kendi sürüşlerini '
-        'Garmin, Strava veya arkadaşlarınla paylaş.',
+    feature: AppFeature.gpxTransfer,
+    featureTitle: AppLocalizations.of(context)!.gpxGateTitle,
+    featureDescription: AppLocalizations.of(context)!.gpxGateDescription,
   );
   return false;
 }

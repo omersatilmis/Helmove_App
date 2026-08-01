@@ -4,9 +4,10 @@ import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 
 import '../../domain/usecases/create_post_usecase.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Grup sürüşünü anasayfa feed'inde post olarak paylaşma sheet'i —
-/// tur detayındaki paylaş butonundan açılır. Opsiyonel mesaj + "Paylaş".
+/// tur detayındaki paylaş butonundan açılır. Opsiyonel mesaj + AppLocalizations.of(context)!.share.
 /// Başarıda `true` ile kapanır (çağıran snackbar gösterir).
 class ShareRideToFeedSheet {
   static Future<bool?> show(
@@ -106,7 +107,7 @@ class _ShareRideToFeedBodyState extends State<_ShareRideToFeedBody> {
             ),
             const SizedBox(height: 18),
             Text(
-              'Feed\'de Paylaş',
+              AppLocalizations.of(context)!.shareOnFeed,
               style: AppTextStyles.h3.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -115,8 +116,9 @@ class _ShareRideToFeedBodyState extends State<_ShareRideToFeedBody> {
             ),
             const SizedBox(height: 6),
             Text(
-              '"${widget.rideTitle}" turu bir post olarak paylaşılacak; '
-              'görenler karta dokunarak tura katılabilir.',
+              AppLocalizations.of(
+                context,
+              )!.shareRideOnFeedDescription(widget.rideTitle),
               style: AppTextStyles.bodySmall.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -129,7 +131,7 @@ class _ShareRideToFeedBodyState extends State<_ShareRideToFeedBody> {
               maxLength: 500,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'Bir şeyler yaz (opsiyonel)...',
+                hintText: AppLocalizations.of(context)!.writeSomethingOptional,
                 counterText: '',
                 filled: true,
                 fillColor: colorScheme.onSurface.withValues(alpha: 0.05),
@@ -151,7 +153,7 @@ class _ShareRideToFeedBodyState extends State<_ShareRideToFeedBody> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.ios_share_rounded, size: 18),
-                label: Text(_submitting ? 'Paylaşılıyor...' : 'Paylaş'),
+                label: Text(_submitting ? AppLocalizations.of(context)!.sharing : AppLocalizations.of(context)!.share),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),

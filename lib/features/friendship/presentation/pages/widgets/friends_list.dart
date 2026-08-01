@@ -10,6 +10,7 @@ import '../../bloc/list/friendship_list_bloc.dart';
 import '../../bloc/list/friendship_list_event.dart';
 import '../../bloc/list/friendship_list_state.dart';
 import 'friend_status_card.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class FriendsList extends StatefulWidget {
   final Function(dynamic friend)? onFriendSelected;
@@ -53,7 +54,7 @@ class _FriendsListState extends State<FriendsList> {
         if (state is FriendshipActionSuccess) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          ).showSnackBar(SnackBar(content: Text(resolveErrorText(state.message, AppLocalizations.of(context)!))));
           _loadFriends();
         } else if (state is FriendshipActionFailure) {
           final mappedMessage = FriendshipErrorMapper.mapForUi(

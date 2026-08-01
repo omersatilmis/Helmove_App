@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../data/api/interaction_endpoints.dart';
 import '../models/comment_model.dart';
-import '../../../../../core/error/failures.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 abstract class CommentRemoteDataSource {
   Future<List<CommentModel>> getComments({
@@ -39,7 +39,7 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
 
       return data.map((e) => CommentModel.fromJson(e)).toList();
     } catch (e) {
-      throw ServerFailure(e.toString());
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -56,7 +56,7 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
       final data = response.data['data'] ?? response.data;
       return CommentModel.fromJson(data);
     } catch (e) {
-      throw ServerFailure(e.toString());
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -65,7 +65,7 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
     try {
       await dio.delete(InteractionEndpoints.deleteComment(commentId));
     } catch (e) {
-      throw ServerFailure(e.toString());
+      throw ErrorHandler.asAppException(e);
     }
   }
 }

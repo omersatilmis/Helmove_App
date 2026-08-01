@@ -1,16 +1,18 @@
 import 'route_owner_entity.dart';
 
-/// Rota tipi etiketleri (backend RouteType enum'u, wire: lowercase).
+/// Rota tipi (backend RouteType enum'u, wire: lowercase).
+///
+/// Ekranda gösterilen ad için `RouteTypeL10n.labelOf` kullanılır — etiket
+/// entity'de tutulmaz, çünkü aktif dile göre değişir.
 enum RouteType {
-  forest('forest', 'Orman'),
-  slope('slope', 'Yokuş'),
-  mountain('mountain', 'Dağ'),
-  city('city', 'Şehir'),
-  speed('speed', 'Hız');
+  forest('forest'),
+  slope('slope'),
+  mountain('mountain'),
+  city('city'),
+  speed('speed');
 
   final String wireValue;
-  final String label;
-  const RouteType(this.wireValue, this.label);
+  const RouteType(this.wireValue);
 
   static RouteType? fromWire(String? raw) {
     final v = raw?.toLowerCase().trim();

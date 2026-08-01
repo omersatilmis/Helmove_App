@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:helmove/core/theme/text_styles.dart';
 import '../models/map_style_type.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Harita sağ üstteki ayarlar FAB'ından açılan sheet — harita türü seçimi ve
 /// (varsa) canlı konum paylaşımı girişi. Görsel dil `QuickActionsBottomSheet`
@@ -16,6 +17,7 @@ class MapSettingsSheet {
     required bool isDarkMode,
     required ValueChanged<bool> onDarkModeChanged,
     Widget? liveShareSection,
+    Widget? puckSection,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -37,6 +39,7 @@ class MapSettingsSheet {
           initialDarkMode: isDarkMode,
           onDarkModeChanged: onDarkModeChanged,
           liveShareSection: liveShareSection,
+          puckSection: puckSection,
         ),
       ),
     );
@@ -49,6 +52,7 @@ class _MapSettingsSheetBody extends StatefulWidget {
   final bool initialDarkMode;
   final ValueChanged<bool> onDarkModeChanged;
   final Widget? liveShareSection;
+  final Widget? puckSection;
 
   const _MapSettingsSheetBody({
     required this.currentType,
@@ -56,6 +60,7 @@ class _MapSettingsSheetBody extends StatefulWidget {
     required this.initialDarkMode,
     required this.onDarkModeChanged,
     required this.liveShareSection,
+    required this.puckSection,
   });
 
   @override
@@ -66,10 +71,21 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
   // Sheet açıkken tema değişince switch anında yansısın diye lokal tutulur.
   late bool _isDark = widget.initialDarkMode;
 
-  static const _options = <(MapStyleType, IconData, String)>[
-    (MapStyleType.modern, Icons.location_city_rounded, 'Modern'),
-    (MapStyleType.satellite, Icons.satellite_alt_rounded, 'Uydu'),
-    (MapStyleType.navigation, Icons.navigation_rounded, 'Navigasyon'),
+  /// Etiketler aktif dile göre çözülür, o yüzden liste const değil.
+  static List<(MapStyleType, IconData, String)> _options(
+    AppLocalizations l10n,
+  ) => [
+    (MapStyleType.modern, Icons.location_city_rounded, l10n.mapStyleModern),
+    (
+      MapStyleType.satellite,
+      Icons.satellite_alt_rounded,
+      l10n.mapStyleSatellite,
+    ),
+    (
+      MapStyleType.navigation,
+      Icons.navigation_rounded,
+      l10n.mapStyleNavigation,
+    ),
   ];
 
   @override
@@ -77,6 +93,8 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final media = MediaQuery.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final options = _options(l10n);
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -106,7 +124,7 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Harita Ayarları',
+                  l10n.mapSettingsTitle,
                   style: AppTextStyles.h3.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -115,7 +133,7 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Harita Türü',
+                  l10n.mapTypeLabel,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: colorScheme.onSurface.withValues(alpha: 0.6),
                     fontWeight: FontWeight.w600,
@@ -124,7 +142,7 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    for (final option in _options) ...[
+                    for (final option in options) ...[
                       Expanded(
                         child: _MapTypeChip(
                           icon: option.$2,
@@ -133,7 +151,7 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                           onTap: () => widget.onTypeSelected(option.$1),
                         ),
                       ),
-                      if (option != _options.last) const SizedBox(width: 10),
+                      if (option != options.last) const SizedBox(width: 10),
                     ],
                   ],
                 ),
@@ -162,7 +180,7 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Koyu Tema',
+                          l10n.darkTheme,
                           style: AppTextStyles.bodyMedium.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -179,6 +197,12 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                     ],
                   ),
                 ),
+                if (widget.puckSection != null) ...[
+                  const SizedBox(height: 18),
+                  Divider(color: colorScheme.onSurface.withValues(alpha: 0.08)),
+                  const SizedBox(height: 14),
+                  widget.puckSection!,
+                ],
                 if (widget.liveShareSection != null) ...[
                   const SizedBox(height: 18),
                   Divider(color: colorScheme.onSurface.withValues(alpha: 0.08)),
@@ -187,6 +211,83 @@ class _MapSettingsSheetBodyState extends State<_MapSettingsSheetBody> {
                 ],
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Motor Görünümü" satırı — [MapSettingsSheet]'in `puckSection` slotuna
+/// map_page.dart tarafından geçirilir. Tıklanınca puck seçim sheet'i açılır.
+class PuckSkinOption extends StatelessWidget {
+  /// Seçili varyantın adı; henüz yüklenmediyse null.
+  final String? selectedName;
+  final VoidCallback onTap;
+
+  const PuckSkinOption({super.key, required this.selectedName, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: colorScheme.onSurface.withValues(alpha: 0.1),
+            ),
+            color: colorScheme.onSurface.withValues(alpha: 0.03),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  Icons.two_wheeler_rounded,
+                  color: colorScheme.primary,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppLocalizations.of(context)!.puckAppearanceTitle,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      selectedName ??
+                          AppLocalizations.of(context)!.puckAppearanceSubtitle,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
+            ],
           ),
         ),
       ),
@@ -251,8 +352,10 @@ class LiveShareOption extends StatelessWidget {
                       children: [
                         Text(
                           isSharing
-                              ? 'Paylaşımı durdur'
-                              : 'Canlı konumumu paylaş',
+                              ? AppLocalizations.of(context)!.stopSharing
+                              : AppLocalizations.of(
+                                  context,
+                                )!.shareMyLiveLocation,
                           style: AppTextStyles.bodyMedium.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -285,8 +388,10 @@ class LiveShareOption extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isSharing
-                          ? 'Sürüşün canlı yayında'
-                          : 'Linke sahip olanlar sürüşünü canlı takip etsin',
+                          ? AppLocalizations.of(context)!.yourRideIsLive
+                          : AppLocalizations.of(
+                              context,
+                            )!.yourRideIsLiveSubtitle,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: colorScheme.onSurface.withValues(alpha: 0.6),
                       ),

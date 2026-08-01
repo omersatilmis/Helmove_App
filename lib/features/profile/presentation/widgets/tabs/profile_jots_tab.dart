@@ -8,6 +8,8 @@ import 'package:helmove/features/content/jots/presentation/bloc/jots_event.dart'
 import 'package:helmove/features/content/jots/presentation/bloc/jots_state.dart';
 import 'package:helmove/features/content/jots/presentation/widgets/jot_card_widget.dart';
 import 'package:helmove/features/interaction/presentation/widgets/comments_sheet.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class ProfileJotsTab extends StatefulWidget {
   final bool isOwnProfile;
@@ -121,12 +123,16 @@ class _ProfileJotsTabState extends State<ProfileJotsTab>
           listener: (context, state) {
             if (state.createStatus == JotsStatus.success) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Jot gönderildi! 🚀")),
+                SnackBar(content: Text(AppLocalizations.of(context)!.jotSent)),
               );
             } else if (state.createStatus == JotsStatus.failure) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text("Hata: ${state.createError}"),
+                  content: Text(
+                    AppLocalizations.of(context)!.errorWithPrefix(
+                      resolveErrorText(state.createError, AppLocalizations.of(context)!),
+                    ),
+                  ),
                   backgroundColor: Colors.red,
                 ),
               );
@@ -149,12 +155,12 @@ class _ProfileJotsTabState extends State<ProfileJotsTab>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "Yüklenirken bir sorun oluştu",
+                      AppLocalizations.of(context)!.loadingProblem,
                       style: AppTextStyles.bodyMedium,
                     ),
                     TextButton(
                       onPressed: () => _loadJotsForUser(widget.viewedUserId),
-                      child: const Text("Tekrar Dene"),
+                      child: Text(AppLocalizations.of(context)!.tryAgainButton),
                     ),
                   ],
                 ),
@@ -173,7 +179,7 @@ class _ProfileJotsTabState extends State<ProfileJotsTab>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "Henüz hiç jot yok.",
+                      AppLocalizations.of(context)!.noJotsYet,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: Colors.grey,
                       ),

@@ -8,6 +8,7 @@ import '../network/network_module.dart';
 import '../utils/app_logger.dart';
 import '../../features/auth/data/datasources/auth_local_data_source.dart';
 import 'communication_baseline_tracker.dart';
+import '../../features/group_ride/data/models/group_ride_message_model.dart';
 import 'models/live_share_payloads.dart';
 import 'models/roam_payloads.dart';
 import 'models/signalr_payloads.dart';
@@ -81,6 +82,14 @@ class SignalRService {
       _roamRiderUpdatedController.stream;
   Stream<RoamRiderLeftPayload> get roamRiderLeftStream =>
       _roamRiderLeftController.stream;
+
+  /// Grup sürüşü sohbeti — `ride_{rideId}` grubuna yayılan yeni mesajlar.
+  /// Sesli interkomun aksine tier kısıtı yok, free kullanıcı da alır.
+  final _groupRideMessageController =
+      StreamController<GroupRideMessageModel>.broadcast();
+
+  Stream<GroupRideMessageModel> get groupRideMessageStream =>
+      _groupRideMessageController.stream;
 
   // ── Canlı Konum Paylaşımı (Live Share — premium) ─────────────────────────
   final _shareSnapshotController =
@@ -518,6 +527,20 @@ class SignalRService {
       );
       if (payload == null) return;
       _roamRiderLeftController.add(payload);
+    });
+
+    // ── Grup Sürüşü Sohbeti ───────────────────────────────────────────────
+
+    _hubConnection!.on("ReceiveGroupRideMessage", (arguments) {
+      _trackSignalREvent('ReceiveGroupRideMessage');
+      if (arguments == null || arguments.isEmpty || arguments[0] is! Map) {
+        return;
+      }
+      final message = GroupRideMessageModel.tryParse(
+        Map<String, dynamic>.from(arguments[0] as Map),
+      );
+      if (message == null) return;
+      _groupRideMessageController.add(message);
     });
 
     // ── Canlı Konum Paylaşımı (Live Share) ────────────────────────────────

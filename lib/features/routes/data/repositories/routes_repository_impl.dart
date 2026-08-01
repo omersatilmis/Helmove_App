@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../content/posts/domain/entities/feed_scope.dart';
 import '../../domain/entities/route_comment_entity.dart';
 import '../../domain/entities/shared_route_entity.dart';
 import '../../domain/repositories/routes_repository.dart';
@@ -19,6 +20,7 @@ class RoutesRepositoryImpl implements RoutesRepository {
     String? query,
     double? minKm,
     double? maxKm,
+    FeedScope scope = FeedScope.global,
   }) async {
     try {
       final result = await _api.getSharedRoutes(
@@ -28,6 +30,7 @@ class RoutesRepositoryImpl implements RoutesRepository {
         query: query,
         minKm: minKm,
         maxKm: maxKm,
+        scope: scope.wireValue,
       );
       return Right(
         SharedRoutesPage(
@@ -47,10 +50,16 @@ class RoutesRepositoryImpl implements RoutesRepository {
     required double lat,
     required double lng,
     double radiusKm = 100,
+    FeedScope scope = FeedScope.global,
   }) async {
     try {
       return Right(
-        await _api.getNearbyRoutes(lat: lat, lng: lng, radiusKm: radiusKm),
+        await _api.getNearbyRoutes(
+          lat: lat,
+          lng: lng,
+          radiusKm: radiusKm,
+          scope: scope.wireValue,
+        ),
       );
     } catch (e) {
       return Left(ServerFailure(_message(e)));

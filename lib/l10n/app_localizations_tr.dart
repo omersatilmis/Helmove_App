@@ -113,6 +113,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get registrationFailed => 'Kayıt Başarısız';
 
   @override
+  String get emailAlreadyRegistered =>
+      'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı deneyebilirsin.';
+
+  @override
+  String get usernameAlreadyTaken =>
+      'Bu kullanıcı adı zaten kullanılıyor. Lütfen farklı bir tane dene.';
+
+  @override
   String get username => 'Kullanıcı Adı';
 
   @override
@@ -2260,4 +2268,1848 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get supportVisitWebsite =>
       'Daha fazla bilgi için web sitemizi ziyaret edebilirsiniz.';
+
+  @override
+  String get quickActionsTitle => 'Hızlı İşlemler';
+
+  @override
+  String get quickActionFreeRide => 'Özgür Sürüş';
+
+  @override
+  String get quickActionFreeRideSubtitle =>
+      'Rotasız sür — rotan arka planda kaydedilsin';
+
+  @override
+  String get quickActionDiscoverGroups => 'Grup Turlarını Keşfet';
+
+  @override
+  String get quickActionDiscoverGroupsSubtitle =>
+      'Yakınındaki tur gruplarını bul ve katıl';
+
+  @override
+  String get quickActionMyRoutes => 'Rotalarım';
+
+  @override
+  String get quickActionMyRoutesSubtitle =>
+      'Geçmiş sürüşlerin ve kayıtlı rotaların';
+
+  @override
+  String get roamingModeTitle => 'Gezinti Modu';
+
+  @override
+  String get roamingModeTurnOff => 'Gezinti Modunu Kapat';
+
+  @override
+  String get roamingModeSubtitle => 'Yakındaki sürücüleri gör, selamlaş, buluş';
+
+  @override
+  String get roamingModeStopSharing => 'Konum yayınını durdur';
+
+  @override
+  String get roamingModeTurnedOff => 'Gezinti modu kapatıldı.';
+
+  @override
+  String get roamingModeNeedsLocation =>
+      'Gezinti modu için konum izni gerekli.';
+
+  @override
+  String get roamingModeTurnedOn => 'Gezinti modu açık — iyi sürüşler!';
+
+  @override
+  String get roamingModeStartFailed =>
+      'Gezinti modu başlatılamadı. Bağlantını ve konum ayarlarını kontrol et.';
+
+  @override
+  String get myRoutesTitle => 'Rotalarım';
+
+  @override
+  String get myRoutesTabHistory => 'Geçmiş Rotalarım';
+
+  @override
+  String get myRoutesTabPlanned => 'Planlanan Rotalar';
+
+  @override
+  String get rideHistoryEmptyTitle => 'Henüz sürüş geçmişin yok';
+
+  @override
+  String get rideHistoryEmptySubtitle => 'Sürüşe çıktığında burada görünecek.';
+
+  @override
+  String get plannedRoutesEmptyTitle => 'Kayıtlı rota yok';
+
+  @override
+  String get plannedRoutesEmptySubtitle =>
+      'Rota keşfederken \"Bu rotayı kullan\" dersen\nburada saklanır.';
+
+  @override
+  String get routeSharedSuccess => 'Rotan paylaşıldı!';
+
+  @override
+  String get viewAction => 'Gör';
+
+  @override
+  String get deleteRideTitle => 'Sürüşü Sil';
+
+  @override
+  String get deleteRideMessage =>
+      'Bu sürüş kaydı kalıcı olarak silinecek. Emin misin?';
+
+  @override
+  String get giveUp => 'Vazgeç';
+
+  @override
+  String get sharedBadge => 'Paylaşıldı';
+
+  @override
+  String get viewRouteAction => 'Rotayı Gör';
+
+  @override
+  String get exportAsGpx => 'GPX olarak dışa aktar';
+
+  @override
+  String get deleteRideAction => 'Sürüşü Sil';
+
+  @override
+  String get deleteRouteTitle => 'Rotayı Sil';
+
+  @override
+  String get deleteRouteMessage => 'Bu rota kayıtlardan silinecek. Emin misin?';
+
+  @override
+  String get savedOnPrefix => 'Kaydedildi';
+
+  @override
+  String get openOnMap => 'Haritada Aç';
+
+  @override
+  String get deleteRouteAction => 'Rotayı Sil';
+
+  @override
+  String get tryAgainButton => 'Tekrar Dene';
+
+  @override
+  String get rideHistoryTitle => 'Geçmiş Rotalarım';
+
+  @override
+  String get rideHistoryNoSavedRoutes => 'Henüz kaydedilmiş rota yok';
+
+  @override
+  String get rideHistoryStartFromMap =>
+      'Harita sayfasından kaydı başlatabilirsin.';
+
+  @override
+  String get freeRideSheetTitle => 'Özgür Sürüş';
+
+  @override
+  String get freeRideSheetSubtitle =>
+      'Rotan arka planda kaydedilecek. Hazır olduğunda başlat.';
+
+  @override
+  String get gpsSearching => 'GPS aranıyor...';
+
+  @override
+  String get gpsReady => 'GPS hazır';
+
+  @override
+  String get gpsNeedsPermission => 'Konum izni gerekli';
+
+  @override
+  String get gpsServiceOff => 'Konum servisi kapalı';
+
+  @override
+  String get startAction => 'Başlat';
+
+  @override
+  String get grantLocationPermission => 'Konum İzni Ver';
+
+  @override
+  String get openLocationService => 'Konum Servisini Aç';
+
+  @override
+  String get rideStyleCurves => 'Viraj';
+
+  @override
+  String get locationServicesDisabled => 'Konum servisleri kapalı.';
+
+  @override
+  String get locationPermissionRequired => 'Konum izni gerekli.';
+
+  @override
+  String get discoverRidesTitle => 'Grup Turlarını Keşfet';
+
+  @override
+  String get discoverRidesSearchHint => 'Tur ara...';
+
+  @override
+  String get searchAction => 'Ara';
+
+  @override
+  String get nearbyAction => 'Yakındakiler';
+
+  @override
+  String get clearFilters => 'Temizle';
+
+  @override
+  String get allDifficulties => 'Tüm zorluklar';
+
+  @override
+  String get allStyles => 'Tüm tarzlar';
+
+  @override
+  String get noMapData => 'Harita verisi yok';
+
+  @override
+  String get statDuration => 'Süre';
+
+  @override
+  String get statAvgSpeed => 'Ort. Hız';
+
+  @override
+  String get statMaxSpeed => 'Maks. Hız';
+
+  @override
+  String get speedUnitKmh => 'km/s';
+
+  @override
+  String gpsPointsRecorded(int count) {
+    return '$count GPS noktası kaydedildi';
+  }
+
+  @override
+  String detailLoadFailed(String message) {
+    return 'Detay yüklenemedi: $message';
+  }
+
+  @override
+  String get pastRoutes => 'Geçmiş Rotalarım';
+
+  @override
+  String get pastRoutesSubtitle => 'Kaydettiğin sürüşleri gör';
+
+  @override
+  String get bluetoothDevicesLoadFailed =>
+      'Bluetooth cihazları alınamadı. Lütfen tekrar deneyin.';
+
+  @override
+  String get bluetoothPermissionsHint =>
+      'Cihazları listelemek için mikrofon ve bluetooth izinlerini açın.';
+
+  @override
+  String get privacySettingsUpdated => 'Gizlilik ayarları güncellendi';
+
+  @override
+  String get unitSettingsUpdated => 'Birim ayarları güncellendi';
+
+  @override
+  String get mapSettingsUpdated => 'Harita ayarları güncellendi';
+
+  @override
+  String bikeLimitReached(int limit) {
+    return 'Mevcut planınla en fazla $limit motosiklet ekleyebilirsin.';
+  }
+
+  @override
+  String bikeLimitReachedPlus(int limit) {
+    return 'Plus planında en fazla $limit motosiklet ekleyebilirsin.';
+  }
+
+  @override
+  String get groupChatTitle => 'Grup Sohbeti';
+
+  @override
+  String get groupChatHint => 'Mesaj yaz...';
+
+  @override
+  String get groupChatEmpty =>
+      'Henüz mesaj yok. Sürüş öncesi planlama için ilk mesajı sen at!';
+
+  @override
+  String get groupChatOpen => 'Sohbet';
+
+  @override
+  String get noRouteYet => 'Bu tur için henüz rota belirlenmedi.';
+
+  @override
+  String get noRouteYetOrganizer =>
+      'Bu tur için henüz rota belirlenmedi. Katılımcıların güzergâhı görebilmesi için rota ekle.';
+
+  @override
+  String get createRoute => 'Rota Oluştur';
+
+  @override
+  String get routeSaved => 'Rota kaydedildi';
+
+  @override
+  String bikeLimitUpgradeHint(String tier) {
+    return 'Daha fazlası için $tier planına geç.';
+  }
+
+  @override
+  String get bluetoothPermissionRequired => 'Bluetooth izni gerekli';
+
+  @override
+  String get openAppSettings => 'Uygulama Ayarlarını Aç';
+
+  @override
+  String get motorcycleLimitReachedTitle => 'Motosiklet limiti doldu';
+
+  @override
+  String get bluetoothDevicesTitle => 'Bluetooth Cihazları';
+
+  @override
+  String get audioInputLabel => 'Mikrofon';
+
+  @override
+  String get audioOutputLabel => 'Çıkış';
+
+  @override
+  String get noAudioDevicesFound =>
+      'Ses cihazı bulunamadı. Bluetooth bağlantınızı kontrol edin.';
+
+  @override
+  String get unknownDevice => 'Bilinmeyen Cihaz';
+
+  @override
+  String get routeTypeForest => 'Orman';
+
+  @override
+  String get routeTypeSlope => 'Yokuş';
+
+  @override
+  String get routeTypeMountain => 'Dağ';
+
+  @override
+  String get routeTypeCity => 'Şehir';
+
+  @override
+  String get routeTypeSpeed => 'Hız';
+
+  @override
+  String get routeNameRequired => 'Rotana bir isim ver.';
+
+  @override
+  String get routeRatingRequired => 'Rotanı değerlendirmen gerekiyor.';
+
+  @override
+  String get shareRouteTitle => 'Rotayı Paylaş';
+
+  @override
+  String get close => 'Kapat';
+
+  @override
+  String get routeNameLabelRequired => 'Rota adı (zorunlu)';
+
+  @override
+  String get routeNameHint => 'örn. Şile sahil turu';
+
+  @override
+  String get descriptionOptional => 'Açıklama (opsiyonel)';
+
+  @override
+  String get routeDescriptionHint => 'Yol durumu, manzara, mola noktaları...';
+
+  @override
+  String get rateYourRouteRequired => 'Rotanı değerlendir (zorunlu)';
+
+  @override
+  String get routeTypeLabel => 'Rota tipi';
+
+  @override
+  String get publicToggle => 'Herkese açık';
+
+  @override
+  String get publicToggleSubtitle => 'Kapalıysa yalnızca sen görürsün';
+
+  @override
+  String get showSpeedStats => 'Hız istatistiklerini göster';
+
+  @override
+  String get showSpeedStatsSubtitle =>
+      'Kapalıysa ort./maks. hız başkalarına görünmez';
+
+  @override
+  String get sharing => 'Paylaşılıyor...';
+
+  @override
+  String get routeNameLabel => 'Rota adı';
+
+  @override
+  String get editRouteTitle => 'Rotayı Düzenle';
+
+  @override
+  String get saving => 'Kaydediliyor...';
+
+  @override
+  String get gpxReadFailed => 'GPX dosyası okunamadı.';
+
+  @override
+  String get discoverOnHelmove => 'helmove\'da keşfet!';
+
+  @override
+  String get gpxImport => 'GPX içe aktar';
+
+  @override
+  String get startRiding => 'Sürüşe Başla';
+
+  @override
+  String get routeSearchHint => 'Rota ara (isim, şehir)...';
+
+  @override
+  String get discoverTab => 'Keşfet';
+
+  @override
+  String get noSharedRoutesYet => 'Henüz paylaşılan rota yok';
+
+  @override
+  String get noSharedRoutesHint =>
+      '\"Sürüşe Başla\" ile bir rota kaydet ve ilk paylaşan sen ol!';
+
+  @override
+  String get deleteCommentTitle => 'Yorumu Sil';
+
+  @override
+  String get deleteCommentMessage =>
+      'Bu yorum kalıcı olarak silinecek. Emin misin?';
+
+  @override
+  String get noCommentsYetPrompt => 'Henüz yorum yok.\nİlk yorumu sen yaz!';
+
+  @override
+  String get writeCommentHint => 'Yorum yaz...';
+
+  @override
+  String photosCounter(int current, int max) {
+    return 'Fotoğraflar ($current/$max)';
+  }
+
+  @override
+  String get routeRemoved => 'Rota kaldırıldı.';
+
+  @override
+  String get routeLoadFailed => 'Rota yüklenemedi.';
+
+  @override
+  String get removeRoute => 'Rotayı Kaldır';
+
+  @override
+  String get planThisRoute => 'Bu Rotayı Planla';
+
+  @override
+  String get like => 'Beğen';
+
+  @override
+  String get comment => 'Yorum';
+
+  @override
+  String get routeStart => 'Başlangıç';
+
+  @override
+  String get routeEnd => 'Varış';
+
+  @override
+  String get routeSavedToMyRoutes =>
+      'Rota kaydedildi. Rotalarım bölümünden ulaşabilirsin.';
+
+  @override
+  String get routeUpdated => 'Rota güncellendi.';
+
+  @override
+  String get removeRouteMessage =>
+      'Bu rota paylaşımı kalıcı olarak kaldırılacak. Emin misin?';
+
+  @override
+  String get removeAction => 'Kaldır';
+
+  @override
+  String get pinchToZoom => 'Yakınlaştırmak için sıkıştır';
+
+  @override
+  String get routeOwner => 'Rota sahibi';
+
+  @override
+  String get notRated => 'Değerlendirilmemiş';
+
+  @override
+  String get yourRating => 'Değerlendirmen';
+
+  @override
+  String get ownerRating => 'Rota sahibinin puanı';
+
+  @override
+  String get myCurrentLocation => 'Mevcut Konumum';
+
+  @override
+  String get useGpsAsStart => 'GPS konumunuzu başlangıç noktası yap';
+
+  @override
+  String get typeStartPoint => 'Başlangıç noktasını yazın';
+
+  @override
+  String get typeDestination => 'Gitmek istediğiniz yeri yazın';
+
+  @override
+  String get liveBroadcast => 'Canlı yayında';
+
+  @override
+  String get unfinishedRideTitle => 'Tamamlanmamış Sürüş';
+
+  @override
+  String unfinishedRideMessage(String distance) {
+    return '$distance mesafeli tamamlanmamış bir sürüş kaydı bulundu. Kaydetmek ister misiniz?';
+  }
+
+  @override
+  String get rideSaved => 'Sürüş kaydedildi.';
+
+  @override
+  String get rideSaveFailed => 'Sürüş kaydedilemedi.';
+
+  @override
+  String get liveShareStopped => 'Canlı konum paylaşımı durduruldu.';
+
+  @override
+  String get liveSharePlusOnlyTitle =>
+      'Canlı konum paylaşımı Plus üyelere özel';
+
+  @override
+  String get liveSharePlusOnlyMessage =>
+      'Sürüşünü linkle paylaşıp arkadaşlarının canlı takip etmesi için Plus üyeliğe geçmen gerekiyor.';
+
+  @override
+  String get liveShareStarted =>
+      'Canlı konum paylaşımı başladı — iyi sürüşler!';
+
+  @override
+  String get liveShareStartFailed =>
+      'Canlı konum paylaşımı başlatılamadı. Bağlantını ve konum ayarlarını kontrol et.';
+
+  @override
+  String get rideSavedSharePrompt =>
+      'Sürüş kaydedildi. Rotanı paylaşmak ister misin?';
+
+  @override
+  String routeLabelSuffix(String label) {
+    return '$label rotası';
+  }
+
+  @override
+  String get clearRoute => 'Rotayı temizle';
+
+  @override
+  String get getReady => 'hazır ol...';
+
+  @override
+  String get rideSafe => 'iyi sürüşler!';
+
+  @override
+  String recordingRouteWithSpeed(String speed, String unit) {
+    return 'Rota kaydediliyor · $speed $unit';
+  }
+
+  @override
+  String get recordingRoute => 'Rota kaydediliyor';
+
+  @override
+  String get finishAction => 'Bitir';
+
+  @override
+  String get locationSharingOn => 'Konum paylaşımı açık';
+
+  @override
+  String get locationSharingOff => 'Konum paylaşımı kapalı';
+
+  @override
+  String get createRouteFirst => 'Önce bir rota oluşturun.';
+
+  @override
+  String get routeInvalid => 'Rota geçersiz.';
+
+  @override
+  String get routeSentToGroup => 'Rota gruba gönderildi.';
+
+  @override
+  String get routeSendFailed => 'Rota gönderilemedi.';
+
+  @override
+  String get selectStartAndDestinationFirst =>
+      'Önce başlangıç ve hedef seçip rota oluşturun.';
+
+  @override
+  String get useThisRoute => 'Bu rotayı kullan';
+
+  @override
+  String get selectRoute => 'Rota seçin';
+
+  @override
+  String get startRecordingRide => 'Sürüşü kaydetmeye başla';
+
+  @override
+  String get selectedLocation => 'Seçili Konum';
+
+  @override
+  String get routeBadgeFastest => 'En Hızlı';
+
+  @override
+  String get routeBadgeTollFree => 'Ücretsiz Yollar';
+
+  @override
+  String get mapSettingsTitle => 'Harita Ayarları';
+
+  @override
+  String get mapTypeLabel => 'Harita Türü';
+
+  @override
+  String get puckAppearanceTitle => 'Motor Görünümü';
+
+  @override
+  String get puckAppearanceSubtitle => 'Haritadaki motorunu seç';
+
+  @override
+  String get stopSharing => 'Paylaşımı durdur';
+
+  @override
+  String get shareMyLiveLocation => 'Canlı konumumu paylaş';
+
+  @override
+  String get yourRideIsLive => 'Sürüşün canlı yayında';
+
+  @override
+  String get yourRideIsLiveSubtitle =>
+      'Linke sahip olanlar sürüşünü canlı takip etsin';
+
+  @override
+  String get continueOnRoute => 'Rotaya devam edin';
+
+  @override
+  String get riderLabel => 'Sürücü';
+
+  @override
+  String someoneSpeaking(String name) {
+    return '$name konuşuyor';
+  }
+
+  @override
+  String get youAreSpeaking => 'Konuşuyorsun';
+
+  @override
+  String multipleSpeaking(String first, int others) {
+    return '$first +$others konuşuyor';
+  }
+
+  @override
+  String get puckLoadFailed =>
+      'Motor görünümleri yüklenemedi. İnternet bağlantını kontrol et.';
+
+  @override
+  String get puckPremiumOnly => 'Bu görünüm premium üyelere özel.';
+
+  @override
+  String get puckSaveFailed => 'Görünüm kaydedilemedi, tekrar dene.';
+
+  @override
+  String get puckPickerSubtitle => 'Haritada seni temsil eden motoru seç.';
+
+  @override
+  String get puckNoneAvailable => 'Şu an seçilebilir bir görünüm yok.';
+
+  @override
+  String get onRoutePoisTitle => 'Yol Üstü Noktalar';
+
+  @override
+  String get mapStyleModern => 'Modern';
+
+  @override
+  String get mapStyleSatellite => 'Uydu';
+
+  @override
+  String get mapStyleNavigation => 'Navigasyon';
+
+  @override
+  String get map_error_select_start_end => 'Başlangıç ve bitiş seçin.';
+
+  @override
+  String get map_error_suggestions_failed => 'Arama önerileri alınamadı.';
+
+  @override
+  String get map_error_route_fetch_failed => 'Rota alınamadı.';
+
+  @override
+  String get map_error_route_not_found => 'Rota bulunamadı';
+
+  @override
+  String get map_error_create_route_first => 'Önce bir rota oluştur.';
+
+  @override
+  String get map_error_location_unavailable =>
+      'Konum alınamadı. GPS ve konum iznini kontrol et.';
+
+  @override
+  String get yourCurrentLocation => 'Mevcut Konumunuz';
+
+  @override
+  String get ignore => 'Yoksay';
+
+  @override
+  String get gpxRouteDataUnavailable => 'Rota verileri alınamadı.';
+
+  @override
+  String get gpxNothingToExport => 'Bu rotanın dışa aktarılacak verisi yok.';
+
+  @override
+  String get gpxFileCreateFailed => 'GPX dosyası oluşturulamadı.';
+
+  @override
+  String get gpxGateTitle => 'GPX Rota Aktarımı';
+
+  @override
+  String get gpxGateDescription =>
+      'Dışarıdan GPX rotalarını helmove\'a aktar, kendi sürüşlerini Garmin, Strava veya arkadaşlarınla paylaş.';
+
+  @override
+  String get gpxSavedToMyRoutes => 'Rota Rotalarım\'a kaydedildi.';
+
+  @override
+  String get openAction => 'Aç';
+
+  @override
+  String get gpxPreviewTitle => 'GPX Önizleme';
+
+  @override
+  String get gpxRouteNameHint => 'Örn. Şile Sahil Turu';
+
+  @override
+  String get saveToMyRoutes => 'Rotalarıma Kaydet';
+
+  @override
+  String pointsCount(int count) {
+    return '$count nokta';
+  }
+
+  @override
+  String stopsCount(int count) {
+    return '$count durak';
+  }
+
+  @override
+  String gpxSimplifiedNote(int raw, int fitted) {
+    return '$raw nokta $fitted noktaya sadeleştirildi — güzergâhın şekli korundu.';
+  }
+
+  @override
+  String gpxMergedSegmentsNote(int count) {
+    return 'Dosyada $count ayrı bölüm vardı, tek rota olarak birleştirildi.';
+  }
+
+  @override
+  String get gpxNoTrackNote =>
+      'Bu dosyada çizili bir güzergâh yok; işaret noktaları sırayla birleştirildi.';
+
+  @override
+  String gpxWaypointLimitNote(int limit, int total) {
+    return 'İlk $limit durak alındı ($total durak vardı).';
+  }
+
+  @override
+  String get gpxSourceTrack => 'Kaydedilmiş iz';
+
+  @override
+  String get gpxSourceRoute => 'Planlanan rota';
+
+  @override
+  String get gpxSourceWaypoints => 'İşaret noktaları';
+
+  @override
+  String get routeFinish => 'Bitiş';
+
+  @override
+  String get gpxRouteDefaultName => 'GPX rotası';
+
+  @override
+  String get invalidInviteInfo => 'Geçersiz Davet Bilgisi';
+
+  @override
+  String get sosPlusOnlyTitle => 'SOS özelliği Plus üyelere özel';
+
+  @override
+  String get sosPlusOnlyMessage =>
+      'Acil durum SOS bildirimi göndermek için Plus üyeliğe geçmen gerekiyor.';
+
+  @override
+  String get createRidePlusOnlyTitle => 'Grup sürüşü oluşturma Plus özelliği';
+
+  @override
+  String get createRidePlusOnlyMessage =>
+      'Free üyeler grup sürüşlerine katılabilir. Yeni grup oluşturmak için Plus üyeliğe geç.';
+
+  @override
+  String get intercomPlusOnlyTitle => 'Sesli interkom Plus özelliği';
+
+  @override
+  String get intercomPlusOnlyMessage =>
+      'Grup içinde canlı sesli iletişim için Plus üyeliğe geçmen gerekiyor. Free üyeler grubu görüntüleyebilir, ama mikrofon Plus\'a özel.';
+
+  @override
+  String get noRouteSelected => 'Rota Seçilmedi';
+
+  @override
+  String get routeLabel => 'Rota';
+
+  @override
+  String get startDateAndTime => 'Başlangıç Tarihi & Saati';
+
+  @override
+  String get planRouteHint => 'Rotayı planla (başlangıç + hedef)';
+
+  @override
+  String get rideInfoNotLoaded => 'Tur bilgileri henüz yüklenmedi.';
+
+  @override
+  String get invitedToGroupRide => 'Bu grup sürüşüne davet edildin';
+
+  @override
+  String get acceptAction => 'Kabul Et';
+
+  @override
+  String get startRideTitle => 'Turu Başlat';
+
+  @override
+  String get startRideConfirm =>
+      'Tur başlatılsın mı? Tüm katılımcılar sürüşün başladığını görecek.';
+
+  @override
+  String get endRideTitle => 'Turu Bitir';
+
+  @override
+  String get endRideConfirm =>
+      'Tur tamamlandı olarak işaretlensin mi? Bu işlem geri alınamaz.';
+
+  @override
+  String get cancelRideTitle => 'Turu İptal Et';
+
+  @override
+  String get cancelRideConfirm =>
+      'Tur iptal edilsin mi? Tüm katılımcılar bilgilendirilecek. Bu işlem geri alınamaz.';
+
+  @override
+  String get cancelAction => 'İptal Et';
+
+  @override
+  String get noIntercom => 'İnterkom Yok';
+
+  @override
+  String get rideCompletedNotice => 'Bu tur tamamlandı.';
+
+  @override
+  String get rideCancelledNotice => 'Bu tur iptal edildi.';
+
+  @override
+  String get rideStatusPlanning => 'Planlanıyor';
+
+  @override
+  String get rideStatusReady => 'Hazır';
+
+  @override
+  String get rideStatusLive => 'Canlı';
+
+  @override
+  String get rideStatusCompleted => 'Tamamlandı';
+
+  @override
+  String get rideStatusCancelled => 'İptal edildi';
+
+  @override
+  String get inspectRoute => 'Rotayı İncele';
+
+  @override
+  String get joinRequests => 'Katılım istekleri';
+
+  @override
+  String joinRequestsWithCount(int count) {
+    return 'Katılım istekleri ($count)';
+  }
+
+  @override
+  String get noJoinRequestsYet => 'Henüz katılım isteği yok.';
+
+  @override
+  String get joinVoice => 'Sese Katıl';
+
+  @override
+  String get voiceConnected => 'Sese bağlı';
+
+  @override
+  String speakingCount(int count) {
+    return '$count konuşuyor';
+  }
+
+  @override
+  String get connecting => 'Bağlanıyor...';
+
+  @override
+  String get reconnecting => 'Yeniden bağlanıyor...';
+
+  @override
+  String get connectionError => 'Bağlantı hatası';
+
+  @override
+  String get preparing => 'Hazırlanıyor...';
+
+  @override
+  String get rideDetailLoadFailed => 'Tur detayı yüklenemedi.';
+
+  @override
+  String get shareOnFeed => 'Feed\'de Paylaş';
+
+  @override
+  String get rideSharedOnFeed => 'Tur feed\'de paylaşıldı!';
+
+  @override
+  String get participantLabel => 'Katılımcı';
+
+  @override
+  String get estimatedDistance => 'Tahmini mesafe';
+
+  @override
+  String get estimatedDuration => 'Tahmini süre';
+
+  @override
+  String get organizer => 'Organizatör';
+
+  @override
+  String participantsWithCount(int count) {
+    return 'Katılımcılar ($count)';
+  }
+
+  @override
+  String pendingRequestsWithCount(int count) {
+    return 'Bekleyen istekler ($count)';
+  }
+
+  @override
+  String get manageRide => 'Turu Yönet';
+
+  @override
+  String get joinedStatus => 'Katıldın';
+
+  @override
+  String get leaveAction => 'Ayrıl';
+
+  @override
+  String get awaitingApproval => 'Onay bekleniyor';
+
+  @override
+  String get withdrawRequest => 'İsteği geri çek';
+
+  @override
+  String get joinRequestRejected => 'Katılma isteğin reddedildi';
+
+  @override
+  String get rideFull => 'Kontenjan dolu';
+
+  @override
+  String get sending => 'Gönderiliyor...';
+
+  @override
+  String get rejoin => 'Tekrar katıl';
+
+  @override
+  String get leaveRideTitle => 'Turdan ayrıl';
+
+  @override
+  String get leaveRideConfirm => 'Bu turdan ayrılmak istediğine emin misin?';
+
+  @override
+  String get joinRideTitle => 'Tura katıl';
+
+  @override
+  String get joinRideMessagePrompt =>
+      'İstersen organizatöre kısa bir mesaj bırakabilirsin.';
+
+  @override
+  String get messageOptional => 'Mesaj (opsiyonel)';
+
+  @override
+  String get typeStartPointHint => 'Başlangıç noktasını yazın';
+
+  @override
+  String get startSearchPrompt =>
+      'Başlangıç noktasını aramak için yazmaya başlayın';
+
+  @override
+  String get inviteAccepted => 'Davet kabul edildi';
+
+  @override
+  String get dateLabel => 'Tarih';
+
+  @override
+  String get styleLabel => 'Tarz';
+
+  @override
+  String get requirementsLabel => 'Gereksinimler';
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes dk';
+  }
+
+  @override
+  String durationHours(int hours) {
+    return '$hours sa';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours sa $minutes dk';
+  }
+
+  @override
+  String get onlineLower => 'çevrimiçi';
+
+  @override
+  String get offlineLower => 'çevrimdışı';
+
+  @override
+  String lastSeenAt(String time) {
+    return 'son görülme: $time';
+  }
+
+  @override
+  String get microphonePermissionRequired => 'Mikrofon izni gerekli.';
+
+  @override
+  String imagePickFailed(String error) {
+    return 'Resim seçilemedi: $error';
+  }
+
+  @override
+  String get clearChatTitle => 'Sohbeti Temizle';
+
+  @override
+  String get clearChatMessage =>
+      'Bu sohbet yalnızca sizin tarafınızdan silinecek. Karşı taraf mesajları görmeye devam eder. Bu işlem geri alınamaz.';
+
+  @override
+  String get chatClearedOnYourSide => 'Sohbet sizin tarafınızdan temizlendi.';
+
+  @override
+  String get chatClearFailed => 'Sohbet temizlenemedi. Lütfen tekrar deneyin.';
+
+  @override
+  String get selectFromGalleryAction => 'Galeriden Seç';
+
+  @override
+  String get e2eeNotice =>
+      '🔒 Mesajlar uçtan uca şifrelidir. Bu sohbeti kimse okuyamaz veya dinleyemez.';
+
+  @override
+  String get editMessageTitle => 'Mesajı Düzenle';
+
+  @override
+  String get editMessageHint => 'Mesajı düzenle...';
+
+  @override
+  String get copied => 'Kopyalandı';
+
+  @override
+  String get todayUpper => 'BUGÜN';
+
+  @override
+  String get yesterdayUpper => 'DÜN';
+
+  @override
+  String get userFallback => 'Kullanıcı';
+
+  @override
+  String get callingStatus => 'Aranıyor...';
+
+  @override
+  String get callEndedTitle => 'Arama Sonlandı';
+
+  @override
+  String callDurationLabel(String duration) {
+    return 'Süre: $duration';
+  }
+
+  @override
+  String get goBack => 'Geri Dön';
+
+  @override
+  String get speaker => 'Hoparlör';
+
+  @override
+  String recordingProgress(String elapsed, String total) {
+    return 'Kayıt... $elapsed / $total';
+  }
+
+  @override
+  String get copy => 'Kopyala';
+
+  @override
+  String get earpiece => 'Ahize';
+
+  @override
+  String get newCodeSent => 'Yeni kod gönderildi.';
+
+  @override
+  String get codeSendFailed => 'Kod gönderilemedi.';
+
+  @override
+  String get enterFullSixDigitCode => 'Lütfen 6 haneli kodu eksiksiz girin.';
+
+  @override
+  String get passwordUpdatedSuccessfully => 'Şifreniz başarıyla güncellendi.';
+
+  @override
+  String get invalidOrExpiredCode => 'Geçersiz veya süresi dolmuş kod.';
+
+  @override
+  String get resetPasswordTitle => 'Şifremi Sıfırla';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'E-postanıza gönderilen 6 haneli kodu girin.';
+
+  @override
+  String get codeValidTenMinutes => 'Kod 10 dakika geçerlidir.';
+
+  @override
+  String get resendCode => 'Kodu tekrar gönder';
+
+  @override
+  String resendCodeWithCooldown(String seconds) {
+    return 'Kodu tekrar gönder ($seconds)';
+  }
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'E-posta adresinizi girin, 6 haneli doğrulama kodunu gönderelim.';
+
+  @override
+  String get sendCode => 'Kod Gönder';
+
+  @override
+  String get googleIdTokenMissing => 'Google ID token alınamadı';
+
+  @override
+  String get appleIdentityTokenMissing => 'Apple identity token alınamadı';
+
+  @override
+  String get newVerificationCodeSent => 'Yeni doğrulama kodu gönderildi.';
+
+  @override
+  String get accountCreatedCanLogin =>
+      'Hesabınız oluşturuldu! Giriş yapabilirsiniz.';
+
+  @override
+  String get verificationFailed => 'Doğrulama başarısız.';
+
+  @override
+  String get emailVerificationTitle => 'E-posta Doğrulama';
+
+  @override
+  String get emailVerificationSubtitle =>
+      'Mailinize gönderilen 6 haneli kodu girin.';
+
+  @override
+  String get verifyAction => 'Doğrula';
+
+  @override
+  String get codeExpiredRequestNew => 'Kodun süresi doldu. Yeni kod isteyin.';
+
+  @override
+  String codeExpiresIn(String time) {
+    return 'Kod $time içinde geçerliliğini yitirecek.';
+  }
+
+  @override
+  String get requestNewCode => 'Yeni Kod İste';
+
+  @override
+  String get requestNewCodeDisabled =>
+      'Yeni Kod İste (süre dolunca aktif olur)';
+
+  @override
+  String get planVoiceIntercomTalk => 'Sesli İnterkomda Konuşma (Mikrofon)';
+
+  @override
+  String get planCreateGroupRide => 'Grup Sürüşü Oluşturma';
+
+  @override
+  String get planGarageUpToFive => '5 Motosiklete Kadar Garaj';
+
+  @override
+  String get planListenAndView => 'Grubu Dinleme ve Görüntüleme';
+
+  @override
+  String get perYear => '/yıl';
+
+  @override
+  String get operationFailed => 'İşlem başarısız';
+
+  @override
+  String alreadySubscribedTo(String plan) {
+    return 'Zaten $plan üyeliğin var';
+  }
+
+  @override
+  String alreadySubscribedMessage(String plan) {
+    return '$plan planının tüm ayrıcalıklarından yararlanıyorsun. Aboneliğini buradan yönetebilirsin.';
+  }
+
+  @override
+  String get manageSubscription => 'Aboneliği Yönet';
+
+  @override
+  String get yourCurrentPlan => 'Mevcut Planınız';
+
+  @override
+  String get startNowUpper => 'HEMEN BAŞLA';
+
+  @override
+  String get roamingSuspended => 'Gezinti askıda';
+
+  @override
+  String get roamingTurnOff => 'Gezinti modunu kapat';
+
+  @override
+  String get roamStartExplanation =>
+      'Yakındaki sürücüleri haritada gör; onlar da seni görsün. Konumun yaklaşık olarak (yaklaşık 250 m hassasiyetle) paylaşılır, gerçek konumun asla gösterilmez.';
+
+  @override
+  String get whoCanSeeYou => 'Seni kimler görebilsin?';
+
+  @override
+  String get allRoamingRiders => 'Gezinti modundaki tüm sürücüler';
+
+  @override
+  String get onlyFriendsTitle => 'Sadece Arkadaşlar';
+
+  @override
+  String get onlyFriendsSubtitle => 'Yalnızca arkadaş listen';
+
+  @override
+  String get planSosAlert => 'SOS Acil Bildirim';
+
+  @override
+  String get planOneBike => '1 Motosiklet (Garaj)';
+
+  @override
+  String get planGpxTransfer => 'GPX Rota İçe/Dışa Aktarımı';
+
+  @override
+  String get planLiveLocationShare => 'Canlı Konum Paylaşımı';
+
+  @override
+  String upsellIncludedTitle(String tier) {
+    return '$tier ile gelenler';
+  }
+
+  @override
+  String upsellPriceFrom(String price) {
+    return '$price başlayan fiyatlarla';
+  }
+
+  @override
+  String get planPeriodMonthly => 'Aylık';
+
+  @override
+  String get planPeriodSixMonths => '6 Ay';
+
+  @override
+  String get planPeriodYearly => 'Yıllık';
+
+  @override
+  String planSavePercent(int percent) {
+    return '%$percent tasarruf';
+  }
+
+  @override
+  String get planCurrentFree => 'Şu an Ücretsiz plandasın';
+
+  @override
+  String get planLoadError => 'Planlar yüklenemedi';
+
+  @override
+  String get perMonth => '/ay';
+
+  @override
+  String get perSixMonths => '/6 ay';
+
+  @override
+  String get changeCoverPhoto => 'Kapak Fotoğrafını Değiştir';
+
+  @override
+  String get profilePhotoUpdated => 'Profil fotoğrafı güncellendi';
+
+  @override
+  String get coverPhotoSelectedPreview => 'Kapak fotoğrafı seçildi (Önizleme)';
+
+  @override
+  String get locationPermissionFromSettings =>
+      'Konum izni gerekli. Ayarlardan izin verin.';
+
+  @override
+  String get locationUpdateFailed => 'Konum güncellenemedi';
+
+  @override
+  String get locationFetchFailed => 'Konum alınamadı';
+
+  @override
+  String get greetingHello => 'Merhaba!';
+
+  @override
+  String get removeFriend => 'Arkadaşlıktan Çıkar';
+
+  @override
+  String get aboutInfoUpdated => 'Hakkında bilgisi güncellendi';
+
+  @override
+  String get aboutInfoDeleted => 'Hakkında bilgisi silindi';
+
+  @override
+  String get noAboutInfoYet => 'Henüz bilgi girilmemiş.';
+
+  @override
+  String get bikeSaved => 'Motosiklet kaydedildi';
+
+  @override
+  String get brandAndModel => 'Marka ve Model';
+
+  @override
+  String get yearLabel => 'Yıl';
+
+  @override
+  String get jotSent => 'Jot gönderildi! 🚀';
+
+  @override
+  String get loadingProblem => 'Yüklenirken bir sorun oluştu';
+
+  @override
+  String get noJotsYet => 'Henüz hiç jot yok.';
+
+  @override
+  String get noPostsYetShort => 'Henüz gönderi yok.';
+
+  @override
+  String get forceUpdateTitle => 'Kaskını Temizle!';
+
+  @override
+  String get forceUpdateMessage =>
+      'Sürüş kalitesini ve güvenliğini artırmak için yeni bir güncelleme geldi. Devam etmek için uygulamayı güncellemen gerekiyor.';
+
+  @override
+  String get updateNow => 'Şimdi Güncelle';
+
+  @override
+  String get cannotContinueWithoutUpdate =>
+      'Güncelleme yapmadan sürüşe devam edemezsin.';
+
+  @override
+  String get anErrorOccurredTitle => 'Bir Hata Oluştu';
+
+  @override
+  String get errorDetailLabel => 'Hata Detayı:';
+
+  @override
+  String get errorMessageCopied => 'Hata mesajı kopyalandı';
+
+  @override
+  String get mapImageLoadFailed => 'Harita görüntüsü yüklenemedi';
+
+  @override
+  String get rideInProgress => 'Sürüşte';
+
+  @override
+  String get currentlyOnline => 'Şu an çevrimiçi';
+
+  @override
+  String get offlineStatus => 'Çevrimdışı';
+
+  @override
+  String lastSeenPrefix(String time) {
+    return 'Son görülme: $time';
+  }
+
+  @override
+  String get skipAction => 'Geç';
+
+  @override
+  String get startNow => 'Hemen Başla';
+
+  @override
+  String get nextAction => 'İleri';
+
+  @override
+  String upgradeToTier(String tier) {
+    return '$tier\'a Yükselt';
+  }
+
+  @override
+  String get notNow => 'Şimdi Değil';
+
+  @override
+  String get errorMissingData => 'Hata: Veri eksik';
+
+  @override
+  String get startNavigationAction => 'Navigasyonu Başlat';
+
+  @override
+  String get noRouteDrawnForRide => 'Bu tur için henüz rota çizilmemiş';
+
+  @override
+  String shareRideOnFeedDescription(String title) {
+    return '\"$title\" turu bir post olarak paylaşılacak; görenler karta dokunarak tura katılabilir.';
+  }
+
+  @override
+  String get writeSomethingOptional => 'Bir şeyler yaz (opsiyonel)...';
+
+  @override
+  String livePublisherLocation(String name) {
+    return '$name — Canlı Konum';
+  }
+
+  @override
+  String get liveLocationTitle => 'Canlı Konum';
+
+  @override
+  String get connectingEllipsis => 'Bağlanılıyor…';
+
+  @override
+  String get broadcastEnded => 'Yayın sona erdi.';
+
+  @override
+  String get broadcastUnavailable => 'Yayın bulunamadı veya sona ermiş.';
+
+  @override
+  String get friendRequestAccepted => 'Arkadaşlık isteği kabul edildi';
+
+  @override
+  String get friendRequestRejected => 'Arkadaşlık isteği reddedildi';
+
+  @override
+  String andOthersCount(int count) {
+    return 've $count kişi daha';
+  }
+
+  @override
+  String actorAndOthers(String name, int count) {
+    return '$name ve $count kişi daha';
+  }
+
+  @override
+  String get newPasswordLabelShort => 'Yeni Şifre';
+
+  @override
+  String get searchUserOrGroupHint => 'Kullanıcı veya grup ara...';
+
+  @override
+  String get communitiesComingSoon => 'Topluluklar Sayfası Hazırlanıyor...';
+
+  @override
+  String get invalidRideOrSessionId => 'Geçersiz Sürüş veya Oturum ID';
+
+  @override
+  String get rideStatusPostponed => 'Ertelendi';
+
+  @override
+  String get rideStartedMessage => 'Tur başlatıldı';
+
+  @override
+  String get rideCompletedMessage => 'Tur tamamlandı';
+
+  @override
+  String get rideCancelledMessage => 'Tur iptal edildi';
+
+  @override
+  String get kickedFromGroup => 'Gruptan atıldınız.';
+
+  @override
+  String get groupTerminatedByOwner => 'Grup kurucu tarafında sonlandırıldı.';
+
+  @override
+  String get groupNoLongerExists => 'Grup artık mevcut değil.';
+
+  @override
+  String get accessDenied => 'Erişim reddedildi.';
+
+  @override
+  String get ridePostponedMessage => 'Tur ertelendi';
+
+  @override
+  String get joinRequestSent => 'Katılma isteğin gönderildi.';
+
+  @override
+  String get leftRide => 'Turdan ayrıldın.';
+
+  @override
+  String get participantApproved => 'Katılımcı onaylandı.';
+
+  @override
+  String get participantRejected => 'Katılımcı reddedildi.';
+
+  @override
+  String get subscriptionRestoredMessage =>
+      'Abonelik başarıyla geri yüklendi! ✅';
+
+  @override
+  String get noSubscriptionToRestore =>
+      'Geri yüklenecek aktif abonelik bulunamadı.';
+
+  @override
+  String restoreError(String error) {
+    return 'Geri yükleme hatası: $error';
+  }
+
+  @override
+  String get subscriptionCompleted => 'Abonelik başarıyla tamamlandı';
+
+  @override
+  String purchaseError(String error) {
+    return 'Satın alma hatası: $error';
+  }
+
+  @override
+  String purchaseSyncFailed(String error) {
+    return 'Satın alma eşitlemesi başarısız: $error';
+  }
+
+  @override
+  String get notificationsLoadFailed => 'Bildirimler yüklenemedi';
+
+  @override
+  String get notificationDeleteFailed => 'Bildirim silinemedi';
+
+  @override
+  String get unexpectedError => 'Beklenmeyen hata';
+
+  @override
+  String get micPermissionRequired => 'Mikrofon izni gerekli';
+
+  @override
+  String get voiceSessionEnded => 'Sesli oturum sonlandırıldı.';
+
+  @override
+  String get couldNotJoinSession => 'Oturuma katılılamadı.';
+
+  @override
+  String get kickedFromVoiceSession => 'Sesli oturumdan atıldınız.';
+
+  @override
+  String get removedFromSession => 'Oturumdan çıkarıldınız';
+
+  @override
+  String get groupGoneSafeExit =>
+      'Grup artık mevcut değil. Güvenli çıkış yapıldı.';
+
+  @override
+  String inviteAcceptError(String error) {
+    return 'Davet kabul edilirken bir hata oluştu: $error';
+  }
+
+  @override
+  String get profileUpdateFailed => 'Profil güncellenemedi';
+
+  @override
+  String callSignalFailed(String phase) {
+    return 'Sinyal iletimi başarısız: $phase';
+  }
+
+  @override
+  String get callPermissionsNotGranted =>
+      'Arama için gerekli izinler verilmedi';
+
+  @override
+  String callStartFailed(String error) {
+    return 'Arama başlatılamadı: $error';
+  }
+
+  @override
+  String callConnectionFailed(String error) {
+    return 'Bağlantı kurulamadı: $error';
+  }
+
+  @override
+  String callSdpError(String error) {
+    return 'SDP hatası: $error';
+  }
+
+  @override
+  String get callEndedByYou => 'Aramayı sonlandırdınız.';
+
+  @override
+  String get callEndedByRemote => 'Arama karşı taraf tarafından sonlandırıldı.';
+
+  @override
+  String get invalidOrMissingParams => 'Eksik veya geçersiz parametreler.';
+
+  @override
+  String get sessionTerminatedShort => 'Oturum sonlandırıldı.';
+
+  @override
+  String get errNoConnection => 'İnternet bağlantısı yok';
+
+  @override
+  String get errServerUnreachable =>
+      'Sunucuya ulaşılamıyor. İnternet bağlantını kontrol et.';
+
+  @override
+  String get errTimeout =>
+      'Bağlantı zaman aşımına uğradı. İnternetini kontrol et.';
+
+  @override
+  String get errCancelled => 'İstek iptal edildi.';
+
+  @override
+  String get errInvalidInput => 'Geçersiz veri girişi.';
+
+  @override
+  String get errUnauthorized => 'Oturumun süresi doldu veya yetkin yok.';
+
+  @override
+  String get errNotFound => 'İstenen kaynak bulunamadı.';
+
+  @override
+  String get errServerError => 'Sunucu hatası. Daha sonra tekrar dene.';
+
+  @override
+  String get errUnknown => 'Bir şeyler ters gitti.';
+
+  @override
+  String errWithCode(String message, String code) {
+    return '$message (kod: $code)';
+  }
+
+  @override
+  String get errAlreadyExists => 'Bu sürüş zaten rota olarak paylaşılmış.';
+
+  @override
+  String get reportSpam => 'Spam / Gereksiz';
+
+  @override
+  String get reportHarassment => 'Taciz';
+
+  @override
+  String get reportInappropriate => 'Uygunsuz İçerik';
+
+  @override
+  String get reportFakeAccount => 'Sahte Hesap';
+
+  @override
+  String get reportViolence => 'Şiddet / Tehdit';
+
+  @override
+  String get reportHateSpeech => 'Nefret Söylemi';
+
+  @override
+  String get reportScam => 'Dolandırıcılık';
+
+  @override
+  String get reportCopyright => 'Telif Hakkı İhlali';
+
+  @override
+  String get reportStatusPending => 'Beklemede';
+
+  @override
+  String get reportStatusUnderReview => 'İncelemede';
+
+  @override
+  String get reportStatusResolved => 'Çözüldü';
+
+  @override
+  String get reportStatusRejected => 'Reddedildi';
+
+  @override
+  String get reportStatusActionTaken => 'İşlem Yapıldı';
+
+  @override
+  String get reportTargetContent => 'İçerik';
+
+  @override
+  String get reportTargetMessage => 'Mesaj';
+
+  @override
+  String categoryPrefix(String name) {
+    return 'Kategori: $name';
+  }
+
+  @override
+  String get planPlusMonthly => 'Plus Aylık';
+
+  @override
+  String get planPlusSixMonths => 'Plus 6 Aylık';
+
+  @override
+  String get planPlusYearly => 'Plus Yıllık';
+
+  @override
+  String get connectionLost => 'İnternet bağlantısı kesildi';
+
+  @override
+  String get serverReconnecting => 'Sunucu bağlantısı yenileniyor...';
+
+  @override
+  String get serverConnectionLost => 'Sunucu bağlantısı koptu';
+
+  @override
+  String get voiceEngineConnecting => 'Ses motoru bağlanıyor...';
+
+  @override
+  String get voiceConnectionLost => 'Ses bağlantısı koptu';
+
+  @override
+  String get onboarding1Title => 'Birlikte Sür, Her Yerde Bağlı Kal';
+
+  @override
+  String get onboarding1Description =>
+      'Paylaş, mesajlaş ve motorcularla bir topluluğun parçası ol.';
+
+  @override
+  String get onboarding2Title => 'Sürüşünü Planla';
+
+  @override
+  String get onboarding2Description =>
+      'Rotalar oluştur, grup sürüşleri organize et ve harita üzerinde rotanı paylaş.';
+
+  @override
+  String get onboarding3Title => 'Akıllı Sürüş Deneyimi';
+
+  @override
+  String get onboarding3Description =>
+      'Yapay Zeka desteği ile akıllı, güvenli ve eğlenceli sürüşün tadını çıkar.';
+
+  @override
+  String get darkTheme => 'Koyu Tema';
+
+  @override
+  String get approveAction => 'Onayla';
+
+  @override
+  String get postponeAction => 'Ertele';
+
+  @override
+  String get navigationLabel => 'Navigasyon';
+
+  @override
+  String get cameraLabel => 'Kamera';
+
+  @override
+  String get galleryLabel => 'Galeri';
+
+  @override
+  String get phoneLabel => 'Telefon';
+
+  @override
+  String get yourLocation => 'Konumun';
+
+  @override
+  String get unknownStatus => 'Bilinmiyor';
+
+  @override
+  String get reelsTab => 'Reels';
+
+  @override
+  String get taggedTab => 'Etiketlenenler';
+
+  @override
+  String get backgroundVoiceActive => 'Sesli iletişim arka planda aktif';
+
+  @override
+  String get connectionFailedMaxRetries =>
+      'Bağlantı sağlanamadı (maksimum deneme aşıldı)';
+
+  @override
+  String get feedScopeGlobal => 'Global';
+
+  @override
+  String get feedScopeCountry => 'Ülkem';
+
+  @override
+  String get feedScopeFriends => 'Arkadaşlar';
+
+  @override
+  String get feedScopeMine => 'Gönderilerim';
+
+  @override
+  String get routesScopeMine => 'Rotalarım';
+
+  @override
+  String get voiceCallLabel => 'Sesli Arama';
+
+  @override
+  String get cropImageTitle => 'Görseli Kırp';
+
+  @override
+  String get adjustCrop => 'Kırpmayı Ayarla';
+
+  @override
+  String get shareCardTitle => 'Sürüşünü paylaş';
+
+  @override
+  String get shareCardShareAction => 'Görsel olarak paylaş';
+
+  @override
+  String get shareCardShareTextOnly => 'Yalnızca metin paylaş';
+
+  @override
+  String get shareCardStyleTransparent => 'Şeffaf';
+
+  @override
+  String get shareCardTransparentHint =>
+      'Şeffaf PNG — kaydet, story\'nde fotoğrafının üstüne sticker olarak ekle';
+
+  @override
+  String get shareCardSaveToGallery => 'Galeriye kaydet';
+
+  @override
+  String get shareCardSavedToGallery => 'Galeriye kaydedildi';
+
+  @override
+  String get shareCardSaveFailed => 'Görsel kaydedilemedi';
+
+  @override
+  String get shareCardStyleBrand => 'Marka';
+
+  @override
+  String get shareCardStylePhoto => 'Fotoğraf';
+
+  @override
+  String get shareCardFormatStory => 'Story';
+
+  @override
+  String get shareCardFormatPost => 'Gönderi';
+
+  @override
+  String get shareCardAddPhoto => 'Fotoğraf ekle';
+
+  @override
+  String get shareCardChangePhoto => 'Fotoğrafı değiştir';
+
+  @override
+  String get shareCardRemovePhoto => 'Fotoğrafı kaldır';
+
+  @override
+  String get shareCardRenderFailed => 'Görsel oluşturulamadı';
+
+  @override
+  String get shareCardNoRouteData => 'Bu sürüşün rota verisi yok';
+
+  @override
+  String get rideSummaryTitle => 'Sürüş tamamlandı';
+
+  @override
+  String get rideSummaryShareToFeed => 'helmove\'da paylaş';
+
+  @override
+  String get rideSummaryNotNow => 'Şimdi değil';
+
+  @override
+  String durationHm(int hours, int minutes) {
+    return '${hours}s ${minutes}dk';
+  }
+
+  @override
+  String durationM(int minutes) {
+    return '${minutes}dk';
+  }
 }

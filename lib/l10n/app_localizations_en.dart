@@ -112,6 +112,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registrationFailed => 'Registration Failed';
 
   @override
+  String get emailAlreadyRegistered =>
+      'This email address is already registered. Try signing in instead.';
+
+  @override
+  String get usernameAlreadyTaken =>
+      'This username is already taken. Please try a different one.';
+
+  @override
   String get username => 'Username';
 
   @override
@@ -2258,4 +2266,1856 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get supportVisitWebsite =>
       'You can visit our website for more information.';
+
+  @override
+  String get quickActionsTitle => 'Quick Actions';
+
+  @override
+  String get quickActionFreeRide => 'Free Ride';
+
+  @override
+  String get quickActionFreeRideSubtitle =>
+      'Ride without a route — your track is recorded in the background';
+
+  @override
+  String get quickActionDiscoverGroups => 'Discover Group Rides';
+
+  @override
+  String get quickActionDiscoverGroupsSubtitle =>
+      'Find and join ride groups near you';
+
+  @override
+  String get quickActionMyRoutes => 'My Routes';
+
+  @override
+  String get quickActionMyRoutesSubtitle => 'Your past rides and saved routes';
+
+  @override
+  String get roamingModeTitle => 'Roaming Mode';
+
+  @override
+  String get roamingModeTurnOff => 'Turn Off Roaming Mode';
+
+  @override
+  String get roamingModeSubtitle => 'See nearby riders, say hi, meet up';
+
+  @override
+  String get roamingModeStopSharing => 'Stop sharing your location';
+
+  @override
+  String get roamingModeTurnedOff => 'Roaming mode turned off.';
+
+  @override
+  String get roamingModeNeedsLocation =>
+      'Roaming mode requires location permission.';
+
+  @override
+  String get roamingModeTurnedOn => 'Roaming mode is on — ride safe!';
+
+  @override
+  String get roamingModeStartFailed =>
+      'Could not start roaming mode. Check your connection and location settings.';
+
+  @override
+  String get myRoutesTitle => 'My Routes';
+
+  @override
+  String get myRoutesTabHistory => 'Ride History';
+
+  @override
+  String get myRoutesTabPlanned => 'Planned Routes';
+
+  @override
+  String get rideHistoryEmptyTitle => 'No ride history yet';
+
+  @override
+  String get rideHistoryEmptySubtitle =>
+      'It will show up here once you go for a ride.';
+
+  @override
+  String get plannedRoutesEmptyTitle => 'No saved routes';
+
+  @override
+  String get plannedRoutesEmptySubtitle =>
+      'Routes you pick with \"Use this route\"\nwhile exploring are stored here.';
+
+  @override
+  String get routeSharedSuccess => 'Your route has been shared!';
+
+  @override
+  String get viewAction => 'View';
+
+  @override
+  String get deleteRideTitle => 'Delete Ride';
+
+  @override
+  String get deleteRideMessage =>
+      'This ride record will be permanently deleted. Are you sure?';
+
+  @override
+  String get giveUp => 'Cancel';
+
+  @override
+  String get sharedBadge => 'Shared';
+
+  @override
+  String get viewRouteAction => 'View Route';
+
+  @override
+  String get exportAsGpx => 'Export as GPX';
+
+  @override
+  String get deleteRideAction => 'Delete Ride';
+
+  @override
+  String get deleteRouteTitle => 'Delete Route';
+
+  @override
+  String get deleteRouteMessage =>
+      'This route will be removed from your saved routes. Are you sure?';
+
+  @override
+  String get savedOnPrefix => 'Saved';
+
+  @override
+  String get openOnMap => 'Open on Map';
+
+  @override
+  String get deleteRouteAction => 'Delete Route';
+
+  @override
+  String get tryAgainButton => 'Try Again';
+
+  @override
+  String get rideHistoryTitle => 'Ride History';
+
+  @override
+  String get rideHistoryNoSavedRoutes => 'No saved routes yet';
+
+  @override
+  String get rideHistoryStartFromMap =>
+      'You can start recording from the map page.';
+
+  @override
+  String get freeRideSheetTitle => 'Free Ride';
+
+  @override
+  String get freeRideSheetSubtitle =>
+      'Your route will be recorded in the background. Start when you\'re ready.';
+
+  @override
+  String get gpsSearching => 'Searching for GPS...';
+
+  @override
+  String get gpsReady => 'GPS ready';
+
+  @override
+  String get gpsNeedsPermission => 'Location permission required';
+
+  @override
+  String get gpsServiceOff => 'Location service is off';
+
+  @override
+  String get startAction => 'Start';
+
+  @override
+  String get grantLocationPermission => 'Grant Location Permission';
+
+  @override
+  String get openLocationService => 'Turn On Location Service';
+
+  @override
+  String get rideStyleCurves => 'Curves';
+
+  @override
+  String get locationServicesDisabled => 'Location services are disabled.';
+
+  @override
+  String get locationPermissionRequired => 'Location permission required.';
+
+  @override
+  String get discoverRidesTitle => 'Discover Group Rides';
+
+  @override
+  String get discoverRidesSearchHint => 'Search rides...';
+
+  @override
+  String get searchAction => 'Search';
+
+  @override
+  String get nearbyAction => 'Nearby';
+
+  @override
+  String get clearFilters => 'Clear';
+
+  @override
+  String get allDifficulties => 'All difficulties';
+
+  @override
+  String get allStyles => 'All styles';
+
+  @override
+  String get noMapData => 'No map data';
+
+  @override
+  String get statDuration => 'Duration';
+
+  @override
+  String get statAvgSpeed => 'Avg. Speed';
+
+  @override
+  String get statMaxSpeed => 'Max Speed';
+
+  @override
+  String get speedUnitKmh => 'km/h';
+
+  @override
+  String gpsPointsRecorded(int count) {
+    return '$count GPS points recorded';
+  }
+
+  @override
+  String detailLoadFailed(String message) {
+    return 'Could not load details: $message';
+  }
+
+  @override
+  String get pastRoutes => 'Ride History';
+
+  @override
+  String get pastRoutesSubtitle => 'See the rides you recorded';
+
+  @override
+  String get bluetoothDevicesLoadFailed =>
+      'Could not load Bluetooth devices. Please try again.';
+
+  @override
+  String get bluetoothPermissionsHint =>
+      'Grant microphone and Bluetooth permissions to list devices.';
+
+  @override
+  String get privacySettingsUpdated => 'Privacy settings updated';
+
+  @override
+  String get unitSettingsUpdated => 'Unit settings updated';
+
+  @override
+  String get mapSettingsUpdated => 'Map settings updated';
+
+  @override
+  String bikeLimitReached(int limit) {
+    return 'Your current plan allows up to $limit motorcycles.';
+  }
+
+  @override
+  String bikeLimitReachedPlus(int limit) {
+    return 'Your Plus plan allows up to $limit motorcycles.';
+  }
+
+  @override
+  String get groupChatTitle => 'Group Chat';
+
+  @override
+  String get groupChatHint => 'Write a message...';
+
+  @override
+  String get groupChatEmpty =>
+      'No messages yet. Start planning the ride — send the first one!';
+
+  @override
+  String get groupChatOpen => 'Chat';
+
+  @override
+  String get noRouteYet => 'No route has been set for this ride yet.';
+
+  @override
+  String get noRouteYetOrganizer =>
+      'No route has been set for this ride yet. Add one so participants can see the way.';
+
+  @override
+  String get createRoute => 'Create Route';
+
+  @override
+  String get routeSaved => 'Route saved';
+
+  @override
+  String bikeLimitUpgradeHint(String tier) {
+    return 'Upgrade to $tier for more.';
+  }
+
+  @override
+  String get bluetoothPermissionRequired => 'Bluetooth permission required';
+
+  @override
+  String get openAppSettings => 'Open App Settings';
+
+  @override
+  String get motorcycleLimitReachedTitle => 'Motorcycle limit reached';
+
+  @override
+  String get bluetoothDevicesTitle => 'Bluetooth Devices';
+
+  @override
+  String get audioInputLabel => 'Microphone';
+
+  @override
+  String get audioOutputLabel => 'Output';
+
+  @override
+  String get noAudioDevicesFound =>
+      'No audio devices found. Check your Bluetooth connection.';
+
+  @override
+  String get unknownDevice => 'Unknown Device';
+
+  @override
+  String get routeTypeForest => 'Forest';
+
+  @override
+  String get routeTypeSlope => 'Slope';
+
+  @override
+  String get routeTypeMountain => 'Mountain';
+
+  @override
+  String get routeTypeCity => 'City';
+
+  @override
+  String get routeTypeSpeed => 'Speed';
+
+  @override
+  String get routeNameRequired => 'Give your route a name.';
+
+  @override
+  String get routeRatingRequired => 'You need to rate your route.';
+
+  @override
+  String get shareRouteTitle => 'Share Route';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get routeNameLabelRequired => 'Route name (required)';
+
+  @override
+  String get routeNameHint => 'e.g. Coastal ride to Şile';
+
+  @override
+  String get descriptionOptional => 'Description (optional)';
+
+  @override
+  String get routeDescriptionHint => 'Road conditions, scenery, rest stops...';
+
+  @override
+  String get rateYourRouteRequired => 'Rate your route (required)';
+
+  @override
+  String get routeTypeLabel => 'Route type';
+
+  @override
+  String get publicToggle => 'Public';
+
+  @override
+  String get publicToggleSubtitle => 'When off, only you can see it';
+
+  @override
+  String get showSpeedStats => 'Show speed stats';
+
+  @override
+  String get showSpeedStatsSubtitle =>
+      'When off, avg./max speed stays hidden from others';
+
+  @override
+  String get sharing => 'Sharing...';
+
+  @override
+  String get routeNameLabel => 'Route name';
+
+  @override
+  String get editRouteTitle => 'Edit Route';
+
+  @override
+  String get saving => 'Saving...';
+
+  @override
+  String get gpxReadFailed => 'Could not read the GPX file.';
+
+  @override
+  String get discoverOnHelmove => 'Discover it on helmove!';
+
+  @override
+  String get gpxImport => 'Import GPX';
+
+  @override
+  String get startRiding => 'Start Riding';
+
+  @override
+  String get routeSearchHint => 'Search routes (name, city)...';
+
+  @override
+  String get discoverTab => 'Discover';
+
+  @override
+  String get noSharedRoutesYet => 'No shared routes yet';
+
+  @override
+  String get noSharedRoutesHint =>
+      'Record a route with \"Start Riding\" and be the first to share!';
+
+  @override
+  String get deleteCommentTitle => 'Delete Comment';
+
+  @override
+  String get deleteCommentMessage =>
+      'This comment will be permanently deleted. Are you sure?';
+
+  @override
+  String get noCommentsYetPrompt =>
+      'No comments yet.\nBe the first to write one!';
+
+  @override
+  String get writeCommentHint => 'Write a comment...';
+
+  @override
+  String photosCounter(int current, int max) {
+    return 'Photos ($current/$max)';
+  }
+
+  @override
+  String get routeRemoved => 'Route removed.';
+
+  @override
+  String get routeLoadFailed => 'Could not load the route.';
+
+  @override
+  String get removeRoute => 'Remove Route';
+
+  @override
+  String get planThisRoute => 'Plan This Route';
+
+  @override
+  String get like => 'Like';
+
+  @override
+  String get comment => 'Comment';
+
+  @override
+  String get routeStart => 'Start';
+
+  @override
+  String get routeEnd => 'Finish';
+
+  @override
+  String get routeSavedToMyRoutes =>
+      'Route saved. You can find it under My Routes.';
+
+  @override
+  String get routeUpdated => 'Route updated.';
+
+  @override
+  String get removeRouteMessage =>
+      'This shared route will be permanently removed. Are you sure?';
+
+  @override
+  String get removeAction => 'Remove';
+
+  @override
+  String get pinchToZoom => 'Pinch to zoom';
+
+  @override
+  String get routeOwner => 'Route owner';
+
+  @override
+  String get notRated => 'Not rated';
+
+  @override
+  String get yourRating => 'Your rating';
+
+  @override
+  String get ownerRating => 'Owner\'s rating';
+
+  @override
+  String get myCurrentLocation => 'My Current Location';
+
+  @override
+  String get useGpsAsStart => 'Use your GPS location as the starting point';
+
+  @override
+  String get typeStartPoint => 'Type the starting point';
+
+  @override
+  String get typeDestination => 'Type where you want to go';
+
+  @override
+  String get liveBroadcast => 'Live';
+
+  @override
+  String get unfinishedRideTitle => 'Unfinished Ride';
+
+  @override
+  String unfinishedRideMessage(String distance) {
+    return 'An unfinished ride of $distance was found. Would you like to save it?';
+  }
+
+  @override
+  String get rideSaved => 'Ride saved.';
+
+  @override
+  String get rideSaveFailed => 'Could not save the ride.';
+
+  @override
+  String get liveShareStopped => 'Live location sharing stopped.';
+
+  @override
+  String get liveSharePlusOnlyTitle =>
+      'Live location sharing is for Plus members';
+
+  @override
+  String get liveSharePlusOnlyMessage =>
+      'You need Plus to share your ride via link and let friends follow you live.';
+
+  @override
+  String get liveShareStarted => 'Live location sharing started — ride safe!';
+
+  @override
+  String get liveShareStartFailed =>
+      'Could not start live location sharing. Check your connection and location settings.';
+
+  @override
+  String get rideSavedSharePrompt => 'Ride saved. Want to share your route?';
+
+  @override
+  String routeLabelSuffix(String label) {
+    return '$label route';
+  }
+
+  @override
+  String get clearRoute => 'Clear route';
+
+  @override
+  String get getReady => 'get ready...';
+
+  @override
+  String get rideSafe => 'ride safe!';
+
+  @override
+  String recordingRouteWithSpeed(String speed, String unit) {
+    return 'Recording route · $speed $unit';
+  }
+
+  @override
+  String get recordingRoute => 'Recording route';
+
+  @override
+  String get finishAction => 'Finish';
+
+  @override
+  String get locationSharingOn => 'Location sharing on';
+
+  @override
+  String get locationSharingOff => 'Location sharing off';
+
+  @override
+  String get createRouteFirst => 'Create a route first.';
+
+  @override
+  String get routeInvalid => 'Route is invalid.';
+
+  @override
+  String get routeSentToGroup => 'Route sent to the group.';
+
+  @override
+  String get routeSendFailed => 'Could not send the route.';
+
+  @override
+  String get selectStartAndDestinationFirst =>
+      'Select a start and destination, then create a route.';
+
+  @override
+  String get useThisRoute => 'Use this route';
+
+  @override
+  String get selectRoute => 'Select a route';
+
+  @override
+  String get startRecordingRide => 'Start recording your ride';
+
+  @override
+  String get selectedLocation => 'Selected Location';
+
+  @override
+  String get routeBadgeFastest => 'Fastest';
+
+  @override
+  String get routeBadgeTollFree => 'Toll-Free';
+
+  @override
+  String get mapSettingsTitle => 'Map Settings';
+
+  @override
+  String get mapTypeLabel => 'Map Type';
+
+  @override
+  String get puckAppearanceTitle => 'Bike Appearance';
+
+  @override
+  String get puckAppearanceSubtitle => 'Choose your bike on the map';
+
+  @override
+  String get stopSharing => 'Stop sharing';
+
+  @override
+  String get shareMyLiveLocation => 'Share my live location';
+
+  @override
+  String get yourRideIsLive => 'Your ride is live';
+
+  @override
+  String get yourRideIsLiveSubtitle =>
+      'Anyone with the link can follow your ride live';
+
+  @override
+  String get continueOnRoute => 'Continue on route';
+
+  @override
+  String get riderLabel => 'Rider';
+
+  @override
+  String someoneSpeaking(String name) {
+    return '$name is speaking';
+  }
+
+  @override
+  String get youAreSpeaking => 'You are speaking';
+
+  @override
+  String multipleSpeaking(String first, int others) {
+    return '$first +$others speaking';
+  }
+
+  @override
+  String get puckLoadFailed =>
+      'Could not load bike appearances. Check your internet connection.';
+
+  @override
+  String get puckPremiumOnly => 'This appearance is for premium members.';
+
+  @override
+  String get puckSaveFailed => 'Could not save the appearance, try again.';
+
+  @override
+  String get puckPickerSubtitle =>
+      'Pick the bike that represents you on the map.';
+
+  @override
+  String get puckNoneAvailable => 'No appearance is available right now.';
+
+  @override
+  String get onRoutePoisTitle => 'Points Along the Route';
+
+  @override
+  String get mapStyleModern => 'Modern';
+
+  @override
+  String get mapStyleSatellite => 'Satellite';
+
+  @override
+  String get mapStyleNavigation => 'Navigation';
+
+  @override
+  String get map_error_select_start_end => 'Select a start and an end.';
+
+  @override
+  String get map_error_suggestions_failed =>
+      'Could not load search suggestions.';
+
+  @override
+  String get map_error_route_fetch_failed => 'Could not fetch the route.';
+
+  @override
+  String get map_error_route_not_found => 'Route not found';
+
+  @override
+  String get map_error_create_route_first => 'Create a route first.';
+
+  @override
+  String get map_error_location_unavailable =>
+      'Could not get your location. Check GPS and location permission.';
+
+  @override
+  String get yourCurrentLocation => 'Your Current Location';
+
+  @override
+  String get ignore => 'Ignore';
+
+  @override
+  String get gpxRouteDataUnavailable => 'Could not get the route data.';
+
+  @override
+  String get gpxNothingToExport => 'This route has no data to export.';
+
+  @override
+  String get gpxFileCreateFailed => 'Could not create the GPX file.';
+
+  @override
+  String get gpxGateTitle => 'GPX Route Transfer';
+
+  @override
+  String get gpxGateDescription =>
+      'Import GPX routes into helmove and share your own rides with Garmin, Strava or your friends.';
+
+  @override
+  String get gpxSavedToMyRoutes => 'Route saved to My Routes.';
+
+  @override
+  String get openAction => 'Open';
+
+  @override
+  String get gpxPreviewTitle => 'GPX Preview';
+
+  @override
+  String get gpxRouteNameHint => 'e.g. Şile Coastal Ride';
+
+  @override
+  String get saveToMyRoutes => 'Save to My Routes';
+
+  @override
+  String pointsCount(int count) {
+    return '$count points';
+  }
+
+  @override
+  String stopsCount(int count) {
+    return '$count stops';
+  }
+
+  @override
+  String gpxSimplifiedNote(int raw, int fitted) {
+    return '$raw points were simplified to $fitted — the shape of the route was preserved.';
+  }
+
+  @override
+  String gpxMergedSegmentsNote(int count) {
+    return 'The file had $count separate segments; they were merged into a single route.';
+  }
+
+  @override
+  String get gpxNoTrackNote =>
+      'This file has no drawn track; the waypoints were connected in order.';
+
+  @override
+  String gpxWaypointLimitNote(int limit, int total) {
+    return 'The first $limit stops were kept ($total stops were present).';
+  }
+
+  @override
+  String get gpxSourceTrack => 'Recorded track';
+
+  @override
+  String get gpxSourceRoute => 'Planned route';
+
+  @override
+  String get gpxSourceWaypoints => 'Waypoints';
+
+  @override
+  String get routeFinish => 'Finish';
+
+  @override
+  String get gpxRouteDefaultName => 'GPX route';
+
+  @override
+  String get invalidInviteInfo => 'Invalid Invite Info';
+
+  @override
+  String get sosPlusOnlyTitle => 'SOS is a Plus feature';
+
+  @override
+  String get sosPlusOnlyMessage =>
+      'You need Plus to send an emergency SOS alert.';
+
+  @override
+  String get createRidePlusOnlyTitle =>
+      'Creating group rides is a Plus feature';
+
+  @override
+  String get createRidePlusOnlyMessage =>
+      'Free members can join group rides. Upgrade to Plus to create new groups.';
+
+  @override
+  String get intercomPlusOnlyTitle => 'Voice intercom is a Plus feature';
+
+  @override
+  String get intercomPlusOnlyMessage =>
+      'You need Plus for live voice chat in a group. Free members can view the group, but the microphone is Plus-only.';
+
+  @override
+  String get noRouteSelected => 'No Route Selected';
+
+  @override
+  String get routeLabel => 'Route';
+
+  @override
+  String get startDateAndTime => 'Start Date & Time';
+
+  @override
+  String get planRouteHint => 'Plan the route (start + destination)';
+
+  @override
+  String get rideInfoNotLoaded => 'Ride details have not loaded yet.';
+
+  @override
+  String get invitedToGroupRide => 'You have been invited to this group ride';
+
+  @override
+  String get acceptAction => 'Accept';
+
+  @override
+  String get startRideTitle => 'Start Ride';
+
+  @override
+  String get startRideConfirm =>
+      'Start the ride? All participants will see that the ride has begun.';
+
+  @override
+  String get endRideTitle => 'End Ride';
+
+  @override
+  String get endRideConfirm =>
+      'Mark the ride as completed? This cannot be undone.';
+
+  @override
+  String get cancelRideTitle => 'Cancel Ride';
+
+  @override
+  String get cancelRideConfirm =>
+      'Cancel the ride? All participants will be notified. This cannot be undone.';
+
+  @override
+  String get cancelAction => 'Cancel';
+
+  @override
+  String get noIntercom => 'No Intercom';
+
+  @override
+  String get rideCompletedNotice => 'This ride is completed.';
+
+  @override
+  String get rideCancelledNotice => 'This ride was cancelled.';
+
+  @override
+  String get rideStatusPlanning => 'Planning';
+
+  @override
+  String get rideStatusReady => 'Ready';
+
+  @override
+  String get rideStatusLive => 'Live';
+
+  @override
+  String get rideStatusCompleted => 'Completed';
+
+  @override
+  String get rideStatusCancelled => 'Cancelled';
+
+  @override
+  String get inspectRoute => 'View Route';
+
+  @override
+  String get joinRequests => 'Join requests';
+
+  @override
+  String joinRequestsWithCount(int count) {
+    return 'Join requests ($count)';
+  }
+
+  @override
+  String get noJoinRequestsYet => 'No join requests yet.';
+
+  @override
+  String get joinVoice => 'Join Voice';
+
+  @override
+  String get voiceConnected => 'Connected to voice';
+
+  @override
+  String speakingCount(int count) {
+    return '$count speaking';
+  }
+
+  @override
+  String get connecting => 'Connecting...';
+
+  @override
+  String get reconnecting => 'Reconnecting...';
+
+  @override
+  String get connectionError => 'Connection error';
+
+  @override
+  String get preparing => 'Preparing...';
+
+  @override
+  String get rideDetailLoadFailed => 'Could not load ride details.';
+
+  @override
+  String get shareOnFeed => 'Share on Feed';
+
+  @override
+  String get rideSharedOnFeed => 'Ride shared on the feed!';
+
+  @override
+  String get participantLabel => 'Participant';
+
+  @override
+  String get estimatedDistance => 'Estimated distance';
+
+  @override
+  String get estimatedDuration => 'Estimated duration';
+
+  @override
+  String get organizer => 'Organizer';
+
+  @override
+  String participantsWithCount(int count) {
+    return 'Participants ($count)';
+  }
+
+  @override
+  String pendingRequestsWithCount(int count) {
+    return 'Pending requests ($count)';
+  }
+
+  @override
+  String get manageRide => 'Manage Ride';
+
+  @override
+  String get joinedStatus => 'Joined';
+
+  @override
+  String get leaveAction => 'Leave';
+
+  @override
+  String get awaitingApproval => 'Awaiting approval';
+
+  @override
+  String get withdrawRequest => 'Withdraw request';
+
+  @override
+  String get joinRequestRejected => 'Your join request was rejected';
+
+  @override
+  String get rideFull => 'Ride is full';
+
+  @override
+  String get sending => 'Sending...';
+
+  @override
+  String get rejoin => 'Rejoin';
+
+  @override
+  String get leaveRideTitle => 'Leave ride';
+
+  @override
+  String get leaveRideConfirm => 'Are you sure you want to leave this ride?';
+
+  @override
+  String get joinRideTitle => 'Join ride';
+
+  @override
+  String get joinRideMessagePrompt =>
+      'You can leave a short message for the organizer if you like.';
+
+  @override
+  String get messageOptional => 'Message (optional)';
+
+  @override
+  String get typeStartPointHint => 'Type the starting point';
+
+  @override
+  String get startSearchPrompt => 'Start typing to search for a starting point';
+
+  @override
+  String get inviteAccepted => 'Invite accepted';
+
+  @override
+  String get dateLabel => 'Date';
+
+  @override
+  String get styleLabel => 'Style';
+
+  @override
+  String get requirementsLabel => 'Requirements';
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String durationHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get onlineLower => 'online';
+
+  @override
+  String get offlineLower => 'offline';
+
+  @override
+  String lastSeenAt(String time) {
+    return 'last seen: $time';
+  }
+
+  @override
+  String get microphonePermissionRequired => 'Microphone permission required.';
+
+  @override
+  String imagePickFailed(String error) {
+    return 'Could not pick the image: $error';
+  }
+
+  @override
+  String get clearChatTitle => 'Clear Chat';
+
+  @override
+  String get clearChatMessage =>
+      'This chat will be deleted only on your side. The other person will still see the messages. This cannot be undone.';
+
+  @override
+  String get chatClearedOnYourSide => 'The chat was cleared on your side.';
+
+  @override
+  String get chatClearFailed => 'Could not clear the chat. Please try again.';
+
+  @override
+  String get selectFromGalleryAction => 'Choose from Gallery';
+
+  @override
+  String get e2eeNotice =>
+      '🔒 Messages are end-to-end encrypted. No one can read or listen to this chat.';
+
+  @override
+  String get editMessageTitle => 'Edit Message';
+
+  @override
+  String get editMessageHint => 'Edit message...';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get todayUpper => 'TODAY';
+
+  @override
+  String get yesterdayUpper => 'YESTERDAY';
+
+  @override
+  String get userFallback => 'User';
+
+  @override
+  String get callingStatus => 'Calling...';
+
+  @override
+  String get callEndedTitle => 'Call Ended';
+
+  @override
+  String callDurationLabel(String duration) {
+    return 'Duration: $duration';
+  }
+
+  @override
+  String get goBack => 'Go Back';
+
+  @override
+  String get speaker => 'Speaker';
+
+  @override
+  String recordingProgress(String elapsed, String total) {
+    return 'Recording... $elapsed / $total';
+  }
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get earpiece => 'Earpiece';
+
+  @override
+  String get newCodeSent => 'A new code has been sent.';
+
+  @override
+  String get codeSendFailed => 'Could not send the code.';
+
+  @override
+  String get enterFullSixDigitCode => 'Please enter the full 6-digit code.';
+
+  @override
+  String get passwordUpdatedSuccessfully =>
+      'Your password has been updated successfully.';
+
+  @override
+  String get invalidOrExpiredCode => 'Invalid or expired code.';
+
+  @override
+  String get resetPasswordTitle => 'Reset Password';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Enter the 6-digit code sent to your email.';
+
+  @override
+  String get codeValidTenMinutes => 'The code is valid for 10 minutes.';
+
+  @override
+  String get resendCode => 'Resend code';
+
+  @override
+  String resendCodeWithCooldown(String seconds) {
+    return 'Resend code ($seconds)';
+  }
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'Enter your email address and we\'ll send you a 6-digit verification code.';
+
+  @override
+  String get sendCode => 'Send Code';
+
+  @override
+  String get googleIdTokenMissing => 'Could not get the Google ID token';
+
+  @override
+  String get appleIdentityTokenMissing =>
+      'Could not get the Apple identity token';
+
+  @override
+  String get newVerificationCodeSent =>
+      'A new verification code has been sent.';
+
+  @override
+  String get accountCreatedCanLogin =>
+      'Your account has been created! You can log in now.';
+
+  @override
+  String get verificationFailed => 'Verification failed.';
+
+  @override
+  String get emailVerificationTitle => 'Email Verification';
+
+  @override
+  String get emailVerificationSubtitle =>
+      'Enter the 6-digit code sent to your email.';
+
+  @override
+  String get verifyAction => 'Verify';
+
+  @override
+  String get codeExpiredRequestNew =>
+      'The code has expired. Request a new one.';
+
+  @override
+  String codeExpiresIn(String time) {
+    return 'The code will expire in $time.';
+  }
+
+  @override
+  String get requestNewCode => 'Request New Code';
+
+  @override
+  String get requestNewCodeDisabled =>
+      'Request New Code (available when the timer ends)';
+
+  @override
+  String get planVoiceIntercomTalk => 'Talking on Voice Intercom (Microphone)';
+
+  @override
+  String get planCreateGroupRide => 'Creating Group Rides';
+
+  @override
+  String get planGarageUpToFive => 'Garage for Up to 5 Motorcycles';
+
+  @override
+  String get planListenAndView => 'Listening to and Viewing the Group';
+
+  @override
+  String get perYear => '/year';
+
+  @override
+  String get operationFailed => 'Operation failed';
+
+  @override
+  String alreadySubscribedTo(String plan) {
+    return 'You already have a $plan membership';
+  }
+
+  @override
+  String alreadySubscribedMessage(String plan) {
+    return 'You\'re enjoying all the benefits of the $plan plan. You can manage your subscription here.';
+  }
+
+  @override
+  String get manageSubscription => 'Manage Subscription';
+
+  @override
+  String get yourCurrentPlan => 'Your Current Plan';
+
+  @override
+  String get startNowUpper => 'START NOW';
+
+  @override
+  String get roamingSuspended => 'Roaming suspended';
+
+  @override
+  String get roamingTurnOff => 'Turn off roaming mode';
+
+  @override
+  String get roamStartExplanation =>
+      'See nearby riders on the map, and let them see you. Your location is shared approximately (about 250 m accuracy); your exact location is never shown.';
+
+  @override
+  String get whoCanSeeYou => 'Who can see you?';
+
+  @override
+  String get allRoamingRiders => 'All riders in roaming mode';
+
+  @override
+  String get onlyFriendsTitle => 'Friends Only';
+
+  @override
+  String get onlyFriendsSubtitle => 'Only your friend list';
+
+  @override
+  String get planSosAlert => 'SOS Emergency Alert';
+
+  @override
+  String get planOneBike => '1 Motorcycle (Garage)';
+
+  @override
+  String get planGpxTransfer => 'GPX Route Import/Export';
+
+  @override
+  String get planLiveLocationShare => 'Live Location Sharing';
+
+  @override
+  String upsellIncludedTitle(String tier) {
+    return 'What you get with $tier';
+  }
+
+  @override
+  String upsellPriceFrom(String price) {
+    return 'from $price';
+  }
+
+  @override
+  String get planPeriodMonthly => 'Monthly';
+
+  @override
+  String get planPeriodSixMonths => '6 Months';
+
+  @override
+  String get planPeriodYearly => 'Yearly';
+
+  @override
+  String planSavePercent(int percent) {
+    return 'Save $percent%';
+  }
+
+  @override
+  String get planCurrentFree => 'You\'re on the Free plan';
+
+  @override
+  String get planLoadError => 'Couldn\'t load plans';
+
+  @override
+  String get perMonth => '/month';
+
+  @override
+  String get perSixMonths => '/6 months';
+
+  @override
+  String get changeCoverPhoto => 'Change Cover Photo';
+
+  @override
+  String get profilePhotoUpdated => 'Profile photo updated';
+
+  @override
+  String get coverPhotoSelectedPreview => 'Cover photo selected (Preview)';
+
+  @override
+  String get locationPermissionFromSettings =>
+      'Location permission required. Grant it from Settings.';
+
+  @override
+  String get locationUpdateFailed => 'Could not update the location';
+
+  @override
+  String get locationFetchFailed => 'Could not get the location';
+
+  @override
+  String get greetingHello => 'Hello!';
+
+  @override
+  String get removeFriend => 'Remove Friend';
+
+  @override
+  String get aboutInfoUpdated => 'About info updated';
+
+  @override
+  String get aboutInfoDeleted => 'About info deleted';
+
+  @override
+  String get noAboutInfoYet => 'No info entered yet.';
+
+  @override
+  String get bikeSaved => 'Motorcycle saved';
+
+  @override
+  String get brandAndModel => 'Brand and Model';
+
+  @override
+  String get yearLabel => 'Year';
+
+  @override
+  String get jotSent => 'Jot sent! 🚀';
+
+  @override
+  String get loadingProblem => 'Something went wrong while loading';
+
+  @override
+  String get noJotsYet => 'No jots yet.';
+
+  @override
+  String get noPostsYetShort => 'No posts yet.';
+
+  @override
+  String get forceUpdateTitle => 'Clean Your Helmet!';
+
+  @override
+  String get forceUpdateMessage =>
+      'A new update is here to improve ride quality and safety. You need to update the app to continue.';
+
+  @override
+  String get updateNow => 'Update Now';
+
+  @override
+  String get cannotContinueWithoutUpdate =>
+      'You can\'t keep riding without updating.';
+
+  @override
+  String get anErrorOccurredTitle => 'An Error Occurred';
+
+  @override
+  String get errorDetailLabel => 'Error Detail:';
+
+  @override
+  String get errorMessageCopied => 'Error message copied';
+
+  @override
+  String get mapImageLoadFailed => 'Could not load the map image';
+
+  @override
+  String get rideInProgress => 'Riding';
+
+  @override
+  String get currentlyOnline => 'Online now';
+
+  @override
+  String get offlineStatus => 'Offline';
+
+  @override
+  String lastSeenPrefix(String time) {
+    return 'Last seen: $time';
+  }
+
+  @override
+  String get skipAction => 'Skip';
+
+  @override
+  String get startNow => 'Get Started';
+
+  @override
+  String get nextAction => 'Next';
+
+  @override
+  String upgradeToTier(String tier) {
+    return 'Upgrade to $tier';
+  }
+
+  @override
+  String get notNow => 'Not Now';
+
+  @override
+  String get errorMissingData => 'Error: Missing data';
+
+  @override
+  String get startNavigationAction => 'Start Navigation';
+
+  @override
+  String get noRouteDrawnForRide => 'No route has been drawn for this ride yet';
+
+  @override
+  String shareRideOnFeedDescription(String title) {
+    return 'The ride \"$title\" will be shared as a post; people who see it can tap the card to join.';
+  }
+
+  @override
+  String get writeSomethingOptional => 'Write something (optional)...';
+
+  @override
+  String livePublisherLocation(String name) {
+    return '$name — Live Location';
+  }
+
+  @override
+  String get liveLocationTitle => 'Live Location';
+
+  @override
+  String get connectingEllipsis => 'Connecting…';
+
+  @override
+  String get broadcastEnded => 'The broadcast has ended.';
+
+  @override
+  String get broadcastUnavailable =>
+      'This broadcast was not found or has ended.';
+
+  @override
+  String get friendRequestAccepted => 'Friend request accepted';
+
+  @override
+  String get friendRequestRejected => 'Friend request rejected';
+
+  @override
+  String andOthersCount(int count) {
+    return 'and $count others';
+  }
+
+  @override
+  String actorAndOthers(String name, int count) {
+    return '$name and $count others';
+  }
+
+  @override
+  String get newPasswordLabelShort => 'New Password';
+
+  @override
+  String get searchUserOrGroupHint => 'Search user or group...';
+
+  @override
+  String get communitiesComingSoon => 'Communities Page Coming Soon...';
+
+  @override
+  String get invalidRideOrSessionId => 'Invalid Ride or Session ID';
+
+  @override
+  String get rideStatusPostponed => 'Postponed';
+
+  @override
+  String get rideStartedMessage => 'Ride started';
+
+  @override
+  String get rideCompletedMessage => 'Ride completed';
+
+  @override
+  String get rideCancelledMessage => 'Ride cancelled';
+
+  @override
+  String get kickedFromGroup => 'You were removed from the group.';
+
+  @override
+  String get groupTerminatedByOwner => 'The group was terminated by its owner.';
+
+  @override
+  String get groupNoLongerExists => 'The group no longer exists.';
+
+  @override
+  String get accessDenied => 'Access denied.';
+
+  @override
+  String get ridePostponedMessage => 'Ride postponed';
+
+  @override
+  String get joinRequestSent => 'Your join request has been sent.';
+
+  @override
+  String get leftRide => 'You left the ride.';
+
+  @override
+  String get participantApproved => 'Participant approved.';
+
+  @override
+  String get participantRejected => 'Participant rejected.';
+
+  @override
+  String get subscriptionRestoredMessage =>
+      'Subscription restored successfully! ✅';
+
+  @override
+  String get noSubscriptionToRestore =>
+      'No active subscription found to restore.';
+
+  @override
+  String restoreError(String error) {
+    return 'Restore error: $error';
+  }
+
+  @override
+  String get subscriptionCompleted => 'Subscription completed successfully';
+
+  @override
+  String purchaseError(String error) {
+    return 'Purchase error: $error';
+  }
+
+  @override
+  String purchaseSyncFailed(String error) {
+    return 'Purchase sync failed: $error';
+  }
+
+  @override
+  String get notificationsLoadFailed => 'Could not load notifications';
+
+  @override
+  String get notificationDeleteFailed => 'Could not delete the notification';
+
+  @override
+  String get unexpectedError => 'Unexpected error';
+
+  @override
+  String get micPermissionRequired => 'Microphone permission required';
+
+  @override
+  String get voiceSessionEnded => 'Voice session ended.';
+
+  @override
+  String get couldNotJoinSession => 'Could not join the session.';
+
+  @override
+  String get kickedFromVoiceSession =>
+      'You were removed from the voice session.';
+
+  @override
+  String get removedFromSession => 'You were removed from the session';
+
+  @override
+  String get groupGoneSafeExit => 'The group no longer exists. Exited safely.';
+
+  @override
+  String inviteAcceptError(String error) {
+    return 'An error occurred while accepting the invite: $error';
+  }
+
+  @override
+  String get profileUpdateFailed => 'Could not update the profile';
+
+  @override
+  String callSignalFailed(String phase) {
+    return 'Signal transmission failed: $phase';
+  }
+
+  @override
+  String get callPermissionsNotGranted =>
+      'The permissions required for calling were not granted';
+
+  @override
+  String callStartFailed(String error) {
+    return 'Could not start the call: $error';
+  }
+
+  @override
+  String callConnectionFailed(String error) {
+    return 'Could not establish the connection: $error';
+  }
+
+  @override
+  String callSdpError(String error) {
+    return 'SDP error: $error';
+  }
+
+  @override
+  String get callEndedByYou => 'You ended the call.';
+
+  @override
+  String get callEndedByRemote => 'The call was ended by the other party.';
+
+  @override
+  String get invalidOrMissingParams => 'Missing or invalid parameters.';
+
+  @override
+  String get sessionTerminatedShort => 'Session terminated.';
+
+  @override
+  String get errNoConnection => 'No internet connection';
+
+  @override
+  String get errServerUnreachable =>
+      'Can\'t reach the server. Check your internet connection.';
+
+  @override
+  String get errTimeout => 'The connection timed out. Check your internet.';
+
+  @override
+  String get errCancelled => 'The request was cancelled.';
+
+  @override
+  String get errInvalidInput => 'Invalid data submitted.';
+
+  @override
+  String get errUnauthorized =>
+      'Your session has expired or you are not authorized.';
+
+  @override
+  String get errNotFound => 'The requested resource was not found.';
+
+  @override
+  String get errServerError => 'Server error. Please try again later.';
+
+  @override
+  String get errUnknown => 'Something went wrong.';
+
+  @override
+  String errWithCode(String message, String code) {
+    return '$message (code: $code)';
+  }
+
+  @override
+  String get errAlreadyExists =>
+      'This ride has already been shared as a route.';
+
+  @override
+  String get reportSpam => 'Spam / Unwanted';
+
+  @override
+  String get reportHarassment => 'Harassment';
+
+  @override
+  String get reportInappropriate => 'Inappropriate Content';
+
+  @override
+  String get reportFakeAccount => 'Fake Account';
+
+  @override
+  String get reportViolence => 'Violence / Threat';
+
+  @override
+  String get reportHateSpeech => 'Hate Speech';
+
+  @override
+  String get reportScam => 'Scam';
+
+  @override
+  String get reportCopyright => 'Copyright Violation';
+
+  @override
+  String get reportStatusPending => 'Pending';
+
+  @override
+  String get reportStatusUnderReview => 'Under Review';
+
+  @override
+  String get reportStatusResolved => 'Resolved';
+
+  @override
+  String get reportStatusRejected => 'Rejected';
+
+  @override
+  String get reportStatusActionTaken => 'Action Taken';
+
+  @override
+  String get reportTargetContent => 'Content';
+
+  @override
+  String get reportTargetMessage => 'Message';
+
+  @override
+  String categoryPrefix(String name) {
+    return 'Category: $name';
+  }
+
+  @override
+  String get planPlusMonthly => 'Plus Monthly';
+
+  @override
+  String get planPlusSixMonths => 'Plus 6 Months';
+
+  @override
+  String get planPlusYearly => 'Plus Yearly';
+
+  @override
+  String get connectionLost => 'Internet connection lost';
+
+  @override
+  String get serverReconnecting => 'Reconnecting to the server...';
+
+  @override
+  String get serverConnectionLost => 'Lost connection to the server';
+
+  @override
+  String get voiceEngineConnecting => 'Voice engine connecting...';
+
+  @override
+  String get voiceConnectionLost => 'Lost voice connection';
+
+  @override
+  String get onboarding1Title => 'Ride Together, Stay Connected Anywhere';
+
+  @override
+  String get onboarding1Description =>
+      'Share, chat and become part of a community of riders.';
+
+  @override
+  String get onboarding2Title => 'Plan Your Ride';
+
+  @override
+  String get onboarding2Description =>
+      'Create routes, organise group rides and share your route on the map.';
+
+  @override
+  String get onboarding3Title => 'A Smarter Riding Experience';
+
+  @override
+  String get onboarding3Description =>
+      'Enjoy a smart, safe and fun ride with AI assistance.';
+
+  @override
+  String get darkTheme => 'Dark Theme';
+
+  @override
+  String get approveAction => 'Approve';
+
+  @override
+  String get postponeAction => 'Postpone';
+
+  @override
+  String get navigationLabel => 'Navigation';
+
+  @override
+  String get cameraLabel => 'Camera';
+
+  @override
+  String get galleryLabel => 'Gallery';
+
+  @override
+  String get phoneLabel => 'Phone';
+
+  @override
+  String get yourLocation => 'Your location';
+
+  @override
+  String get unknownStatus => 'Unknown';
+
+  @override
+  String get reelsTab => 'Reels';
+
+  @override
+  String get taggedTab => 'Tagged';
+
+  @override
+  String get backgroundVoiceActive => 'Voice chat is active in the background';
+
+  @override
+  String get connectionFailedMaxRetries =>
+      'Could not connect (max retries exceeded)';
+
+  @override
+  String get feedScopeGlobal => 'Global';
+
+  @override
+  String get feedScopeCountry => 'My Country';
+
+  @override
+  String get feedScopeFriends => 'Friends';
+
+  @override
+  String get feedScopeMine => 'My Posts';
+
+  @override
+  String get routesScopeMine => 'My Routes';
+
+  @override
+  String get voiceCallLabel => 'Voice Call';
+
+  @override
+  String get cropImageTitle => 'Crop Image';
+
+  @override
+  String get adjustCrop => 'Adjust Crop';
+
+  @override
+  String get shareCardTitle => 'Share your ride';
+
+  @override
+  String get shareCardShareAction => 'Share image';
+
+  @override
+  String get shareCardShareTextOnly => 'Share as text only';
+
+  @override
+  String get shareCardStyleTransparent => 'Transparent';
+
+  @override
+  String get shareCardTransparentHint =>
+      'Transparent PNG — save it, then add it over your story as a sticker';
+
+  @override
+  String get shareCardSaveToGallery => 'Save to gallery';
+
+  @override
+  String get shareCardSavedToGallery => 'Saved to your gallery';
+
+  @override
+  String get shareCardSaveFailed => 'Could not save the image';
+
+  @override
+  String get shareCardStyleBrand => 'Brand';
+
+  @override
+  String get shareCardStylePhoto => 'Photo';
+
+  @override
+  String get shareCardFormatStory => 'Story';
+
+  @override
+  String get shareCardFormatPost => 'Post';
+
+  @override
+  String get shareCardAddPhoto => 'Add photo';
+
+  @override
+  String get shareCardChangePhoto => 'Change photo';
+
+  @override
+  String get shareCardRemovePhoto => 'Remove photo';
+
+  @override
+  String get shareCardRenderFailed => 'Could not create the image';
+
+  @override
+  String get shareCardNoRouteData => 'This ride has no route data';
+
+  @override
+  String get rideSummaryTitle => 'Ride complete';
+
+  @override
+  String get rideSummaryShareToFeed => 'Share on helmove';
+
+  @override
+  String get rideSummaryNotNow => 'Not now';
+
+  @override
+  String durationHm(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String durationM(int minutes) {
+    return '${minutes}m';
+  }
 }

@@ -96,6 +96,21 @@ Kullanıcının yazdığı `lib/features/my_routes/` (Rotalarım: Geçmiş / Pla
 
 **Backend TODO (açık):** ① `/api/rides` DTO'larına `routeImageUrl` (RideHistory'ye Polyline kolonu + MapboxStaticImageBuilder — SavedRoutes deseni); ② ride DTO'suna `sharedRouteId?`; ③ non-owner rating reddi.
 
+## 1d. Kapsam Filtreleri — TAMAMLANDI (2026-07-26)
+
+Anasayfa feed'indeki çiplerin aynısı Rotalar sekmesine geldi: **Global / Ülkem / Arkadaşlar / Rotalarım**.
+
+- `FeedScope` enum'ı (`features/content/posts/domain/entities/feed_scope.dart`) **yeniden kullanıldı** —
+  wire değerleri (`?scope=global|country|friends|mine`) iki feed'de birebir aynı. Etiket farkı için
+  `routes/presentation/routes_scope_l10n.dart` → `routesLabel` (mine = "Rotalarım"); metot adı `label`
+  değil ki anasayfanın `FeedScopeL10n.label`'ı ile çakışmasın.
+- Bloc: `RoutesFeedState.scope` + `RoutesScopeChanged` event → aktif mod korunarak baştan yükleme.
+  Scope hem Keşfet hem **Yakındakiler** isteğine eklenir (yarıçapın üstüne biner), load-more'da da taşınır.
+- UI: arama çubuğunun altında yatay çip şeridi (`_buildScopeChips`, feed_page ile aynı görsel dil).
+- Backend: `RoutesController` `scope` param'ı + `SharedRouteService.BuildScopedQueryAsync`
+  (post feed'iyle aynı semantik; `mine` private rotaları da içerir, block filtresi `mine` dışında uygulanır).
+  **Migration gerekmez** — `User.Country` ve `Follow` mevcut.
+
 ## 2. Sonraki Fazlar
 
 - **Faz 2 — Yorumlar + düzenleme + foto yükleme**: detayda yorum listesi/yazma (backend comments uçları gelecek), karttaki yorum butonu detaya scroll; rota düzenleme sheet'i (PATCH — başlık/açıklama/tipler/görünürlük); share sheet + düzenlemede foto ekleme (`/api/media/upload`).

@@ -31,7 +31,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
       );
       return Right(await remoteDataSource.updatePrivacy(model));
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -40,7 +40,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
     try {
       return Right(await remoteDataSource.updateUnits());
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -49,7 +49,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
     try {
       return Right(await remoteDataSource.updateMap());
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -72,7 +72,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
       }
       return Right(model);
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -96,7 +96,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
       await intercomEngine.onAudioSettingsChanged();
       return const Right(null);
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -108,7 +108,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
       await prefs.setBool('wifi_only_download', model.wifiOnlyDownload);
       return Right(model);
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 
@@ -122,7 +122,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
       await prefs.setBool('wifi_only_download', settings.wifiOnlyDownload);
       return const Right(null);
     } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+      return Left(ServerFailure.from(e));
     }
   }
 }

@@ -13,6 +13,7 @@ import '../../../../core/widgets/app_input_field.dart';
 import '../../../../core/widgets/app_frosted_button.dart';
 import '../../../../core/widgets/app_background.dart';
 import 'package:helmove/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
 // import '../../domain/entities/group_ride_data.dart';
 
 class CreateGroupRide extends StatefulWidget {
@@ -105,7 +106,7 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
         'groupName': finalGroupName,
         'maxParticipants': maxParticipants,
         'privacy': selectedPrivacy,
-        'destination': plan?.endLabel ?? 'Rota Seçilmedi',
+        'destination': plan?.endLabel ?? curL10n.noRouteSelected,
         'ridingStyle': selectedRidingStyle,
         'difficulty': selectedDifficulty,
         'description': descriptionText.isNotEmpty
@@ -115,11 +116,11 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
         // Başlangıç (planlayıcıdan veya varsayılan)
         'startLatitude': plan?.startLat ?? 0.0,
         'startLongitude': plan?.startLng ?? 0.0,
-        'startLocation': plan?.startLabel ?? 'Rota Seçilmedi',
+        'startLocation': plan?.startLabel ?? curL10n.noRouteSelected,
         // Hedef (planlayıcıdan veya varsayılan)
         'endLatitude': plan?.endLat ?? 0.0,
         'endLongitude': plan?.endLng ?? 0.0,
-        'endLocation': plan?.endLabel ?? 'Rota Seçilmedi',
+        'endLocation': plan?.endLabel ?? curL10n.noRouteSelected,
         // Ortak rota (seçilen alternatif + duraklar gömülü)
         'routeGeometry': plan?.routeGeometry,
         'routeProfile': plan?.profile,
@@ -197,15 +198,11 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
     });
   }
 
-  static const _months = [
-    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
-  ];
-
-  String _formatStart(DateTime d) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.day} ${_months[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)}';
-  }
+  /// Ay adları elle listelenmez — intl aktif dilin kısaltmalarını verir.
+  String _formatStart(DateTime d) => DateFormat(
+    'd MMM yyyy, HH:mm',
+    Localizations.localeOf(context).languageCode,
+  ).format(d);
 
   @override
   Widget build(BuildContext context) {
@@ -335,14 +332,14 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
                             const SizedBox(height: 16),
 
                             // Rota (başlangıç + hedef + duraklar) — zorunlu
-                            _buildFieldLabel('Rota'),
+                            _buildFieldLabel(l10n.routeLabel),
                             const SizedBox(height: 8),
                             _buildRoutePlanCard(colorScheme),
 
                             const SizedBox(height: 16),
 
                             // Başlangıç Tarihi & Saati
-                            _buildFieldLabel('Başlangıç Tarihi & Saati'),
+                            _buildFieldLabel(l10n.startDateAndTime),
                             const SizedBox(height: 8),
                             _buildDateTimeField(colorScheme),
 
@@ -533,7 +530,7 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Rotayı planla (başlangıç + hedef)',
+                      AppLocalizations.of(context)!.planRouteHint,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
@@ -573,7 +570,7 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
                       ),
                       TextButton(
                         onPressed: _planRoute,
-                        child: const Text('Düzenle'),
+                        child: Text(AppLocalizations.of(context)!.edit),
                       ),
                     ],
                   ),

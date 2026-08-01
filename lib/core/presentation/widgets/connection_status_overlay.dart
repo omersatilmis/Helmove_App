@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../services/connectivity_watcher_service.dart';
 import '../../../core/di/injection_container.dart';
 import '../../theme/text_styles.dart';
+import 'package:helmove/core/services/connection_status_l10n.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class ConnectionStatusOverlay extends StatelessWidget {
   const ConnectionStatusOverlay({super.key});
@@ -62,7 +64,7 @@ class ConnectionStatusOverlay extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      status.message,
+                      status.message(AppLocalizations.of(context)!),
                       style: AppTextStyles.medium.copyWith(
                         color: color,
                         fontSize: 13,

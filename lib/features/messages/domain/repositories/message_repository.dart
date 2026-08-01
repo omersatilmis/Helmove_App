@@ -20,6 +20,9 @@ abstract class MessageRepository {
 
   Future<void> deleteConversation(int otherUserId);
 
+  /// Sohbeti yalnızca oturum sahibinin görünümünden temizler (clear-for-me).
+  Future<void> clearConversation(int otherUserId);
+
   Future<List<Conversation>> getConversations();
 
   Future<void> markAsRead(List<int> messageIds);

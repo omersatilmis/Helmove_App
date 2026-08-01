@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class RecordedVoice {
   final String filePath;
@@ -142,7 +143,10 @@ class _RecordingHudState extends State<RecordingHud> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Kayıt... ${_fmt(_seconds)} / ${_fmt(kMaxRecordingSeconds)}',
+              AppLocalizations.of(context)!.recordingProgress(
+                _fmt(_seconds),
+                _fmt(kMaxRecordingSeconds),
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -150,12 +154,12 @@ class _RecordingHudState extends State<RecordingHud> {
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-            tooltip: 'İptal',
+            tooltip: AppLocalizations.of(context)!.cancel,
             onPressed: widget.onCancel,
           ),
           IconButton(
             icon: Icon(Icons.send_rounded, color: color),
-            tooltip: 'Gönder',
+            tooltip: AppLocalizations.of(context)!.send,
             onPressed: widget.onSend,
           ),
         ],

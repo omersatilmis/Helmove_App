@@ -12,6 +12,7 @@ import '../bloc/comments_bloc.dart';
 import '../bloc/comments_event.dart';
 import '../bloc/comments_state.dart';
 import '../../../../core/widgets/app_input_field.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 const int _commentsPageSize = 10;
 
@@ -32,6 +33,13 @@ class CommentsSheet extends StatefulWidget {
 class _CommentsSheetState extends State<CommentsSheet> {
   late final TextEditingController _commentController;
   late final FocusNode _commentFocusNode;
+
+  /// [CommentsBloc] deferred DI kaydında (`_registerFeatureSingletons`) yer
+  /// alıyor. Sheet, kayıt tamamlanmadan açılırsa `sl<CommentsBloc>()`
+  /// "not registered" atıp çöküyordu — sheet beş ayrı yerden doğrudan
+  /// `showModalBottomSheet` ile açıldığı için beklemeyi widget'ın kendisi
+  /// üstlenir. `initDeferredFeatures` idempotent, tekrar çağrılması zararsız.
+  late final Future<void> _diReady = initDeferredFeatures();
 
   @override
   void initState() {
@@ -59,6 +67,21 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _diReady,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            height: 220,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _buildSheet(context);
+      },
+    );
+  }
+
+  Widget _buildSheet(BuildContext context) {
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
 
     return BlocProvider(
@@ -70,15 +93,41 @@ class _CommentsSheetState extends State<CommentsSheet> {
             limit: _commentsPageSize,
           ),
         ),
-      child: BlocListener<CommentsBloc, CommentsState>(
-        listenWhen: (previous, current) =>
-            previous.mutationRevision != current.mutationRevision,
-        listener: (context, state) {
-          final delta = state.lastMutationDelta;
-          if (delta != 0) {
-            widget.onCommentCountDelta?.call(delta);
-          }
-        },
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<CommentsBloc, CommentsState>(
+            listenWhen: (previous, current) =>
+                previous.mutationRevision != current.mutationRevision,
+            listener: (context, state) {
+              final delta = state.lastMutationDelta;
+              if (delta != 0) {
+                widget.onCommentCountDelta?.call(delta);
+              }
+            },
+          ),
+          // Yorum gönderimi başarısız olduğunda kullanıcıya haber ver.
+          // Bloc bu durumda yalnızca errorMessage'ı dolduruyor, status'u
+          // failure yapmıyor; alttaki hata görünümü de sadece liste boşken
+          // çıktığı için hata sessizce kayboluyordu (ör. içerik filtresine
+          // takılan yorum).
+          BlocListener<CommentsBloc, CommentsState>(
+            listenWhen: (previous, current) =>
+                previous.isPostingComment &&
+                !current.isPostingComment &&
+                current.errorMessage != null,
+            listener: (context, state) {
+              final l10n = AppLocalizations.of(context)!;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    errorTextOr(state.errorMessage, l10n.errorOccurred),
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+              );
+            },
+          ),
+        ],
         child: MediaQuery.removeViewInsets(
           context: context,
           removeBottom: true,
@@ -230,7 +279,7 @@ class _CommentsList extends StatelessWidget {
                 const Icon(Icons.error_outline, size: 40, color: Colors.grey),
                 const SizedBox(height: 8),
                 Text(
-                  state.errorMessage ?? AppLocalizations.of(context)!.errorOccurred,
+                  errorTextOr(state.errorMessage, AppLocalizations.of(context)!.errorOccurred),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -476,7 +525,10 @@ class _CommentMoreButton extends StatelessWidget {
           ReportBottomSheet.show(
             context,
             targetId: comment.id.toString(),
-            targetType: ReportTargetType.content,
+            // Yorum ile içerik ayrı hedef türleri: backend mükerrer şikayeti
+            // (tür + id) çiftiyle kontrol ettiğinden aynı id'li post ile yorum
+            // birbirini bloklamamalı.
+            targetType: ReportTargetType.comment,
           );
         }
       },

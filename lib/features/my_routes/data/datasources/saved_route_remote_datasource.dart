@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/saved_route_entity.dart';
+import 'package:helmove/core/error/app_exceptions.dart';
 
 /// `/api/saved-routes` REST uçları (Docs/SavedRoutes-API.md).
 /// Yanıtlar HAM JSON'dur — ServiceResponse zarfı YOK (`/api/rides` stili).
@@ -39,7 +40,7 @@ class SavedRouteRemoteDatasource {
       if (body is Map<String, dynamic>) {
         return SavedRouteEntity.fromApi(body);
       }
-      throw Exception('Beklenmeyen sunucu yanıtı');
+      throw const ServerException();
     } on DioException catch (e) {
       throw Exception(_parseErrorMessage(e, 'Rota kaydedilemedi'));
     }
@@ -60,7 +61,7 @@ class SavedRouteRemoteDatasource {
       if (body is Map<String, dynamic>) {
         return SavedRouteEntity.fromApi(body);
       }
-      throw Exception('Beklenmeyen sunucu yanıtı');
+      throw const ServerException();
     } on DioException catch (e) {
       if (e.response?.statusCode == 403) {
         throw Exception(

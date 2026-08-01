@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../content/posts/domain/entities/feed_scope.dart';
 import '../entities/route_comment_entity.dart';
 import '../entities/shared_route_entity.dart';
 
@@ -23,6 +24,8 @@ class SharedRoutesPage {
 }
 
 abstract class RoutesRepository {
+  /// [scope] anasayfa feed'iyle aynı kapsam filtresi (global/ülkem/arkadaşlar/
+  /// rotalarım) — `mine` kendi private rotalarını da içerir.
   Future<Either<Failure, SharedRoutesPage>> getSharedRoutes({
     int page,
     int limit,
@@ -30,12 +33,14 @@ abstract class RoutesRepository {
     String? query,
     double? minKm,
     double? maxKm,
+    FeedScope scope,
   });
 
   Future<Either<Failure, List<SharedRouteEntity>>> getNearbyRoutes({
     required double lat,
     required double lng,
     double radiusKm,
+    FeedScope scope,
   });
 
   Future<Either<Failure, SharedRouteEntity>> getRouteDetail(int id);

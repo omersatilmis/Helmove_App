@@ -1,12 +1,16 @@
-/// Anasayfa post feed'i kapsam filtresi. Wire değerleri backend
-/// `GET /api/posts/feed?scope=` sözleşmesiyle birebir.
+/// Feed kapsam filtresi. Wire değerleri backend `?scope=` sözleşmesiyle birebir
+/// ve **iki feed'de de aynı**: `GET /api/posts/feed` (anasayfa) ve
+/// `GET /api/routes` + `/api/routes/nearby` (Rotalar sekmesi).
+///
+/// Ekran etiketi enum'da TUTULMAZ — aktif dile göre ve feed'e göre değişir
+/// (`mine` = "Gönderilerim" / "Rotalarım"); `FeedScopeL10n` veya
+/// `RoutesScopeL10n` extension'ı üzerinden alınır.
 enum FeedScope {
-  global('global', 'Global'),
-  country('country', 'Ülkem'),
-  friends('friends', 'Arkadaşlar'),
-  mine('mine', 'Gönderilerim');
+  global('global'),
+  country('country'),
+  friends('friends'),
+  mine('mine');
 
   final String wireValue;
-  final String label;
-  const FeedScope(this.wireValue, this.label);
+  const FeedScope(this.wireValue);
 }

@@ -20,9 +20,24 @@ enum VoiceSessionStatus {
   preJoinError,
 }
 
+/// Uygulama kaynaklı durum bildirimi. Handler'lar ve sayfalar buna göre
+/// dallanır ve metni kendi dillerinde üretir; eskiden [message] metni
+/// `contains('Mikrofon izni gerekli')` ile yoklanıyordu ve dil değişince
+/// sessizce yanlış dala düşüyordu.
+enum VoiceSessionErrorKind {
+  micPermissionRequired,
+  removedFromSession,
+  groupGoneSafeExit,
+  inviteAcceptFailed,
+}
+
 class VoiceSessionState extends Equatable {
   final VoiceSessionStatus status;
   final String? message;
+
+  /// Bildirim türü — metin karşılaştırması yerine bunun üzerinden dallanılır.
+  /// [message] yalnızca sunucudan gelen ham metni (varsa) taşır.
+  final VoiceSessionErrorKind? errorKind;
   final int? currentUserId;
   final int? sessionId; // For Created, Left, InviteAccepted
   
@@ -49,6 +64,7 @@ class VoiceSessionState extends Equatable {
   const VoiceSessionState({
     this.status = VoiceSessionStatus.initial,
     this.message,
+    this.errorKind,
     this.currentUserId,
     this.sessionId,
     this.session,
@@ -65,6 +81,7 @@ class VoiceSessionState extends Equatable {
   VoiceSessionState copyWith({
     VoiceSessionStatus? status,
     String? message,
+    VoiceSessionErrorKind? errorKind,
     int? currentUserId,
     int? sessionId,
     VoiceSessionEntity? session,
@@ -109,6 +126,7 @@ class VoiceSessionState extends Equatable {
     return VoiceSessionState(
       status: status ?? this.status,
       message: message,
+      errorKind: errorKind,
       currentUserId: currentUserId ?? this.currentUserId,
       sessionId: sessionId ?? this.sessionId,
       session: resolvedSession,
@@ -164,6 +182,7 @@ class VoiceSessionState extends Equatable {
   List<Object?> get props => [
         status,
         message,
+        errorKind,
         currentUserId,
         sessionId,
         session,

@@ -108,6 +108,19 @@ class _DiscoverSearchPageState extends State<DiscoverSearchPage> {
             );
           } 
           
+          if (state is DiscoverMinQueryLength) {
+            final l10n = AppLocalizations.of(context)!;
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  l10n.enter_min_characters(state.minLength),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
           if (state is DiscoverFailure) {
             final l10n = AppLocalizations.of(context)!;
             final mappedMessage = FriendshipErrorMapper.mapForUi(

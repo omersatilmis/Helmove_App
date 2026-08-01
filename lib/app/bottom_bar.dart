@@ -52,6 +52,19 @@ class _HomeFeedFab extends StatelessWidget {
   }
 }
 
+/// Kabuğun alt menü barının kapladığı yükseklik.
+///
+/// [BottomBarWrapper] `extendBody: true` kullandığı için sekme sayfalarının
+/// gövdesi barın ARKASINA uzanır. Sayfanın altına sabitlenen öğeler (FAB,
+/// buton, panel) bu payı kendileri bırakmalı; yoksa barın altında kalırlar.
+/// Formül barın kendi hesabıyla aynı kalsın diye tek yerde tutulur.
+double appBottomNavBarHeight(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  final bottomPadding = MediaQuery.paddingOf(context).bottom;
+  final double scale = (size.width / 390).clamp(0.85, 1.2);
+  return (50.0 * scale) + (bottomPadding > 0 ? bottomPadding : 14.0);
+}
+
 class BottomBarWrapper extends StatelessWidget {
   static bool _communicationPermissionsBootstrapped = false;
 
@@ -117,7 +130,6 @@ class BottomBarWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) {
       return const SizedBox.shrink();
@@ -137,9 +149,7 @@ class BottomBarWrapper extends StatelessWidget {
     // (Home çizgisi). Eskiden içerik 20*scale idi → alt boşluğu olmayan
     // telefonlarda bar çok sıkışık/kötü görünüyordu. İçerik belirgin artırıldı
     // ve alt boşluk yokken tabana rahat bir minimum bırakıldı.
-    final double navContentHeight = 50.0 * scale;
-    final double navBarHeight =
-        navContentHeight + (bottomPadding > 0 ? bottomPadding : 14.0);
+    final double navBarHeight = appBottomNavBarHeight(context);
 
     // Shell indices: 0(Home), 1(Discover), 2(Map), 3(Communication)
     // UI indices:    0(Home), 1(Discover), 2(AddPost), 3(Map), 4(Communication)
@@ -156,9 +166,14 @@ class BottomBarWrapper extends StatelessWidget {
       extendBody: true,
       drawer: const AppDrawer(),
       body: navigationShell,
-      floatingActionButton: _HomeFeedFab(
-        currentBranchIndex: navigationShell.currentIndex,
-      ),
+      // FAB yalnızca anasayfa branch'inde monte edilir. Diğer sekmelerde
+      // _HomeFeedFab görünmez (AnimatedSlide/Opacity) ama LAYOUT'ta yer
+      // kaplamaya devam ediyordu; Flutter floating SnackBar'ı FAB varsa onun
+      // üst kenarına hizaladığından uyarılar alt bara değil, görünmeyen FAB'ın
+      // üstüne — yani ekranın ortalarına — çıkıyordu.
+      floatingActionButton: navigationShell.currentIndex == 0
+          ? _HomeFeedFab(currentBranchIndex: navigationShell.currentIndex)
+          : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: (isNavigating && navigationShell.currentIndex == 2) ? null : NavigationBarTheme(
         data: NavigationBarThemeData(

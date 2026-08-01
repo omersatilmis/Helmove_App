@@ -904,9 +904,9 @@ class _ActionButtonsSection extends StatelessWidget {
                   Icons.person_remove_rounded,
                   color: AppColors.error,
                 ),
-                title: const Text(
-                  "Arkadaşlıktan Çıkar",
-                  style: TextStyle(
+                title: Text(
+                  AppLocalizations.of(context)!.removeFriend,
+                  style: const TextStyle(
                     color: AppColors.error,
                     fontWeight: FontWeight.w600,
                   ),

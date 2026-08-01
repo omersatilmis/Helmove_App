@@ -5,6 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/services/permissions_service.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class BluetoothDevicesPage extends StatefulWidget {
   const BluetoothDevicesPage({super.key});
@@ -16,7 +17,9 @@ class BluetoothDevicesPage extends StatefulWidget {
 class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
   bool _loading = true;
   bool _permissionDenied = false;
-  String? _error;
+  // Metin değil bayrak tutulur; çeviri build sırasında yapılır, böylece dil
+  // değişince ekrandaki hata mesajı da güncellenir.
+  bool _loadFailed = false;
   List<MediaDeviceInfo> _devices = const <MediaDeviceInfo>[];
 
   @override
@@ -28,7 +31,7 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
   Future<void> _loadDevices() async {
     setState(() {
       _loading = true;
-      _error = null;
+      _loadFailed = false;
       _permissionDenied = false;
     });
 
@@ -59,7 +62,7 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Bluetooth cihazlari alinamadi. Lutfen tekrar deneyin.';
+        _loadFailed = true;
       });
     }
   }
@@ -100,18 +103,20 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
   }
 
   String _kindLabel(String kind) {
+    final l10n = AppLocalizations.of(context)!;
     final value = kind.toLowerCase();
-    if (value == 'audioinput') return 'Mikrofon';
-    if (value == 'audiooutput') return 'Cikis';
+    if (value == 'audioinput') return l10n.audioInputLabel;
+    if (value == 'audiooutput') return l10n.audioOutputLabel;
     return kind;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Bluetooth Cihazlari')),
+      appBar: AppBar(title: Text(l10n.bluetoothDevicesTitle)),
       body: RefreshIndicator(
         onRefresh: _loadDevices,
         child: ListView(
@@ -130,30 +135,28 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Bluetooth izni gerekli',
+                        l10n.bluetoothPermissionRequired,
                         style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Cihazlari listelemek icin mikrofon ve bluetooth izinlerini acin.',
-                      ),
+                      Text(l10n.bluetoothPermissionsHint),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: PermissionsService.openSettings,
-                        child: const Text('Uygulama Ayarlarini Ac'),
+                        child: Text(l10n.openAppSettings),
                       ),
                     ],
                   ),
                 ),
               ),
-            if (_error != null)
+            if (_loadFailed)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(_error!),
+                  child: Text(l10n.bluetoothDevicesLoadFailed),
                 ),
               ),
-            if (!_loading && !_permissionDenied && _error == null)
+            if (!_loading && !_permissionDenied && !_loadFailed)
               ..._buildDeviceTiles(theme),
           ],
         ),
@@ -162,12 +165,13 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
   }
 
   List<Widget> _buildDeviceTiles(ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     if (_devices.isEmpty) {
-      return const <Widget>[
+      return <Widget>[
         Card(
           child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Ses cihazi bulunamadi. Bluetooth baglantinizi kontrol edin.'),
+            padding: const EdgeInsets.all(16),
+            child: Text(l10n.noAudioDevicesFound),
           ),
         ),
       ];
@@ -175,7 +179,7 @@ class _BluetoothDevicesPageState extends State<BluetoothDevicesPage> {
 
     return _devices.map((device) {
       final rawLabel = device.label;
-      final label = rawLabel.isEmpty ? 'Bilinmeyen Cihaz' : rawLabel;
+      final label = rawLabel.isEmpty ? l10n.unknownDevice : rawLabel;
       final isBt = _looksLikeBluetooth(device);
 
       return Card(

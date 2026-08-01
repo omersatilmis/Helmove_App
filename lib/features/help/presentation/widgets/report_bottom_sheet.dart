@@ -8,6 +8,8 @@ import '../../domain/entities/report_entity.dart';
 import '../bloc/help_bloc.dart';
 import '../bloc/help_event.dart';
 import '../bloc/help_state.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
+import 'package:helmove/core/constants/report_enums_l10n.dart';
 
 class ReportBottomSheet extends StatelessWidget {
   final String targetId;
@@ -27,6 +29,11 @@ class ReportBottomSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      // Sheet, kabuğun (StatefulShellRoute) iç navigator'ında değil kök
+      // navigator'da açılmalı; aksi halde alt menü sheet'in üstünde kalıyor ve
+      // "Şikayet Et" butonu barın arkasında görünmez oluyordu.
+      useRootNavigator: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => ReportBottomSheet(
         targetId: targetId,
@@ -66,12 +73,13 @@ class _ReportContentState extends State<_ReportContent> {
   }
 
   void _submitReport() {
+    final l10n = AppLocalizations.of(context)!;
     final report = ReportEntity(
       targetId: widget.targetId,
       targetType: widget.targetType,
       category: _selectedCategory,
       description: _descriptionController.text.trim().isEmpty
-          ? 'Kategori: ${_selectedCategory.label}'
+          ? l10n.categoryPrefix(_selectedCategory.label(l10n))
           : _descriptionController.text.trim(),
       status: ReportStatus.pending,
     );
@@ -81,7 +89,13 @@ class _ReportContentState extends State<_ReportContent> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final mediaQuery = MediaQuery.of(context);
+    // useSafeArea yalnızca üst/sol/sağ'ı korur; sheet alt kenara kadar uzanır.
+    // Bu yüzden home indicator payını içerik kendisi eklemeli, yoksa gönder
+    // butonu ekranın en altına yapışıyor. Klavye açıkken padding.bottom 0'a
+    // düştüğü için viewInsets ile çift sayım da olmaz.
+    final bottomInset = mediaQuery.viewInsets.bottom;
+    final safeBottom = mediaQuery.padding.bottom;
 
     return BlocListener<HelpBloc, HelpState>(
       listener: (context, state) {
@@ -96,7 +110,7 @@ class _ReportContentState extends State<_ReportContent> {
         } else if (state.status == HelpStatus.failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.errorMessage ?? l10n.reportError),
+              content: Text(errorTextOr(state.errorMessage, l10n.reportError)),
               backgroundColor: Colors.red,
             ),
           );
@@ -108,7 +122,7 @@ class _ReportContentState extends State<_ReportContent> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset + safeBottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,7 +146,7 @@ class _ReportContentState extends State<_ReportContent> {
                 Icon(widget.targetType.icon, color: Colors.white70, size: 20),
                 const SizedBox(width: 8),
                 Text(
-                  l10n.reportDetailed(widget.targetType.label),
+                  l10n.reportDetailed(widget.targetType.label(l10n)),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -181,7 +195,7 @@ class _ReportContentState extends State<_ReportContent> {
                               color: category.color, size: 18),
                           const SizedBox(width: 12),
                           Text(
-                            category.label,
+                            category.label(l10n),
                             style: const TextStyle(
                                 color: Colors.white, fontSize: 15),
                           ),

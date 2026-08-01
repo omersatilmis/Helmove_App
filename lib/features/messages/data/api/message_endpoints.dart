@@ -5,8 +5,16 @@ class MessageEndpoints {
   static const String send = '$base/send';
   static String conversation(int otherUserId) =>
       '$base/conversation/$otherUserId';
+  /// Konuşmayı HER İKİ taraf için kalıcı siler. Tek taraflı temizlik için
+  /// [clearConversation] kullanılır.
   static String deleteConversation(int otherUserId) =>
       '$base/conversation/$otherUserId';
+
+  /// Sohbeti yalnızca kendi görünümümüzden temizler (clear-for-me).
+  /// Karşı taraf hiçbir değişiklik görmez; iki taraf da temizlerse backend
+  /// mesajları fiziksel olarak siler.
+  static String clearConversation(int otherUserId) =>
+      '$base/conversation/$otherUserId/clear';
   static const String conversations = '$base/conversations';
 
   // Actions

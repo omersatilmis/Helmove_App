@@ -16,11 +16,6 @@ void main() {
       expect(AppFeature.gpxTransfer.isAvailableFor(UserTier.plus), isTrue);
     });
 
-    test('pro da erişir (üst tier alt tierin hakkını kapsar)', () {
-      expect(TierLimits.canTransferGpx(UserTier.pro), isTrue);
-      expect(AppFeature.gpxTransfer.isAvailableFor(UserTier.pro), isTrue);
-    });
-
     test('AppFeature ve TierLimits aynı sonucu verir', () {
       for (final tier in UserTier.values) {
         expect(

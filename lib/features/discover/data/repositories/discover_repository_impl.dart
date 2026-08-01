@@ -26,7 +26,7 @@ class DiscoverRepositoryImpl implements DiscoverRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(ErrorHandler.getErrorMessage(e)));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -42,7 +42,7 @@ class DiscoverRepositoryImpl implements DiscoverRepository {
       );
       return Right(PagedResult(items: result.items, metadata: result.metadata));
     } catch (e) {
-      return Left(ServerFailure(ErrorHandler.getErrorMessage(e)));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

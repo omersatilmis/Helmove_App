@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../../../../core/error/failures.dart';
 import '../../data/api/media_api.dart';
 import '../../domain/repositories/media_repository.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class MediaRepositoryImpl implements MediaRepository {
   final MediaApi api;
@@ -28,7 +29,7 @@ class MediaRepositoryImpl implements MediaRepository {
       
       return Right(url);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 

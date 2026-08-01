@@ -3,6 +3,16 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:helmove/core/enums/user_tier.dart';
 import '../../domain/entities/subscription_plan_entity.dart';
 
+/// Abonelik akışının kullanıcıya gösterdiği tek seferlik geri bildirimler.
+enum SubscriptionFeedback {
+  restored,
+  nothingToRestore,
+  restoreError,
+  purchaseCompleted,
+  purchaseError,
+  purchaseSyncFailed,
+}
+
 enum SubscriptionStatus { initial, loading, success, failure }
 
 enum PurchaseStatus { initial, loading, success, failure }
@@ -17,6 +27,13 @@ class SubscriptionState extends Equatable {
   final String? errorMessage;
   final String? successMessage;
 
+  /// Uygulama kaynaklı geri bildirim kimliği. Bloc'un [BuildContext]'i
+  /// olmadığı için metin değil kimlik taşınır; çeviri UI'da yapılır.
+  final SubscriptionFeedback? feedback;
+
+  /// [feedback] mesajına gömülecek teknik detay (hata metni gibi).
+  final String? feedbackDetail;
+
   const SubscriptionState({
     this.status = SubscriptionStatus.initial,
     this.purchaseStatus = PurchaseStatus.initial,
@@ -26,6 +43,8 @@ class SubscriptionState extends Equatable {
     this.isPremium = false,
     this.errorMessage,
     this.successMessage,
+    this.feedback,
+    this.feedbackDetail,
   });
 
   SubscriptionState copyWith({
@@ -37,6 +56,8 @@ class SubscriptionState extends Equatable {
     bool? isPremium,
     String? errorMessage,
     String? successMessage,
+    SubscriptionFeedback? feedback,
+    String? feedbackDetail,
   }) {
     return SubscriptionState(
       status: status ?? this.status,
@@ -47,6 +68,8 @@ class SubscriptionState extends Equatable {
       isPremium: isPremium ?? this.isPremium,
       errorMessage: errorMessage ?? this.errorMessage,
       successMessage: successMessage ?? this.successMessage,
+      feedback: feedback ?? this.feedback,
+      feedbackDetail: feedbackDetail ?? this.feedbackDetail,
     );
   }
 
@@ -60,5 +83,7 @@ class SubscriptionState extends Equatable {
     isPremium,
     errorMessage,
     successMessage,
+    feedback,
+    feedbackDetail,
   ];
 }

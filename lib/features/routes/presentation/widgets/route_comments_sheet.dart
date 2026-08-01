@@ -5,6 +5,7 @@ import 'package:timeago/timeago.dart' as timeago;
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 import '../../domain/entities/route_comment_entity.dart';
 import '../../domain/repositories/routes_repository.dart';
@@ -175,19 +176,19 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Yorumu Sil'),
-        content: const Text('Bu yorum kalıcı olarak silinecek. Emin misin?'),
+        title: Text(AppLocalizations.of(context)!.deleteCommentTitle),
+        content: Text(AppLocalizations.of(context)!.deleteCommentMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(AppLocalizations.of(context)!.giveUp),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Sil'),
+            child: Text(AppLocalizations.of(context)!.delete),
           ),
         ],
       ),
@@ -287,7 +288,7 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
             FilledButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tekrar dene'),
+              label: Text(AppLocalizations.of(context)!.retry),
             ),
           ],
         ),
@@ -305,7 +306,7 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Henüz yorum yok.\nİlk yorumu sen yaz!',
+              AppLocalizations.of(context)!.noCommentsYetPrompt,
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: colorScheme.onSurfaceVariant,
@@ -368,7 +369,7 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
               maxLength: 500,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'Yorum yaz...',
+                hintText: AppLocalizations.of(context)!.writeCommentHint,
                 counterText: '',
                 isDense: true,
                 filled: true,
@@ -458,7 +459,10 @@ class _CommentTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    timeago.format(comment.createdAt, locale: 'tr'),
+                    timeago.format(
+                      comment.createdAt,
+                      locale: Localizations.localeOf(context).languageCode,
+                    ),
                     style: AppTextStyles.bodySmall.copyWith(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant,

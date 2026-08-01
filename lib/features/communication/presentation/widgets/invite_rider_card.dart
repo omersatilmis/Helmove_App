@@ -134,7 +134,7 @@ class InviteRiderCard extends StatelessWidget {
         return _buildStatusIcon(
           icon: Icons.check_circle,
           color: Colors.greenAccent,
-          tooltip: "Davet kabul edildi",
+          tooltip: l10n.inviteAccepted,
         );
       case InviteStatus.rejected:
       case InviteStatus.none:

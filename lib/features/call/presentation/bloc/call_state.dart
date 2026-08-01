@@ -1,4 +1,18 @@
 import 'package:equatable/equatable.dart';
+/// Aramanın kullanıcıya gösterdiği bildirim türü. Bloc'un [BuildContext]'i
+/// olmadığı için metin değil kimlik taşınır; çeviri UI'da yapılır. Teknik
+/// detay (hata metni, faz adı) [CallError.detail] / [CallEnded.detail] ile
+/// gelir ve çeviriye gömülür.
+enum CallMessageKind {
+  signalingFailed,
+  permissionsNotGranted,
+  startFailed,
+  connectionFailed,
+  sdpError,
+  endedByYou,
+  endedByRemote,
+}
+
 
 /// CallBloc State'leri — P2P Arama Durumları
 ///
@@ -99,21 +113,32 @@ class CallActive extends CallState {
 
 /// Arama bitti
 class CallEnded extends CallState {
+  /// Sunucudan/karşı taraftan gelen ham gerekçe (varsa).
   final String? reason;
   final Duration? callDuration;
 
-  const CallEnded({this.reason, this.callDuration});
+  /// Uygulama kaynaklı gerekçe kimliği; doluysa UI bunu çevirir.
+  final CallMessageKind? kind;
+
+  const CallEnded({this.reason, this.callDuration, this.kind});
 
   @override
-  List<Object?> get props => [reason, callDuration];
+  List<Object?> get props => [reason, callDuration, kind];
 }
 
 /// Hata durumu
 class CallError extends CallState {
+  /// Sunucudan gelen ham metin; [kind] doluysa boş olabilir.
   final String message;
 
-  const CallError({required this.message});
+  /// Uygulama kaynaklı hata kimliği; doluysa UI bunu çevirir.
+  final CallMessageKind? kind;
+
+  /// [kind] mesajına gömülecek teknik detay.
+  final String? detail;
+
+  const CallError({this.message = '', this.kind, this.detail});
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, kind, detail];
 }

@@ -14,6 +14,8 @@ import '../bloc/posts_state.dart';
 import '../widgets/post_card.dart';
 import '../../../../interaction/presentation/widgets/comments_sheet.dart';
 import 'package:helmove/core/di/injection_container.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
+import 'package:helmove/features/content/posts/presentation/feed_scope_l10n.dart';
 
 class FeedView extends StatefulWidget {
   const FeedView({super.key});
@@ -117,7 +119,7 @@ class _FeedViewState extends State<FeedView> {
                   ),
                 ),
                 child: Text(
-                  scope.label,
+                  scope.label(AppLocalizations.of(context)!),
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight:
                         isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -147,8 +149,7 @@ class _FeedViewState extends State<FeedView> {
                 const Icon(Icons.error_outline, color: AppColors.error),
                 const SizedBox(height: 16),
                 Text(
-                  state.errorMessage ??
-                      AppLocalizations.of(context)!.unknownError,
+                  errorTextOr(state.errorMessage, AppLocalizations.of(context)!.unknownError),
                   style: AppTextStyles.medium,
                 ),
                 const SizedBox(height: 16),

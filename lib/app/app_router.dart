@@ -34,6 +34,11 @@ import 'package:helmove/features/addpost/presentation/pages/add_post_page.dart';
 import 'package:helmove/features/map/presentation/pages/map_page.dart';
 import 'package:helmove/features/map/presentation/providers/map_bloc.dart';
 import 'package:helmove/features/map/presentation/models/route_planner_args.dart';
+import 'package:helmove/features/map/domain/entities/location_entity.dart';
+import 'package:helmove/features/group_ride/presentation/pages/ride_route_preview_page.dart';
+import 'package:helmove/core/utils/map_route_preload_notifier.dart';
+import 'package:helmove/core/utils/route_geometry.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
 import 'package:helmove/features/communication/presentation/pages/communication_page.dart';
 import 'package:helmove/features/communication/presentation/pages/create_group_ride.dart';
 import 'package:helmove/features/communication/presentation/pages/discover_rides_page.dart';
@@ -44,6 +49,7 @@ import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_d
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_event.dart';
 import 'package:helmove/features/communication/presentation/pages/group_page.dart';
 import 'package:helmove/features/communication/presentation/pages/group_settings.dart';
+import 'package:helmove/features/group_ride/presentation/chat/group_ride_chat_page.dart';
 import 'package:helmove/features/media/presentation/pages/prepare_media_page.dart';
 import 'package:helmove/features/group_ride/presentation/models/group_ride_args.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/group_ride_bloc.dart';
@@ -80,6 +86,7 @@ import 'package:helmove/features/content/posts/presentation/bloc/posts_bloc.dart
 
 // Arkadaşlık sayfası
 import 'package:helmove/features/friendship/presentation/pages/friends_page.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 // --- Placeholder (Hala yapmadığımız yan sayfalar için kalsın) ---
 class PlaceholderScreen extends StatelessWidget {
@@ -131,11 +138,34 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
     return GroupRideArgs(
       rideId: effectiveRideId,
       sessionId: sessionId,
+      // Saf fonksiyon — context yok. Ad boşsa sayfa başlığı bu yedeğe düşer;
+      // ekranda gösterilmeden önce çevrilmesi gerekiyorsa GroupPage'de
+      // l10n.groupRide ile değiştirilmeli.
       groupName: (nameCandidate == null || nameCandidate.isEmpty)
           ? 'Grup Sürüşü'
           : nameCandidate,
     );
   }
+
+  /// Grup sürüşü sayfalarını kendi bloc'larıyla sarar. Bu sayfalar root
+  /// navigator'da açıldığından (bkz. parentNavigatorKey: rootNavigatorKey)
+  /// StatefulShellRoute'un bottom-bar seviyesindeki MultiBlocProvider'ı artık
+  /// ata değil; blocları route seviyesinde sağlayıp sayfayı her navigator'da
+  /// self-contained yaparız.
+  /// GroupRideBloc factory → create ile sahiplen/dispose; VoiceSessionBloc
+  /// singleton → .value (sayfa kapanınca dispose edilmemeli, başka yerler kullanır).
+  Widget withGroupBlocs(Widget child) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => sl<GroupRideBloc>()),
+        BlocProvider.value(value: sl<VoiceSessionBloc>()),
+      ],
+      child: child,
+    );
+  }
+
+  Widget groupPageWithBlocs(GroupRideArgs args) =>
+      withGroupBlocs(GroupPage(data: args));
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -267,8 +297,10 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
           if (extra == null) {
-            return const Scaffold(
-              body: Center(child: Text('Hata: Veri eksik')),
+            return Scaffold(
+              body: Center(
+                child: Text(AppLocalizations.of(context)!.errorMissingData),
+              ),
             );
           }
 
@@ -584,9 +616,14 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                       );
                     },
                   ),
-                  // GroupPage'i buraya 'child' (alt rota) olarak ekle
+                  // GroupPage'i buraya 'child' (alt rota) olarak ekle.
+                  // parentNavigatorKey: root — tam ekran grup yönetim/sohbet
+                  // sayfası (alt bar gerektirmez) ve root-nav'daki ride-detail'den
+                  // ("Turu Yönet") push edilince branch navigator'ın GlobalKey'i
+                  // iki kez kurulup "GlobalKey used multiple times" çökmesi olmasın.
                   GoRoute(
                     path: 'group-page', // başında / yok dikkat
+                    parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) {
                       final args = resolveGroupRideArgs(state);
                       if (args == null) {
@@ -596,11 +633,12 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                     },
                     builder: (context, state) {
                       final args = resolveGroupRideArgs(state)!;
-                      return GroupPage(data: args);
+                      return groupPageWithBlocs(args);
                     },
                   ),
                   GoRoute(
                     path: 'group-page/:rideId',
+                    parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) {
                       final args = resolveGroupRideArgs(state);
                       if (args == null) {
@@ -610,11 +648,12 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                     },
                     builder: (context, state) {
                       final args = resolveGroupRideArgs(state)!;
-                      return GroupPage(data: args);
+                      return groupPageWithBlocs(args);
                     },
                   ),
                   GoRoute(
                     path: 'group-page/session/:sessionId',
+                    parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) {
                       final args = resolveGroupRideArgs(state);
                       if (args == null) {
@@ -624,11 +663,18 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                     },
                     builder: (context, state) {
                       final args = resolveGroupRideArgs(state)!;
-                      return GroupPage(data: args);
+                      return groupPageWithBlocs(args);
                     },
                   ),
+                  // invite ve group-settings, root-nav'daki GroupPage'in
+                  // ÜSTÜNDEN push ediliyor. Shell branch'inde bırakılırlarsa
+                  // go_router branch navigator'a ikinci kez '/communication'
+                  // sayfasını koyar ve aynı pageKey iki kez üretilir →
+                  // "Failed assertion: !keyReservation.contains(key)". Bir üst
+                  // sayfa root'ta olduğunda alt sayfası da root'ta olmalı.
                   GoRoute(
                     path: 'invite',
+                    parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) {
                       final args = InviteArgs.fromExtra(state.extra);
                       if (args == null || !args.isValid) {
@@ -638,11 +684,55 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                     },
                     builder: (context, state) {
                       final args = InviteArgs.fromExtra(state.extra)!;
-                      return InvitePage(args: args);
+                      return withGroupBlocs(InvitePage(args: args));
+                    },
+                  ),
+                  // Tur rotasının salt-okunur önizlemesi. Kendi haritasını
+                  // kullanır; harita sekmesinin routing state'ine dokunmaz, bu
+                  // yüzden rota sayfa kapanınca hiçbir yerde asılı kalmaz.
+                  GoRoute(
+                    path: 'route-preview',
+                    parentNavigatorKey: rootNavigatorKey,
+                    redirect: (context, state) =>
+                        RideRoutePreviewArgs.fromExtra(state.extra) == null
+                        ? '/communication'
+                        : null,
+                    builder: (context, state) {
+                      final args = RideRoutePreviewArgs.fromExtra(state.extra)!;
+                      return RideRoutePreviewPage(
+                        args: args,
+                        // Navigasyon isteği: rota harita sekmesine ancak burada
+                        // ve "geçici" olarak taşınır (label ile bağlam şeridi).
+                        onStartNavigation: () {
+                          mapRoutePreloadNotifier.value = RoutePlannerArgs(
+                            start: LocationEntity(
+                              point: Point(
+                                coordinates: Position(
+                                  args.startLng,
+                                  args.startLat,
+                                ),
+                              ),
+                              label: args.startLabel,
+                            ),
+                            end: LocationEntity(
+                              point: Point(
+                                coordinates: Position(args.endLng, args.endLat),
+                              ),
+                              label: args.endLabel,
+                            ),
+                            corridor: RouteGeometry.corridorFromEncoded(
+                              args.geometry,
+                            ),
+                            label: args.title,
+                          );
+                          context.go('/map');
+                        },
+                      );
                     },
                   ),
                   GoRoute(
                     path: 'group-settings',
+                    parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) {
                       final args = GroupRideArgs.fromExtra(state.extra);
                       if (args == null || !args.isValid) {
@@ -652,7 +742,27 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                     },
                     builder: (context, state) {
                       final args = GroupRideArgs.fromExtra(state.extra)!;
-                      return GroupSettings(data: args);
+                      return withGroupBlocs(GroupSettings(data: args));
+                    },
+                  ),
+                  // Grup sohbeti — GroupPage'in ÜSTÜNDEN root-nav'da açılır
+                  // (invite/group-settings ile aynı gerekçe, bkz. yukarıdaki not).
+                  GoRoute(
+                    path: 'group-chat',
+                    parentNavigatorKey: rootNavigatorKey,
+                    redirect: (context, state) {
+                      final extra = state.extra;
+                      final rideId = extra is Map ? extra['rideId'] : null;
+                      return (rideId is int && rideId > 0)
+                          ? null
+                          : '/communication';
+                    },
+                    builder: (context, state) {
+                      final extra = state.extra as Map;
+                      return GroupRideChatPage(
+                        rideId: extra['rideId'] as int,
+                        rideTitle: extra['title'] as String?,
+                      );
                     },
                   ),
                 ],

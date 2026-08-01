@@ -130,14 +130,16 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
       _startResendCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Yeni kod gönderildi.'),
+          content: Text(AppLocalizations.of(context)!.newCodeSent),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
     } else {
       setState(() {
-        _inlineError = authProvider.errorMessage ?? 'Kod gönderilemedi.';
+        _inlineError =
+            authProvider.errorMessage ??
+            AppLocalizations.of(context)!.codeSendFailed;
       });
     }
   }
@@ -148,7 +150,10 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
     setState(() => _inlineError = null);
 
     if (!_otpComplete) {
-      setState(() => _inlineError = 'Lütfen 6 haneli kodu eksiksiz girin.');
+      setState(
+        () => _inlineError =
+            AppLocalizations.of(context)!.enterFullSixDigitCode,
+      );
       return;
     }
     if (!_formKey.currentState!.validate()) return;
@@ -167,7 +172,9 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Şifreniz başarıyla güncellendi.'),
+          content: Text(
+            AppLocalizations.of(context)!.passwordUpdatedSuccessfully,
+          ),
           backgroundColor: Theme.of(context).colorScheme.primary,
           behavior: SnackBarBehavior.floating,
         ),
@@ -177,7 +184,8 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
       // Geçersiz kod / süresi dolmuş vs. → inline göster + OTP'yi temizle
       setState(() {
         _inlineError =
-            authProvider.errorMessage ?? 'Geçersiz veya süresi dolmuş kod.';
+            authProvider.errorMessage ??
+            AppLocalizations.of(context)!.invalidOrExpiredCode;
       });
       _clearOtp();
     }
@@ -206,8 +214,10 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
                 SizedBox(
                   height: headerH,
                   child: AuthHeaderWidget(
-                    title: 'Şifremi Sıfırla',
-                    subtitle: 'E-postanıza gönderilen 6 haneli kodu girin.',
+                    title: AppLocalizations.of(context)!.resetPasswordTitle,
+                    subtitle: AppLocalizations.of(
+                      context,
+                    )!.resetPasswordSubtitle,
                   ),
                 ),
                 Expanded(
@@ -225,7 +235,9 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
                           // 10 dakika uyarısı
                           _InfoBanner(
                             icon: Icons.timer_outlined,
-                            text: 'Kod 10 dakika geçerlidir.',
+                            text: AppLocalizations.of(
+                              context,
+                            )!.codeValidTenMinutes,
                           ),
                           SizedBox(height: gap),
 
@@ -289,7 +301,9 @@ class _ForgotPasswordConfirmPageState extends State<ForgotPasswordConfirmPage> {
                           Consumer<AuthProvider>(
                             builder: (context, auth, _) {
                               return AppButton(
-                                text: 'Şifremi Sıfırla',
+                                text: AppLocalizations.of(
+                                  context,
+                                )!.resetPasswordTitle,
                                 isLoading: auth.isLoading,
                                 size: AppButtonSize.large,
                                 borderRadius: BorderRadius.circular(16),
@@ -542,9 +556,10 @@ class _ResendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canResend = cooldown == 0;
+    final l10n = AppLocalizations.of(context)!;
     final label = canResend
-        ? 'Kodu tekrar gönder'
-        : 'Kodu tekrar gönder ($cooldown)';
+        ? l10n.resendCode
+        : l10n.resendCodeWithCooldown('$cooldown');
 
     return TextButton(
       onPressed: canResend ? onPressed : null,

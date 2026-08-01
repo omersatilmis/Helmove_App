@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/models/roam_payloads.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Gezinti modu başlatılırken görünürlük seçimi + gizlilik açıklaması.
 /// Seçilen görünürlüğü döndürür; iptal edilirse null.
@@ -31,16 +32,14 @@ Future<RoamVisibility?> showRoamStartDialog(BuildContext context) {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Yakındaki sürücüleri haritada gör; onlar da seni görsün. '
-            'Konumun yaklaşık olarak (yaklaşık 250 m hassasiyetle) paylaşılır, '
-            'gerçek konumun asla gösterilmez.',
+            AppLocalizations.of(context)!.roamStartExplanation,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: cs.onSurface.withValues(alpha: 0.75),
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            'Seni kimler görebilsin?',
+            AppLocalizations.of(context)!.whoCanSeeYou,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -48,16 +47,16 @@ Future<RoamVisibility?> showRoamStartDialog(BuildContext context) {
           const SizedBox(height: 8),
           _VisibilityOption(
             icon: Icons.public_rounded,
-            title: 'Herkes',
-            subtitle: 'Gezinti modundaki tüm sürücüler',
+            title: AppLocalizations.of(context)!.everyone,
+            subtitle: AppLocalizations.of(context)!.allRoamingRiders,
             onTap: () =>
                 Navigator.of(dialogContext).pop(RoamVisibility.everyone),
           ),
           const SizedBox(height: 8),
           _VisibilityOption(
             icon: Icons.people_rounded,
-            title: 'Sadece Arkadaşlar',
-            subtitle: 'Yalnızca arkadaş listen',
+            title: AppLocalizations.of(context)!.onlyFriendsTitle,
+            subtitle: AppLocalizations.of(context)!.onlyFriendsSubtitle,
             onTap: () =>
                 Navigator.of(dialogContext).pop(RoamVisibility.friends),
           ),
@@ -66,7 +65,7 @@ Future<RoamVisibility?> showRoamStartDialog(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Vazgeç'),
+          child: Text(AppLocalizations.of(context)!.giveUp),
         ),
       ],
     ),

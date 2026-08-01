@@ -7,7 +7,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_colors.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/app_input_field.dart';
@@ -25,6 +24,7 @@ import '../../../../features/follow/presentation/bloc/action/follow_action_event
 import '../../../../features/follow/presentation/bloc/action/follow_action_state.dart';
 import '../../../../core/constants/report_enums.dart';
 import '../../../../features/help/presentation/widgets/report_bottom_sheet.dart';
+import 'package:helmove/features/messages/domain/entities/message_placeholders.dart';
 
 class ChatPage extends StatelessWidget {
   final int otherUserId;
@@ -114,23 +114,24 @@ class _ChatViewState extends State<ChatView> {
   DateTime? _recordStartedAt;
 
   String _presenceLabel({required bool isOnline, DateTime? lastSeen}) {
+    final l10n = AppLocalizations.of(context)!;
     if (isOnline) {
-      return 'çevrimiçi';
+      return l10n.onlineLower;
     }
     if (lastSeen != null) {
-      final formatted = DateFormat('dd.MM.yyyy HH:mm', 'tr_TR').format(
-        lastSeen.toLocal(),
-      );
-      return 'son görülme: $formatted';
+      final formatted = DateFormat(
+        'dd.MM.yyyy HH:mm',
+        Localizations.localeOf(context).languageCode,
+      ).format(lastSeen.toLocal());
+      return l10n.lastSeenAt(formatted);
     }
-    return 'çevrimdışı';
+    return l10n.offlineLower;
   }
 
 
   @override
   void initState() {
     super.initState();
-    initializeDateFormatting('tr_TR', null);
     _controller.addListener(() {
       final isNotEmpty = _controller.text.trim().isNotEmpty;
       if (_isTypingNotifier.value != isNotEmpty) {
@@ -162,7 +163,9 @@ class _ChatViewState extends State<ChatView> {
     if (path == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mikrofon izni gerekli.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.microphonePermissionRequired),
+        ),
       );
       return;
     }
@@ -240,9 +243,55 @@ class _ChatViewState extends State<ChatView> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Resim seçilemedi: $e')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.imagePickFailed('$e')),
+        ),
       );
     }
+  }
+
+  /// "Sohbeti Temizle" — tek taraflı silme. Karşı tarafın sohbeti aynen kalır,
+  /// bu yüzden onay metninde bunu açıkça söylüyoruz; kullanıcı "karşı taraftan
+  /// da silinecek" sanmamalı. Geri alınamaz.
+  Future<void> _confirmClearChat() async {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: colorScheme.surfaceContainerHigh,
+        title: Text(l10n.clearChatTitle),
+        content: Text(l10n.clearChatMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              l10n.giveUp,
+              style: TextStyle(color: colorScheme.onSurfaceVariant),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              l10n.clear_chat,
+              style: TextStyle(
+                color: colorScheme.error,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    context.read<ChatBloc>().add(ClearConversationEvent(widget.otherUserId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.chatClearedOnYourSide)),
+    );
   }
 
   void _openAttachmentMenu() {
@@ -271,7 +320,7 @@ class _ChatViewState extends State<ChatView> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded),
-                title: const Text('Galeriden Seç'),
+                title: Text(AppLocalizations.of(context)!.selectFromGalleryAction),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _pickAndSendAttachment(ImageSource.gallery);
@@ -279,7 +328,7 @@ class _ChatViewState extends State<ChatView> {
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded),
-                title: const Text('Kamera'),
+                title: Text(AppLocalizations.of(context)!.cameraLabel),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _pickAndSendAttachment(ImageSource.camera);
@@ -385,9 +434,14 @@ class _ChatViewState extends State<ChatView> {
 
                 if (state is ChatError) {
                   final l10n = AppLocalizations.of(context)!;
-                  final displayMessage = state.type == ChatErrorType.friendshipRequired
-                      ? l10n.chatFriendshipRequiredMessage
-                      : (state.message.isNotEmpty ? state.message : l10n.errorOccurred);
+                  final displayMessage = switch (state.type) {
+                    ChatErrorType.friendshipRequired =>
+                      l10n.chatFriendshipRequiredMessage,
+                    ChatErrorType.clearFailed => l10n.chatClearFailed,
+                    ChatErrorType.generic => state.message.isNotEmpty
+                        ? state.message
+                        : l10n.errorOccurred,
+                  };
 
                   return Center(
                     child: Padding(
@@ -607,10 +661,8 @@ class _ChatViewState extends State<ChatView> {
             borderRadius: BorderRadius.circular(12),
           ),
           onSelected: (value) {
-            final l10n = AppLocalizations.of(context)!;
-            // Şimdilik sadece debugPrint ile aksiyonları gösteriyoruz
             if (value == 'clear') {
-              debugPrint(l10n.clear_chat);
+              _confirmClearChat();
             } else if (value == 'block') {
               context.read<FollowActionBloc>().add(follow_events.BlockUserEvent(widget.otherUserId));
             } else if (value == 'report') {
@@ -677,7 +729,7 @@ class _ChatViewState extends State<ChatView> {
           border: Border.all(color: colorScheme.primary.withValues(alpha: 0.1)),
         ),
         child: Text(
-          "🔒 Mesajlar uçtan uca şifrelidir. Bu sohbeti kimse okuyamaz veya dinleyemez.",
+          AppLocalizations.of(context)!.e2eeNotice,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: colorScheme.onSurfaceVariant,
@@ -732,7 +784,7 @@ class _ChatViewState extends State<ChatView> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    "Mesajı Düzenle",
+                                    AppLocalizations.of(context)!.editMessageTitle,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.primary,
                                       fontWeight: FontWeight.bold,
@@ -755,7 +807,9 @@ class _ChatViewState extends State<ChatView> {
                           ),
                         AppInputField(
                           controller: _controller,
-                          hint: _editingMessageId != null ? 'Mesajı düzenle...' : 'Mesaj yaz...',
+                          hint: _editingMessageId != null
+                              ? AppLocalizations.of(context)!.editMessageHint
+                              : AppLocalizations.of(context)!.typeHere,
                           maxLines: 5,
                           minLines: 1,
                           radius: 24,
@@ -911,19 +965,22 @@ class _MessageBubble extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.copy_rounded),
-                    title: const Text('Kopyala'),
+                    title: Text(AppLocalizations.of(context)!.copy),
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: text));
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Kopyalandı'), duration: Duration(seconds: 1)),
+                        SnackBar(
+                          content: Text(AppLocalizations.of(context)!.copied),
+                          duration: const Duration(seconds: 1),
+                        ),
                       );
                     },
                   ),
                   if (onEdit != null)
                     ListTile(
                       leading: const Icon(Icons.edit_rounded),
-                      title: const Text('Düzenle'),
+                      title: Text(AppLocalizations.of(context)!.edit),
                       onTap: () {
                         Navigator.pop(context);
                         onEdit!();
@@ -932,7 +989,10 @@ class _MessageBubble extends StatelessWidget {
                   if (onDelete != null)
                     ListTile(
                       leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-                      title: const Text('Sil', style: TextStyle(color: Colors.redAccent)),
+                      title: Text(
+                        AppLocalizations.of(context)!.delete,
+                        style: const TextStyle(color: Colors.redAccent),
+                      ),
                       onTap: () {
                         Navigator.pop(context);
                         onDelete!();
@@ -1017,7 +1077,8 @@ class _MessageBubble extends StatelessWidget {
                           ),
                         if (text.isNotEmpty &&
                             messageType != 2 &&
-                            !(messageType == 1 && text == '📷 Fotoğraf'))
+                            !(messageType == 1 &&
+                                text == kPhotoMessagePlaceholder))
                           Padding(
                             padding: EdgeInsets.only(
                               top: attachmentUrl != null ? 6 : 0,
@@ -1160,7 +1221,7 @@ class _DateChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          _getDateLabel(date),
+          _getDateLabel(context, date),
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.bold,
@@ -1171,14 +1232,18 @@ class _DateChip extends StatelessWidget {
     );
   }
 
-  String _getDateLabel(DateTime date) {
+  String _getDateLabel(BuildContext context, DateTime date) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     final checkDate = DateTime(date.year, date.month, date.day);
 
-    if (checkDate == today) return 'BUGÜN';
-    if (checkDate == yesterday) return 'DÜN';
-    return DateFormat('d MMMM yyyy', 'tr_TR').format(date).toUpperCase();
+    final l10n = AppLocalizations.of(context)!;
+    if (checkDate == today) return l10n.todayUpper;
+    if (checkDate == yesterday) return l10n.yesterdayUpper;
+    return DateFormat(
+      'd MMMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(date).toUpperCase();
   }
 }

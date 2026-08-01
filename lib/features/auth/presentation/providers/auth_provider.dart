@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import '../../../../core/error/app_error_code.dart';
+import '../../../../core/error/error_handler.dart';
 import '../../domain/entities/auth_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../../profile/domain/repositories/profile_repository.dart'; // Import added
@@ -39,11 +41,22 @@ class AuthProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _errorMessage;
+  AppErrorCode? _errorCode;
   AuthEntity? _currentUser;
   bool _wasNewSocialUser = false;
 
   bool get isLoading => _isLoading;
+
+  /// Sunucunun kendi açıklaması. Sunucu metin göndermediyse null olur —
+  /// o durumda UI [errorCode] karşılığını göstermelidir.
   String? get errorMessage => _errorMessage;
+
+  /// Hatanın sınıfı; metin `errorCode!.text(l10n)` ile üretilir.
+  AppErrorCode? get errorCode => _errorCode;
+
+  /// Son işlem hatayla mı bitti — [errorMessage] boş olsa da doğru cevap verir.
+  bool get hasError => _errorCode != null || _errorMessage != null;
+
   AuthEntity? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get wasNewSocialUser => _wasNewSocialUser;
@@ -95,7 +108,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -155,7 +168,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -185,7 +198,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -214,7 +227,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -232,7 +245,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -248,7 +261,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -274,7 +287,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -300,7 +313,7 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -345,7 +358,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _setError(e.toString());
+      _setError(e);
       _setLoading(false);
       return false;
     }
@@ -439,13 +452,21 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _setError(String message) {
-    _errorMessage = message.replaceAll("Exception: ", "");
+  /// Ham hatayı sınıflandırıp saklar.
+  ///
+  /// Eskiden `e.toString()` saklanıyordu; sunucu metin göndermediğinde
+  /// [AppException.toString] hata kodunun adını ("serverError") döndürdüğü için
+  /// kullanıcı bu ham kodu görüyordu. Artık metin ve kod ayrı taşınır.
+  void _setError(Object error) {
+    final exception = ErrorHandler.asAppException(error);
+    _errorCode = exception.code;
+    _errorMessage = exception.message.isEmpty ? null : exception.message;
     notifyListeners();
   }
 
   void clearError() {
     _errorMessage = null;
+    _errorCode = null;
     notifyListeners();
   }
 

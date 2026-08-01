@@ -1,6 +1,10 @@
 import 'package:equatable/equatable.dart';
 import '../../domain/entities/group_ride_entity.dart';
 
+/// Yaşam döngüsü aksiyonunun sonucu. Bloc'un [BuildContext]'i olmadığı için
+/// metnin kendisi değil kimliği taşınır; çeviri UI'da yapılır.
+enum GroupRideStatusAction { started, completed, cancelled, postponed }
+
 abstract class GroupRideState extends Equatable {
   const GroupRideState();
 
@@ -87,8 +91,9 @@ class GroupRideLeft extends GroupRideState {
 }
 
 class GroupRideKicked extends GroupRideState {
-  final String message;
-  const GroupRideKicked({this.message = "Gruptan atıldınız."});
+  /// Sunucudan gelen açıklama; null ise UI kendi çevrilmiş metnini kullanır.
+  final String? message;
+  const GroupRideKicked({this.message});
   @override
   List<Object?> get props => [message];
 }
@@ -105,8 +110,8 @@ class GroupRideAdminChanged extends GroupRideState {
 /// (GroupRideSuccess) güncel durumu yansıtır.
 class GroupRideStatusChanged extends GroupRideState {
   final int rideId;
-  final String message;
-  const GroupRideStatusChanged(this.rideId, this.message);
+  final GroupRideStatusAction action;
+  const GroupRideStatusChanged(this.rideId, this.action);
   @override
-  List<Object?> get props => [rideId, message];
+  List<Object?> get props => [rideId, action];
 }

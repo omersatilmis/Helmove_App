@@ -128,7 +128,7 @@ class _AboutSectionState extends State<AboutSection> {
         _isEditing = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Hakkında bilgisi güncellendi")),
+        SnackBar(content: Text(AppLocalizations.of(context)!.aboutInfoUpdated)),
       );
     }
   }
@@ -145,13 +145,13 @@ class _AboutSectionState extends State<AboutSection> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text("Hakkında bilgisi silindi")));
+      ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.aboutInfoDeleted)));
     }
   }
 
   Widget _buildViewText(ThemeData theme, String bio) {
     return Text(
-      bio.isEmpty ? "Henüz bilgi girilmemiş." : bio,
+      bio.isEmpty ? AppLocalizations.of(context)!.noAboutInfoYet : bio,
       style: AppTextStyles.thin.copyWith(fontSize: 15, height: 1.5),
     );
   }

@@ -6,6 +6,7 @@ import '../../domain/entities/roam_settings.dart';
 import '../../domain/repositories/roaming_repository.dart';
 import '../api/roaming_api.dart';
 import '../models/roam_settings_model.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class RoamingRepositoryImpl implements RoamingRepository {
   final RoamingApi _api;
@@ -26,7 +27,7 @@ class RoamingRepositoryImpl implements RoamingRepository {
       );
       return Right(riders);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -35,7 +36,7 @@ class RoamingRepositoryImpl implements RoamingRepository {
     try {
       return Right(await _api.getSettings());
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -48,7 +49,7 @@ class RoamingRepositoryImpl implements RoamingRepository {
         await _api.updateSettings(RoamSettingsModel.fromEntity(settings)),
       );
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

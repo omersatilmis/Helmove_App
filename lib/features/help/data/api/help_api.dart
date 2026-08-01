@@ -24,7 +24,11 @@ class HelpApi {
       AppLogger.debug("Response Data: ${response.data}");
       AppLogger.info("======== CREATE REPORT END ========");
 
-      return ReportDto.fromJson(response.data);
+      // Sunucu ServiceResponse zarfıyla döner: {success, message, data, ...}
+      final responseData = response.data is Map && response.data['data'] != null
+          ? response.data['data'] as Map<String, dynamic>
+          : response.data as Map<String, dynamic>;
+      return ReportDto.fromJson(responseData);
     } on DioException catch (e) {
       _handleDioError(e, "Rapor gönderimi");
       rethrow;

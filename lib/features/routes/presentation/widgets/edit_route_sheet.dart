@@ -4,7 +4,9 @@ import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/routes/domain/entities/shared_route_entity.dart';
 import 'package:helmove/features/routes/domain/repositories/routes_repository.dart';
+import 'package:helmove/features/routes/presentation/route_type_l10n.dart';
 import 'package:helmove/features/routes/presentation/widgets/route_photos_field.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// Paylaşılan rotayı düzenleme sheet'i (yalnız sahibi) — PATCH /api/routes/{id}.
 /// Başlık, açıklama, rota tipleri, fotoğraflar, görünürlük ve istatistik
@@ -64,7 +66,9 @@ class _EditRouteFormState extends State<_EditRouteForm> {
   Future<void> _submit() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = 'Rotana bir isim ver.');
+      setState(
+        () => _error = AppLocalizations.of(context)!.routeNameRequired,
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -97,6 +101,7 @@ class _EditRouteFormState extends State<_EditRouteForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -120,7 +125,7 @@ class _EditRouteFormState extends State<_EditRouteForm> {
               Icon(Icons.edit_rounded, color: colorScheme.primary),
               const SizedBox(width: 10),
               Text(
-                'Rotayı Düzenle',
+                l10n.editRouteTitle,
                 style: AppTextStyles.h3.copyWith(
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.bold,
@@ -132,9 +137,9 @@ class _EditRouteFormState extends State<_EditRouteForm> {
           TextField(
             controller: _titleController,
             maxLength: 60,
-            decoration: const InputDecoration(
-              labelText: 'Rota adı',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: l10n.routeNameLabel,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -142,14 +147,14 @@ class _EditRouteFormState extends State<_EditRouteForm> {
             controller: _descriptionController,
             maxLines: 3,
             maxLength: 280,
-            decoration: const InputDecoration(
-              labelText: 'Açıklama (opsiyonel)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: l10n.descriptionOptional,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Rota tipi',
+            l10n.routeTypeLabel,
             style: AppTextStyles.bodySmall.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
@@ -162,7 +167,7 @@ class _EditRouteFormState extends State<_EditRouteForm> {
             children: RouteType.values.map((t) {
               final selected = _selectedTypes.contains(t);
               return FilterChip(
-                label: Text(t.label),
+                label: Text(t.label(l10n)),
                 selected: selected,
                 onSelected: (_) => setState(() {
                   selected ? _selectedTypes.remove(t) : _selectedTypes.add(t);
@@ -179,9 +184,9 @@ class _EditRouteFormState extends State<_EditRouteForm> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Herkese açık'),
+            title: Text(l10n.publicToggle),
             subtitle: Text(
-              'Kapalıysa yalnızca sen görürsün',
+              l10n.publicToggleSubtitle,
               style: AppTextStyles.bodySmall.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -192,9 +197,9 @@ class _EditRouteFormState extends State<_EditRouteForm> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Hız istatistiklerini göster'),
+            title: Text(l10n.showSpeedStats),
             subtitle: Text(
-              'Kapalıysa ort./maks. hız başkalarına görünmez',
+              l10n.showSpeedStatsSubtitle,
               style: AppTextStyles.bodySmall.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -221,7 +226,7 @@ class _EditRouteFormState extends State<_EditRouteForm> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.check_rounded),
-              label: Text(_submitting ? 'Kaydediliyor...' : 'Kaydet'),
+              label: Text(_submitting ? l10n.saving : l10n.save),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),

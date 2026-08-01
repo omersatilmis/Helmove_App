@@ -8,6 +8,7 @@ import 'package:helmove/features/my_routes/domain/entities/saved_route_entity.da
 
 import 'entities/gpx_document.dart';
 import 'gpx_import_policy.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// [GpxDocument] → uygulamanın rota modelleri.
 ///
@@ -20,6 +21,7 @@ class GpxRouteMapper {
   /// Kaydedilmemiş taslak (id: 0). Backend id + routeImageUrl'lü halini döner.
   static SavedRouteEntity toSavedRouteDraft(
     GpxDocument document, {
+    required AppLocalizations l10n,
     String? overrideName,
   }) {
     final points = _fittedPoints(document);
@@ -30,10 +32,10 @@ class GpxRouteMapper {
       name: _resolveName(document, overrideName),
       // GPX'te uç noktaların adı yok; reverse geocoding YAPILMAZ (offline
       // çalışsın ve ek Mapbox maliyeti çıkmasın).
-      startLabel: 'Başlangıç',
+      startLabel: l10n.routeStart,
       startLat: points.first.coordinates.lat.toDouble(),
       startLng: points.first.coordinates.lng.toDouble(),
-      endLabel: 'Bitiş',
+      endLabel: l10n.routeFinish,
       endLat: points.last.coordinates.lat.toDouble(),
       endLng: points.last.coordinates.lng.toDouble(),
       stops: _stops(document),
@@ -49,6 +51,7 @@ class GpxRouteMapper {
   /// (grup sürüşü "Haritada Göster" ile aynı desen).
   static RoutePlannerArgs toPlannerArgs(
     GpxDocument document, {
+    required AppLocalizations l10n,
     String? overrideName,
   }) {
     final points = _fittedPoints(document);
@@ -57,13 +60,19 @@ class GpxRouteMapper {
     return RoutePlannerArgs(
       start: LocationEntity(
         point: points.first,
-        label: name == null ? 'Başlangıç' : '$name — Başlangıç',
+        label: name == null
+            ? l10n.routeStart
+            : '$name — ${l10n.routeStart}',
       ),
       end: LocationEntity(
         point: points.last,
-        label: name == null ? 'Bitiş' : '$name — Bitiş',
+        label: name == null
+            ? l10n.routeFinish
+            : '$name — ${l10n.routeFinish}',
       ),
       corridor: RouteGeometry.corridorFrom(points),
+      // Harita sekmesindeki "geçici rota" şeridinde görünür.
+      label: name ?? l10n.gpxRouteDefaultName,
     );
   }
 

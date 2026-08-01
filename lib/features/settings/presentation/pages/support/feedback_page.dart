@@ -9,6 +9,7 @@ import 'package:helmove/features/help/presentation/bloc/help_event.dart';
 import 'package:helmove/features/help/presentation/bloc/help_state.dart';
 import 'package:helmove/features/help/domain/entities/feedback_entity.dart';
 import 'package:helmove/l10n/app_localizations.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class FeedbackPage extends StatefulWidget {
   const FeedbackPage({super.key});
@@ -71,7 +72,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
           } else if (state.status == HelpStatus.failure) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(l10n.feedbackError(state.errorMessage ?? l10n.unknownError)),
+                content: Text(l10n.feedbackError(errorTextOr(state.errorMessage, l10n.unknownError))),
                 backgroundColor: Colors.red,
               ),
             );

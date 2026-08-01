@@ -7,6 +7,7 @@ import 'package:helmove/core/widgets/app_button.dart';
 import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
 import 'package:helmove/features/auth/presentation/widgets/auth_header_widget.dart';
 import 'package:provider/provider.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Kayıt OTP Doğrulama Ekranı
@@ -143,14 +144,16 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
       _startCountdown();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Yeni doğrulama kodu gönderildi.'),
+          content: Text(AppLocalizations.of(context)!.newVerificationCodeSent),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
     } else {
       setState(() {
-        _inlineError = authProvider.errorMessage ?? 'Kod gönderilemedi.';
+        _inlineError =
+            authProvider.errorMessage ??
+            AppLocalizations.of(context)!.codeSendFailed;
       });
     }
   }
@@ -159,7 +162,10 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
 
   Future<void> _handleSubmit() async {
     if (!_otpComplete) {
-      setState(() => _inlineError = 'Lütfen 6 haneli kodu eksiksiz girin.');
+      setState(
+        () => _inlineError =
+            AppLocalizations.of(context)!.enterFullSixDigitCode,
+      );
       return;
     }
 
@@ -176,14 +182,18 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Hesabınız oluşturuldu! Giriş yapabilirsiniz.'),
+          content: Text(
+            AppLocalizations.of(context)!.accountCreatedCanLogin,
+          ),
           backgroundColor: Theme.of(context).colorScheme.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
       context.go('/login');
     } else {
-      final error = authProvider.errorMessage ?? 'Doğrulama başarısız.';
+      final error =
+          authProvider.errorMessage ??
+          AppLocalizations.of(context)!.verificationFailed;
       setState(() => _inlineError = error);
 
       // Kod süresi dolmuşsa OTP'yi temizleme — kullanıcı yeni kod isteyebilir
@@ -232,8 +242,12 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
                 SizedBox(
                   height: headerH,
                   child: AuthHeaderWidget(
-                    title: 'E-posta Doğrulama',
-                    subtitle: 'Mailinize gönderilen 6 haneli kodu girin.',
+                    title: AppLocalizations.of(
+                      context,
+                    )!.emailVerificationTitle,
+                    subtitle: AppLocalizations.of(
+                      context,
+                    )!.emailVerificationSubtitle,
                   ),
                 ),
                 Expanded(
@@ -273,7 +287,9 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
                           Consumer<AuthProvider>(
                             builder: (context, auth, _) {
                               return AppButton(
-                                text: 'Doğrula',
+                                text: AppLocalizations.of(
+                                  context,
+                                )!.verifyAction,
                                 isLoading: auth.isLoading,
                                 size: AppButtonSize.large,
                                 borderRadius: BorderRadius.circular(16),
@@ -296,7 +312,7 @@ class _RegisterConfirmPageState extends State<RegisterConfirmPage> {
                             onPressed: () => context.pop(),
                             icon: const Icon(
                                 Icons.arrow_back_ios_new, size: 16),
-                            label: const Text('Geri'),
+                            label: Text(AppLocalizations.of(context)!.back),
                           ),
                         ],
                       ),
@@ -364,9 +380,10 @@ class _CountdownBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final color =
         expired ? theme.colorScheme.error : theme.colorScheme.primary;
+    final l10n = AppLocalizations.of(context)!;
     final text = expired
-        ? 'Kodun süresi doldu. Yeni kod isteyin.'
-        : 'Kod $timerLabel içinde geçerliliğini yitirecek.';
+        ? l10n.codeExpiredRequestNew
+        : l10n.codeExpiresIn(timerLabel);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -518,7 +535,9 @@ class _ResendButton extends StatelessWidget {
     return TextButton(
       onPressed: expired ? onPressed : null,
       child: Text(
-        expired ? 'Yeni Kod İste' : 'Yeni Kod İste (süre dolunca aktif olur)',
+        expired
+            ? AppLocalizations.of(context)!.requestNewCode
+            : AppLocalizations.of(context)!.requestNewCodeDisabled,
       ),
     );
   }

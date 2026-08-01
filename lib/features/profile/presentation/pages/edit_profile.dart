@@ -192,7 +192,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   const SizedBox(height: 12),
                   AppInputField(
                     controller: _phoneController,
-                    label: "Telefon",
+                    label: AppLocalizations.of(context)!.phoneLabel,
                     leadingIcon: Icons.phone_android_outlined,
                   ),
 
@@ -486,7 +486,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             Text(
               isProfilePhoto
                   ? l10n.change_profile_photo
-                  : "Kapak Fotoğrafını Değiştir",
+                  : AppLocalizations.of(context)!.changeCoverPhoto,
               style: AppTextStyles.h3.copyWith(fontSize: 18),
             ),
             const SizedBox(height: 24),
@@ -496,13 +496,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 _sourceButton(
                   context: context,
                   icon: Icons.camera_alt_rounded,
-                  label: "Kamera",
+                  label: AppLocalizations.of(context)!.cameraLabel,
                   onTap: () => Navigator.pop(context, ImageSource.camera),
                 ),
                 _sourceButton(
                   context: context,
                   icon: Icons.photo_library_rounded,
-                  label: "Galeri",
+                  label: AppLocalizations.of(context)!.galleryLabel,
                   onTap: () => Navigator.pop(context, ImageSource.gallery),
                 ),
               ],
@@ -528,7 +528,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           final success = await provider.updateProfilePicture(pickedFile.path);
           if (success && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Profil fotoğrafı güncellendi')),
+              SnackBar(content: Text(AppLocalizations.of(context)!.profilePhotoUpdated)),
             );
           }
         } else {
@@ -537,12 +537,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
           });
           _checkChanges();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Kapak fotoğrafı seçildi (Önizleme)')),
+            SnackBar(content: Text(AppLocalizations.of(context)!.coverPhotoSelectedPreview)),
           );
         }
       }
     } catch (e) {
-      debugPrint("Resim seçme hatası: $e");
+      debugPrint('Resim seçme hatası: $e');
     }
   }
 
@@ -583,8 +583,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Konum izni gerekli. Ayarlardan izin verin.'),
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.locationPermissionFromSettings),
             ),
           );
         }
@@ -627,7 +627,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(success ? l10n.updated : 'Konum güncellenemedi'),
+            content: Text(success ? l10n.updated : AppLocalizations.of(context)!.locationUpdateFailed),
             backgroundColor: success ? null : Colors.red,
           ),
         );
@@ -635,8 +635,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Konum alınamadı'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.locationFetchFailed),
             backgroundColor: Colors.red,
           ),
         );
@@ -679,7 +679,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.errorMessage ?? 'Bir hata oluştu'),
+          content: Text(provider.errorMessage ?? AppLocalizations.of(context)!.errorOccurred),
           backgroundColor: Colors.red,
         ),
       );

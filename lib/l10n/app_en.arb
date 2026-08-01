@@ -34,6 +34,8 @@
     "registerSubtitle": "Start your riding experience.",
     "registrationSuccessful": "Registration successful! You can now login.",
     "registrationFailed": "Registration Failed",
+    "emailAlreadyRegistered": "This email address is already registered. Try signing in instead.",
+    "usernameAlreadyTaken": "This username is already taken. Please try a different one.",
     "username": "Username",
     "usernameTooShort": "Enter at least 3 characters",
     "usernameRequired": "Username is required",
@@ -917,5 +919,953 @@
     "privacyWebInfoText": "For more information, please visit our website.",
     "privacyWebLinkText": "Helmove Privacy Policy",
     "privacyBottomBannerText": "Helmove Safe Riding Platform",
-    "supportVisitWebsite": "You can visit our website for more information."
+    "supportVisitWebsite": "You can visit our website for more information.",
+    "quickActionsTitle": "Quick Actions",
+    "quickActionFreeRide": "Free Ride",
+    "quickActionFreeRideSubtitle": "Ride without a route — your track is recorded in the background",
+    "quickActionDiscoverGroups": "Discover Group Rides",
+    "quickActionDiscoverGroupsSubtitle": "Find and join ride groups near you",
+    "quickActionMyRoutes": "My Routes",
+    "quickActionMyRoutesSubtitle": "Your past rides and saved routes",
+    "roamingModeTitle": "Roaming Mode",
+    "roamingModeTurnOff": "Turn Off Roaming Mode",
+    "roamingModeSubtitle": "See nearby riders, say hi, meet up",
+    "roamingModeStopSharing": "Stop sharing your location",
+    "roamingModeTurnedOff": "Roaming mode turned off.",
+    "roamingModeNeedsLocation": "Roaming mode requires location permission.",
+    "roamingModeTurnedOn": "Roaming mode is on — ride safe!",
+    "roamingModeStartFailed": "Could not start roaming mode. Check your connection and location settings.",
+    "myRoutesTitle": "My Routes",
+    "myRoutesTabHistory": "Ride History",
+    "myRoutesTabPlanned": "Planned Routes",
+    "rideHistoryEmptyTitle": "No ride history yet",
+    "rideHistoryEmptySubtitle": "It will show up here once you go for a ride.",
+    "plannedRoutesEmptyTitle": "No saved routes",
+    "plannedRoutesEmptySubtitle": "Routes you pick with \"Use this route\"\nwhile exploring are stored here.",
+    "routeSharedSuccess": "Your route has been shared!",
+    "viewAction": "View",
+    "deleteRideTitle": "Delete Ride",
+    "deleteRideMessage": "This ride record will be permanently deleted. Are you sure?",
+    "giveUp": "Cancel",
+    "sharedBadge": "Shared",
+    "viewRouteAction": "View Route",
+    "exportAsGpx": "Export as GPX",
+    "deleteRideAction": "Delete Ride",
+    "deleteRouteTitle": "Delete Route",
+    "deleteRouteMessage": "This route will be removed from your saved routes. Are you sure?",
+    "savedOnPrefix": "Saved",
+    "openOnMap": "Open on Map",
+    "deleteRouteAction": "Delete Route",
+    "tryAgainButton": "Try Again",
+    "rideHistoryTitle": "Ride History",
+    "rideHistoryNoSavedRoutes": "No saved routes yet",
+    "rideHistoryStartFromMap": "You can start recording from the map page.",
+    "freeRideSheetTitle": "Free Ride",
+    "freeRideSheetSubtitle": "Your route will be recorded in the background. Start when you're ready.",
+    "gpsSearching": "Searching for GPS...",
+    "gpsReady": "GPS ready",
+    "gpsNeedsPermission": "Location permission required",
+    "gpsServiceOff": "Location service is off",
+    "startAction": "Start",
+    "grantLocationPermission": "Grant Location Permission",
+    "openLocationService": "Turn On Location Service",
+    "rideStyleCurves": "Curves",
+    "locationServicesDisabled": "Location services are disabled.",
+    "locationPermissionRequired": "Location permission required.",
+    "discoverRidesTitle": "Discover Group Rides",
+    "discoverRidesSearchHint": "Search rides...",
+    "searchAction": "Search",
+    "nearbyAction": "Nearby",
+    "clearFilters": "Clear",
+    "allDifficulties": "All difficulties",
+    "allStyles": "All styles",
+    "noMapData": "No map data",
+    "statDuration": "Duration",
+    "statAvgSpeed": "Avg. Speed",
+    "statMaxSpeed": "Max Speed",
+    "speedUnitKmh": "km/h",
+    "gpsPointsRecorded": "{count} GPS points recorded",
+    "@gpsPointsRecorded": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "detailLoadFailed": "Could not load details: {message}",
+    "@detailLoadFailed": {
+        "placeholders": {
+            "message": {
+                "type": "String"
+            }
+        }
+    },
+    "pastRoutes": "Ride History",
+    "pastRoutesSubtitle": "See the rides you recorded",
+    "bluetoothDevicesLoadFailed": "Could not load Bluetooth devices. Please try again.",
+    "bluetoothPermissionsHint": "Grant microphone and Bluetooth permissions to list devices.",
+    "privacySettingsUpdated": "Privacy settings updated",
+    "unitSettingsUpdated": "Unit settings updated",
+    "mapSettingsUpdated": "Map settings updated",
+    "bikeLimitReached": "Your current plan allows up to {limit} motorcycles.",
+    "@bikeLimitReached": {
+        "placeholders": {
+            "limit": {
+                "type": "int"
+            }
+        }
+    },
+    "bikeLimitReachedPlus": "Your Plus plan allows up to {limit} motorcycles.",
+    "groupChatTitle": "Group Chat",
+    "groupChatHint": "Write a message...",
+    "groupChatEmpty": "No messages yet. Start planning the ride — send the first one!",
+    "groupChatOpen": "Chat",
+    "noRouteYet": "No route has been set for this ride yet.",
+    "noRouteYetOrganizer": "No route has been set for this ride yet. Add one so participants can see the way.",
+    "createRoute": "Create Route",
+    "routeSaved": "Route saved",
+    "@bikeLimitReachedPlus": {
+        "placeholders": {
+            "limit": {
+                "type": "int"
+            }
+        }
+    },
+    "bikeLimitUpgradeHint": "Upgrade to {tier} for more.",
+    "@bikeLimitUpgradeHint": {
+        "placeholders": {
+            "tier": {
+                "type": "String"
+            }
+        }
+    },
+    "bluetoothPermissionRequired": "Bluetooth permission required",
+    "openAppSettings": "Open App Settings",
+    "motorcycleLimitReachedTitle": "Motorcycle limit reached",
+    "bluetoothDevicesTitle": "Bluetooth Devices",
+    "audioInputLabel": "Microphone",
+    "audioOutputLabel": "Output",
+    "noAudioDevicesFound": "No audio devices found. Check your Bluetooth connection.",
+    "unknownDevice": "Unknown Device",
+    "routeTypeForest": "Forest",
+    "routeTypeSlope": "Slope",
+    "routeTypeMountain": "Mountain",
+    "routeTypeCity": "City",
+    "routeTypeSpeed": "Speed",
+    "routeNameRequired": "Give your route a name.",
+    "routeRatingRequired": "You need to rate your route.",
+    "shareRouteTitle": "Share Route",
+    "close": "Close",
+    "routeNameLabelRequired": "Route name (required)",
+    "routeNameHint": "e.g. Coastal ride to Şile",
+    "descriptionOptional": "Description (optional)",
+    "routeDescriptionHint": "Road conditions, scenery, rest stops...",
+    "rateYourRouteRequired": "Rate your route (required)",
+    "routeTypeLabel": "Route type",
+    "publicToggle": "Public",
+    "publicToggleSubtitle": "When off, only you can see it",
+    "showSpeedStats": "Show speed stats",
+    "showSpeedStatsSubtitle": "When off, avg./max speed stays hidden from others",
+    "sharing": "Sharing...",
+    "routeNameLabel": "Route name",
+    "editRouteTitle": "Edit Route",
+    "saving": "Saving...",
+    "gpxReadFailed": "Could not read the GPX file.",
+    "discoverOnHelmove": "Discover it on helmove!",
+    "gpxImport": "Import GPX",
+    "startRiding": "Start Riding",
+    "routeSearchHint": "Search routes (name, city)...",
+    "discoverTab": "Discover",
+    "noSharedRoutesYet": "No shared routes yet",
+    "noSharedRoutesHint": "Record a route with \"Start Riding\" and be the first to share!",
+    "deleteCommentTitle": "Delete Comment",
+    "deleteCommentMessage": "This comment will be permanently deleted. Are you sure?",
+    "noCommentsYetPrompt": "No comments yet.\nBe the first to write one!",
+    "writeCommentHint": "Write a comment...",
+    "photosCounter": "Photos ({current}/{max})",
+    "@photosCounter": {
+        "placeholders": {
+            "current": {
+                "type": "int"
+            },
+            "max": {
+                "type": "int"
+            }
+        }
+    },
+    "routeRemoved": "Route removed.",
+    "routeLoadFailed": "Could not load the route.",
+    "removeRoute": "Remove Route",
+    "planThisRoute": "Plan This Route",
+    "like": "Like",
+    "comment": "Comment",
+    "routeStart": "Start",
+    "routeEnd": "Finish",
+    "routeSavedToMyRoutes": "Route saved. You can find it under My Routes.",
+    "routeUpdated": "Route updated.",
+    "removeRouteMessage": "This shared route will be permanently removed. Are you sure?",
+    "removeAction": "Remove",
+    "pinchToZoom": "Pinch to zoom",
+    "routeOwner": "Route owner",
+    "notRated": "Not rated",
+    "yourRating": "Your rating",
+    "ownerRating": "Owner's rating",
+    "myCurrentLocation": "My Current Location",
+    "useGpsAsStart": "Use your GPS location as the starting point",
+    "typeStartPoint": "Type the starting point",
+    "typeDestination": "Type where you want to go",
+    "liveBroadcast": "Live",
+    "unfinishedRideTitle": "Unfinished Ride",
+    "unfinishedRideMessage": "An unfinished ride of {distance} was found. Would you like to save it?",
+    "@unfinishedRideMessage": {
+        "placeholders": {
+            "distance": {
+                "type": "String"
+            }
+        }
+    },
+    "rideSaved": "Ride saved.",
+    "rideSaveFailed": "Could not save the ride.",
+    "liveShareStopped": "Live location sharing stopped.",
+    "liveSharePlusOnlyTitle": "Live location sharing is for Plus members",
+    "liveSharePlusOnlyMessage": "You need Plus to share your ride via link and let friends follow you live.",
+    "liveShareStarted": "Live location sharing started — ride safe!",
+    "liveShareStartFailed": "Could not start live location sharing. Check your connection and location settings.",
+    "rideSavedSharePrompt": "Ride saved. Want to share your route?",
+    "routeLabelSuffix": "{label} route",
+    "@routeLabelSuffix": {
+        "placeholders": {
+            "label": {
+                "type": "String"
+            }
+        }
+    },
+    "clearRoute": "Clear route",
+    "getReady": "get ready...",
+    "rideSafe": "ride safe!",
+    "recordingRouteWithSpeed": "Recording route · {speed} {unit}",
+    "@recordingRouteWithSpeed": {
+        "placeholders": {
+            "speed": {
+                "type": "String"
+            },
+            "unit": {
+                "type": "String"
+            }
+        }
+    },
+    "recordingRoute": "Recording route",
+    "finishAction": "Finish",
+    "locationSharingOn": "Location sharing on",
+    "locationSharingOff": "Location sharing off",
+    "createRouteFirst": "Create a route first.",
+    "routeInvalid": "Route is invalid.",
+    "routeSentToGroup": "Route sent to the group.",
+    "routeSendFailed": "Could not send the route.",
+    "selectStartAndDestinationFirst": "Select a start and destination, then create a route.",
+    "useThisRoute": "Use this route",
+    "selectRoute": "Select a route",
+    "startRecordingRide": "Start recording your ride",
+    "selectedLocation": "Selected Location",
+    "routeBadgeFastest": "Fastest",
+    "routeBadgeTollFree": "Toll-Free",
+    "mapSettingsTitle": "Map Settings",
+    "mapTypeLabel": "Map Type",
+    "puckAppearanceTitle": "Bike Appearance",
+    "puckAppearanceSubtitle": "Choose your bike on the map",
+    "stopSharing": "Stop sharing",
+    "shareMyLiveLocation": "Share my live location",
+    "yourRideIsLive": "Your ride is live",
+    "yourRideIsLiveSubtitle": "Anyone with the link can follow your ride live",
+    "continueOnRoute": "Continue on route",
+    "riderLabel": "Rider",
+    "someoneSpeaking": "{name} is speaking",
+    "@someoneSpeaking": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "youAreSpeaking": "You are speaking",
+    "multipleSpeaking": "{first} +{others} speaking",
+    "@multipleSpeaking": {
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "others": {
+                "type": "int"
+            }
+        }
+    },
+    "puckLoadFailed": "Could not load bike appearances. Check your internet connection.",
+    "puckPremiumOnly": "This appearance is for premium members.",
+    "puckSaveFailed": "Could not save the appearance, try again.",
+    "puckPickerSubtitle": "Pick the bike that represents you on the map.",
+    "puckNoneAvailable": "No appearance is available right now.",
+    "onRoutePoisTitle": "Points Along the Route",
+    "mapStyleModern": "Modern",
+    "mapStyleSatellite": "Satellite",
+    "mapStyleNavigation": "Navigation",
+    "map_error_select_start_end": "Select a start and an end.",
+    "map_error_suggestions_failed": "Could not load search suggestions.",
+    "map_error_route_fetch_failed": "Could not fetch the route.",
+    "map_error_route_not_found": "Route not found",
+    "map_error_create_route_first": "Create a route first.",
+    "map_error_location_unavailable": "Could not get your location. Check GPS and location permission.",
+    "yourCurrentLocation": "Your Current Location",
+    "ignore": "Ignore",
+    "gpxRouteDataUnavailable": "Could not get the route data.",
+    "gpxNothingToExport": "This route has no data to export.",
+    "gpxFileCreateFailed": "Could not create the GPX file.",
+    "gpxGateTitle": "GPX Route Transfer",
+    "gpxGateDescription": "Import GPX routes into helmove and share your own rides with Garmin, Strava or your friends.",
+    "gpxSavedToMyRoutes": "Route saved to My Routes.",
+    "openAction": "Open",
+    "gpxPreviewTitle": "GPX Preview",
+    "gpxRouteNameHint": "e.g. Şile Coastal Ride",
+    "saveToMyRoutes": "Save to My Routes",
+    "pointsCount": "{count} points",
+    "@pointsCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "stopsCount": "{count} stops",
+    "@stopsCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "gpxSimplifiedNote": "{raw} points were simplified to {fitted} — the shape of the route was preserved.",
+    "@gpxSimplifiedNote": {
+        "placeholders": {
+            "raw": {
+                "type": "int"
+            },
+            "fitted": {
+                "type": "int"
+            }
+        }
+    },
+    "gpxMergedSegmentsNote": "The file had {count} separate segments; they were merged into a single route.",
+    "@gpxMergedSegmentsNote": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "gpxNoTrackNote": "This file has no drawn track; the waypoints were connected in order.",
+    "gpxWaypointLimitNote": "The first {limit} stops were kept ({total} stops were present).",
+    "@gpxWaypointLimitNote": {
+        "placeholders": {
+            "limit": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "gpxSourceTrack": "Recorded track",
+    "gpxSourceRoute": "Planned route",
+    "gpxSourceWaypoints": "Waypoints",
+    "routeFinish": "Finish",
+    "gpxRouteDefaultName": "GPX route",
+    "invalidInviteInfo": "Invalid Invite Info",
+    "sosPlusOnlyTitle": "SOS is a Plus feature",
+    "sosPlusOnlyMessage": "You need Plus to send an emergency SOS alert.",
+    "createRidePlusOnlyTitle": "Creating group rides is a Plus feature",
+    "createRidePlusOnlyMessage": "Free members can join group rides. Upgrade to Plus to create new groups.",
+    "intercomPlusOnlyTitle": "Voice intercom is a Plus feature",
+    "intercomPlusOnlyMessage": "You need Plus for live voice chat in a group. Free members can view the group, but the microphone is Plus-only.",
+    "noRouteSelected": "No Route Selected",
+    "routeLabel": "Route",
+    "startDateAndTime": "Start Date & Time",
+    "planRouteHint": "Plan the route (start + destination)",
+    "rideInfoNotLoaded": "Ride details have not loaded yet.",
+    "invitedToGroupRide": "You have been invited to this group ride",
+    "acceptAction": "Accept",
+    "startRideTitle": "Start Ride",
+    "startRideConfirm": "Start the ride? All participants will see that the ride has begun.",
+    "endRideTitle": "End Ride",
+    "endRideConfirm": "Mark the ride as completed? This cannot be undone.",
+    "cancelRideTitle": "Cancel Ride",
+    "cancelRideConfirm": "Cancel the ride? All participants will be notified. This cannot be undone.",
+    "cancelAction": "Cancel",
+    "noIntercom": "No Intercom",
+    "rideCompletedNotice": "This ride is completed.",
+    "rideCancelledNotice": "This ride was cancelled.",
+    "rideStatusPlanning": "Planning",
+    "rideStatusReady": "Ready",
+    "rideStatusLive": "Live",
+    "rideStatusCompleted": "Completed",
+    "rideStatusCancelled": "Cancelled",
+    "inspectRoute": "View Route",
+    "joinRequests": "Join requests",
+    "joinRequestsWithCount": "Join requests ({count})",
+    "@joinRequestsWithCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "noJoinRequestsYet": "No join requests yet.",
+    "joinVoice": "Join Voice",
+    "voiceConnected": "Connected to voice",
+    "speakingCount": "{count} speaking",
+    "@speakingCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "connecting": "Connecting...",
+    "reconnecting": "Reconnecting...",
+    "connectionError": "Connection error",
+    "preparing": "Preparing...",
+    "rideDetailLoadFailed": "Could not load ride details.",
+    "shareOnFeed": "Share on Feed",
+    "rideSharedOnFeed": "Ride shared on the feed!",
+    "participantLabel": "Participant",
+    "estimatedDistance": "Estimated distance",
+    "estimatedDuration": "Estimated duration",
+    "organizer": "Organizer",
+    "participantsWithCount": "Participants ({count})",
+    "@participantsWithCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "pendingRequestsWithCount": "Pending requests ({count})",
+    "@pendingRequestsWithCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "manageRide": "Manage Ride",
+    "joinedStatus": "Joined",
+    "leaveAction": "Leave",
+    "awaitingApproval": "Awaiting approval",
+    "withdrawRequest": "Withdraw request",
+    "joinRequestRejected": "Your join request was rejected",
+    "rideFull": "Ride is full",
+    "sending": "Sending...",
+    "rejoin": "Rejoin",
+    "leaveRideTitle": "Leave ride",
+    "leaveRideConfirm": "Are you sure you want to leave this ride?",
+    "joinRideTitle": "Join ride",
+    "joinRideMessagePrompt": "You can leave a short message for the organizer if you like.",
+    "messageOptional": "Message (optional)",
+    "typeStartPointHint": "Type the starting point",
+    "startSearchPrompt": "Start typing to search for a starting point",
+    "inviteAccepted": "Invite accepted",
+    "dateLabel": "Date",
+    "styleLabel": "Style",
+    "requirementsLabel": "Requirements",
+    "durationMinutes": "{minutes} min",
+    "@durationMinutes": {
+        "placeholders": {
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "durationHours": "{hours} h",
+    "@durationHours": {
+        "placeholders": {
+            "hours": {
+                "type": "int"
+            }
+        }
+    },
+    "durationHoursMinutes": "{hours} h {minutes} min",
+    "@durationHoursMinutes": {
+        "placeholders": {
+            "hours": {
+                "type": "int"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "onlineLower": "online",
+    "offlineLower": "offline",
+    "lastSeenAt": "last seen: {time}",
+    "@lastSeenAt": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "microphonePermissionRequired": "Microphone permission required.",
+    "imagePickFailed": "Could not pick the image: {error}",
+    "@imagePickFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "clearChatTitle": "Clear Chat",
+    "clearChatMessage": "This chat will be deleted only on your side. The other person will still see the messages. This cannot be undone.",
+    "chatClearedOnYourSide": "The chat was cleared on your side.",
+    "chatClearFailed": "Could not clear the chat. Please try again.",
+    "selectFromGalleryAction": "Choose from Gallery",
+    "e2eeNotice": "🔒 Messages are end-to-end encrypted. No one can read or listen to this chat.",
+    "editMessageTitle": "Edit Message",
+    "editMessageHint": "Edit message...",
+    "copied": "Copied",
+    "todayUpper": "TODAY",
+    "yesterdayUpper": "YESTERDAY",
+    "userFallback": "User",
+    "callingStatus": "Calling...",
+    "callEndedTitle": "Call Ended",
+    "callDurationLabel": "Duration: {duration}",
+    "@callDurationLabel": {
+        "placeholders": {
+            "duration": {
+                "type": "String"
+            }
+        }
+    },
+    "goBack": "Go Back",
+    "speaker": "Speaker",
+    "recordingProgress": "Recording... {elapsed} / {total}",
+    "@recordingProgress": {
+        "placeholders": {
+            "elapsed": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "copy": "Copy",
+    "earpiece": "Earpiece",
+    "newCodeSent": "A new code has been sent.",
+    "codeSendFailed": "Could not send the code.",
+    "enterFullSixDigitCode": "Please enter the full 6-digit code.",
+    "passwordUpdatedSuccessfully": "Your password has been updated successfully.",
+    "invalidOrExpiredCode": "Invalid or expired code.",
+    "resetPasswordTitle": "Reset Password",
+    "resetPasswordSubtitle": "Enter the 6-digit code sent to your email.",
+    "codeValidTenMinutes": "The code is valid for 10 minutes.",
+    "resendCode": "Resend code",
+    "resendCodeWithCooldown": "Resend code ({seconds})",
+    "@resendCodeWithCooldown": {
+        "placeholders": {
+            "seconds": {
+                "type": "String"
+            }
+        }
+    },
+    "forgotPasswordSubtitle": "Enter your email address and we'll send you a 6-digit verification code.",
+    "sendCode": "Send Code",
+    "googleIdTokenMissing": "Could not get the Google ID token",
+    "appleIdentityTokenMissing": "Could not get the Apple identity token",
+    "newVerificationCodeSent": "A new verification code has been sent.",
+    "accountCreatedCanLogin": "Your account has been created! You can log in now.",
+    "verificationFailed": "Verification failed.",
+    "emailVerificationTitle": "Email Verification",
+    "emailVerificationSubtitle": "Enter the 6-digit code sent to your email.",
+    "verifyAction": "Verify",
+    "codeExpiredRequestNew": "The code has expired. Request a new one.",
+    "codeExpiresIn": "The code will expire in {time}.",
+    "@codeExpiresIn": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "requestNewCode": "Request New Code",
+    "requestNewCodeDisabled": "Request New Code (available when the timer ends)",
+    "planVoiceIntercomTalk": "Talking on Voice Intercom (Microphone)",
+    "planCreateGroupRide": "Creating Group Rides",
+    "planGarageUpToFive": "Garage for Up to 5 Motorcycles",
+    "planListenAndView": "Listening to and Viewing the Group",
+    "perYear": "/year",
+    "operationFailed": "Operation failed",
+    "alreadySubscribedTo": "You already have a {plan} membership",
+    "@alreadySubscribedTo": {
+        "placeholders": {
+            "plan": {
+                "type": "String"
+            }
+        }
+    },
+    "alreadySubscribedMessage": "You're enjoying all the benefits of the {plan} plan. You can manage your subscription here.",
+    "@alreadySubscribedMessage": {
+        "placeholders": {
+            "plan": {
+                "type": "String"
+            }
+        }
+    },
+    "manageSubscription": "Manage Subscription",
+    "yourCurrentPlan": "Your Current Plan",
+    "startNowUpper": "START NOW",
+    "roamingSuspended": "Roaming suspended",
+    "roamingTurnOff": "Turn off roaming mode",
+    "roamStartExplanation": "See nearby riders on the map, and let them see you. Your location is shared approximately (about 250 m accuracy); your exact location is never shown.",
+    "whoCanSeeYou": "Who can see you?",
+    "allRoamingRiders": "All riders in roaming mode",
+    "onlyFriendsTitle": "Friends Only",
+    "onlyFriendsSubtitle": "Only your friend list",
+    "planSosAlert": "SOS Emergency Alert",
+    "planOneBike": "1 Motorcycle (Garage)",
+    "planGpxTransfer": "GPX Route Import/Export",
+    "planLiveLocationShare": "Live Location Sharing",
+    "upsellIncludedTitle": "What you get with {tier}",
+    "@upsellIncludedTitle": {
+        "placeholders": {
+            "tier": {
+                "type": "String"
+            }
+        }
+    },
+    "upsellPriceFrom": "from {price}",
+    "@upsellPriceFrom": {
+        "placeholders": {
+            "price": {
+                "type": "String"
+            }
+        }
+    },
+    "planPeriodMonthly": "Monthly",
+    "planPeriodSixMonths": "6 Months",
+    "planPeriodYearly": "Yearly",
+    "planSavePercent": "Save {percent}%",
+    "@planSavePercent": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "planCurrentFree": "You're on the Free plan",
+    "planLoadError": "Couldn't load plans",
+    "perMonth": "/month",
+    "perSixMonths": "/6 months",
+    "changeCoverPhoto": "Change Cover Photo",
+    "profilePhotoUpdated": "Profile photo updated",
+    "coverPhotoSelectedPreview": "Cover photo selected (Preview)",
+    "locationPermissionFromSettings": "Location permission required. Grant it from Settings.",
+    "locationUpdateFailed": "Could not update the location",
+    "locationFetchFailed": "Could not get the location",
+    "greetingHello": "Hello!",
+    "removeFriend": "Remove Friend",
+    "aboutInfoUpdated": "About info updated",
+    "aboutInfoDeleted": "About info deleted",
+    "noAboutInfoYet": "No info entered yet.",
+    "bikeSaved": "Motorcycle saved",
+    "brandAndModel": "Brand and Model",
+    "yearLabel": "Year",
+    "jotSent": "Jot sent! 🚀",
+    "loadingProblem": "Something went wrong while loading",
+    "noJotsYet": "No jots yet.",
+    "noPostsYetShort": "No posts yet.",
+    "forceUpdateTitle": "Clean Your Helmet!",
+    "forceUpdateMessage": "A new update is here to improve ride quality and safety. You need to update the app to continue.",
+    "updateNow": "Update Now",
+    "cannotContinueWithoutUpdate": "You can't keep riding without updating.",
+    "anErrorOccurredTitle": "An Error Occurred",
+    "errorDetailLabel": "Error Detail:",
+    "errorMessageCopied": "Error message copied",
+    "mapImageLoadFailed": "Could not load the map image",
+    "rideInProgress": "Riding",
+    "currentlyOnline": "Online now",
+    "offlineStatus": "Offline",
+    "lastSeenPrefix": "Last seen: {time}",
+    "@lastSeenPrefix": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "skipAction": "Skip",
+    "startNow": "Get Started",
+    "nextAction": "Next",
+    "upgradeToTier": "Upgrade to {tier}",
+    "@upgradeToTier": {
+        "placeholders": {
+            "tier": {
+                "type": "String"
+            }
+        }
+    },
+    "notNow": "Not Now",
+    "errorMissingData": "Error: Missing data",
+    "startNavigationAction": "Start Navigation",
+    "noRouteDrawnForRide": "No route has been drawn for this ride yet",
+    "shareRideOnFeedDescription": "The ride \"{title}\" will be shared as a post; people who see it can tap the card to join.",
+    "@shareRideOnFeedDescription": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "writeSomethingOptional": "Write something (optional)...",
+    "livePublisherLocation": "{name} — Live Location",
+    "@livePublisherLocation": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "liveLocationTitle": "Live Location",
+    "connectingEllipsis": "Connecting…",
+    "broadcastEnded": "The broadcast has ended.",
+    "broadcastUnavailable": "This broadcast was not found or has ended.",
+    "friendRequestAccepted": "Friend request accepted",
+    "friendRequestRejected": "Friend request rejected",
+    "andOthersCount": "and {count} others",
+    "@andOthersCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "actorAndOthers": "{name} and {count} others",
+    "@actorAndOthers": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "newPasswordLabelShort": "New Password",
+    "searchUserOrGroupHint": "Search user or group...",
+    "communitiesComingSoon": "Communities Page Coming Soon...",
+    "invalidRideOrSessionId": "Invalid Ride or Session ID",
+    "rideStatusPostponed": "Postponed",
+    "rideStartedMessage": "Ride started",
+    "rideCompletedMessage": "Ride completed",
+    "rideCancelledMessage": "Ride cancelled",
+    "kickedFromGroup": "You were removed from the group.",
+    "groupTerminatedByOwner": "The group was terminated by its owner.",
+    "groupNoLongerExists": "The group no longer exists.",
+    "accessDenied": "Access denied.",
+    "ridePostponedMessage": "Ride postponed",
+    "joinRequestSent": "Your join request has been sent.",
+    "leftRide": "You left the ride.",
+    "participantApproved": "Participant approved.",
+    "participantRejected": "Participant rejected.",
+    "subscriptionRestoredMessage": "Subscription restored successfully! ✅",
+    "noSubscriptionToRestore": "No active subscription found to restore.",
+    "restoreError": "Restore error: {error}",
+    "@restoreError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "subscriptionCompleted": "Subscription completed successfully",
+    "purchaseError": "Purchase error: {error}",
+    "@purchaseError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "purchaseSyncFailed": "Purchase sync failed: {error}",
+    "@purchaseSyncFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "notificationsLoadFailed": "Could not load notifications",
+    "notificationDeleteFailed": "Could not delete the notification",
+    "unexpectedError": "Unexpected error",
+    "micPermissionRequired": "Microphone permission required",
+    "voiceSessionEnded": "Voice session ended.",
+    "couldNotJoinSession": "Could not join the session.",
+    "kickedFromVoiceSession": "You were removed from the voice session.",
+    "removedFromSession": "You were removed from the session",
+    "groupGoneSafeExit": "The group no longer exists. Exited safely.",
+    "inviteAcceptError": "An error occurred while accepting the invite: {error}",
+    "@inviteAcceptError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "profileUpdateFailed": "Could not update the profile",
+    "callSignalFailed": "Signal transmission failed: {phase}",
+    "@callSignalFailed": {
+        "placeholders": {
+            "phase": {
+                "type": "String"
+            }
+        }
+    },
+    "callPermissionsNotGranted": "The permissions required for calling were not granted",
+    "callStartFailed": "Could not start the call: {error}",
+    "@callStartFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "callConnectionFailed": "Could not establish the connection: {error}",
+    "@callConnectionFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "callSdpError": "SDP error: {error}",
+    "@callSdpError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "callEndedByYou": "You ended the call.",
+    "callEndedByRemote": "The call was ended by the other party.",
+    "invalidOrMissingParams": "Missing or invalid parameters.",
+    "sessionTerminatedShort": "Session terminated.",
+    "errNoConnection": "No internet connection",
+    "errServerUnreachable": "Can't reach the server. Check your internet connection.",
+    "errTimeout": "The connection timed out. Check your internet.",
+    "errCancelled": "The request was cancelled.",
+    "errInvalidInput": "Invalid data submitted.",
+    "errUnauthorized": "Your session has expired or you are not authorized.",
+    "errNotFound": "The requested resource was not found.",
+    "errServerError": "Server error. Please try again later.",
+    "errUnknown": "Something went wrong.",
+    "errWithCode": "{message} (code: {code})",
+    "@errWithCode": {
+        "placeholders": {
+            "message": {
+                "type": "String"
+            },
+            "code": {
+                "type": "String"
+            }
+        }
+    },
+    "errAlreadyExists": "This ride has already been shared as a route.",
+    "reportSpam": "Spam / Unwanted",
+    "reportHarassment": "Harassment",
+    "reportInappropriate": "Inappropriate Content",
+    "reportFakeAccount": "Fake Account",
+    "reportViolence": "Violence / Threat",
+    "reportHateSpeech": "Hate Speech",
+    "reportScam": "Scam",
+    "reportCopyright": "Copyright Violation",
+    "reportStatusPending": "Pending",
+    "reportStatusUnderReview": "Under Review",
+    "reportStatusResolved": "Resolved",
+    "reportStatusRejected": "Rejected",
+    "reportStatusActionTaken": "Action Taken",
+    "reportTargetContent": "Content",
+    "reportTargetMessage": "Message",
+    "categoryPrefix": "Category: {name}",
+    "@categoryPrefix": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "planPlusMonthly": "Plus Monthly",
+    "planPlusSixMonths": "Plus 6 Months",
+    "planPlusYearly": "Plus Yearly",
+    "connectionLost": "Internet connection lost",
+    "serverReconnecting": "Reconnecting to the server...",
+    "serverConnectionLost": "Lost connection to the server",
+    "voiceEngineConnecting": "Voice engine connecting...",
+    "voiceConnectionLost": "Lost voice connection",
+    "onboarding1Title": "Ride Together, Stay Connected Anywhere",
+    "onboarding1Description": "Share, chat and become part of a community of riders.",
+    "onboarding2Title": "Plan Your Ride",
+    "onboarding2Description": "Create routes, organise group rides and share your route on the map.",
+    "onboarding3Title": "A Smarter Riding Experience",
+    "onboarding3Description": "Enjoy a smart, safe and fun ride with AI assistance.",
+    "darkTheme": "Dark Theme",
+    "approveAction": "Approve",
+    "postponeAction": "Postpone",
+    "navigationLabel": "Navigation",
+    "cameraLabel": "Camera",
+    "galleryLabel": "Gallery",
+    "phoneLabel": "Phone",
+    "yourLocation": "Your location",
+    "unknownStatus": "Unknown",
+    "reelsTab": "Reels",
+    "taggedTab": "Tagged",
+    "backgroundVoiceActive": "Voice chat is active in the background",
+    "connectionFailedMaxRetries": "Could not connect (max retries exceeded)",
+    "feedScopeGlobal": "Global",
+    "feedScopeCountry": "My Country",
+    "feedScopeFriends": "Friends",
+    "feedScopeMine": "My Posts",
+    "routesScopeMine": "My Routes",
+    "voiceCallLabel": "Voice Call",
+    "cropImageTitle": "Crop Image",
+    "adjustCrop": "Adjust Crop",
+    "shareCardTitle": "Share your ride",
+    "shareCardShareAction": "Share image",
+    "shareCardShareTextOnly": "Share as text only",
+    "shareCardStyleTransparent": "Transparent",
+    "shareCardTransparentHint": "Transparent PNG — save it, then add it over your story as a sticker",
+    "shareCardSaveToGallery": "Save to gallery",
+    "shareCardSavedToGallery": "Saved to your gallery",
+    "shareCardSaveFailed": "Could not save the image",
+    "shareCardStyleBrand": "Brand",
+    "shareCardStylePhoto": "Photo",
+    "shareCardFormatStory": "Story",
+    "shareCardFormatPost": "Post",
+    "shareCardAddPhoto": "Add photo",
+    "shareCardChangePhoto": "Change photo",
+    "shareCardRemovePhoto": "Remove photo",
+    "shareCardRenderFailed": "Could not create the image",
+    "shareCardNoRouteData": "This ride has no route data",
+    "rideSummaryTitle": "Ride complete",
+    "rideSummaryShareToFeed": "Share on helmove",
+    "rideSummaryNotNow": "Not now",
+    "durationHm": "{hours}h {minutes}m",
+    "@durationHm": {
+        "placeholders": {
+            "hours": { "type": "int" },
+            "minutes": { "type": "int" }
+        }
+    },
+    "durationM": "{minutes}m",
+    "@durationM": {
+        "placeholders": {
+            "minutes": { "type": "int" }
+        }
+    }
 }

@@ -4,6 +4,7 @@ import '../dto/profile_response_dto.dart';
 import '../dto/update_profile_request_dto.dart';
 import '../dto/motorcycle_dto.dart';
 import '../../../../core/utils/app_logger.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class ProfileApi {
   final Dio _dio;
@@ -18,10 +19,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Profil getirme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -38,10 +39,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Profil güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -53,10 +54,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Kullanıcı profili getirme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -71,10 +72,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Profil resmi güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -92,10 +93,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Kapak resmi güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -106,10 +107,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Konum güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -121,10 +122,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Motosikletler getirme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -142,10 +143,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Motosiklet ekleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -166,10 +167,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Motosiklet güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -180,10 +181,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Motosiklet silme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -194,10 +195,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Ana motosiklet ayarlama başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 
@@ -208,10 +209,10 @@ class ProfileApi {
     } on DioException catch (e) {
       final errorMessage =
           _parseErrorMessage(e.response?.data) ??
-          'Online durum güncelleme başarısız: ${e.response?.statusCode}';
+          '';
       throw Exception(errorMessage);
     } catch (e) {
-      throw Exception("Beklenmedik bir hata oluştu: $e");
+      throw ErrorHandler.asAppException(e);
     }
   }
 

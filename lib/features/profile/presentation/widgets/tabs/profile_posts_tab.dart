@@ -14,6 +14,7 @@ import 'package:helmove/features/content/posts/presentation/bloc/posts_bloc.dart
 import 'package:helmove/features/content/posts/presentation/bloc/posts_event.dart';
 import 'package:helmove/features/content/posts/presentation/bloc/posts_state.dart';
 import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class ProfilePostsTab extends StatefulWidget {
   const ProfilePostsTab({super.key});
@@ -120,7 +121,7 @@ class _ProfilePostsTabState extends State<ProfilePostsTab>
                     padding: const EdgeInsets.only(top: 50),
                     child: Center(
                       child: Text(
-                        "Henüz gönderi yok.",
+                        AppLocalizations.of(context)!.noPostsYetShort,
                         style: TextStyle(
                           color: Theme.of(
                             context,

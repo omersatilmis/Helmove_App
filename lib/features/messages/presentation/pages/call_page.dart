@@ -8,6 +8,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../call/presentation/bloc/call_bloc.dart';
 import '../../../call/presentation/bloc/call_event.dart';
 import '../../../call/presentation/bloc/call_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:helmove/features/call/presentation/call_message_l10n.dart';
 
 /// P2P Arama Sayfası — WhatsApp tarzı tam ekran
 ///
@@ -273,7 +275,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 24),
           Text(
-            displayName ?? 'Kullanıcı',
+            displayName ?? AppLocalizations.of(context)!.userFallback,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 28,
@@ -282,9 +284,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Aranıyor...',
-            style: TextStyle(
+          Text(
+            AppLocalizations.of(context)!.callingStatus,
+            style: const TextStyle(
               color: Colors.white60,
               fontSize: 16,
               fontWeight: FontWeight.w500,
@@ -317,7 +319,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 24),
           Text(
-            displayName ?? 'Kullanıcı',
+            displayName ?? AppLocalizations.of(context)!.userFallback,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 28,
@@ -357,7 +359,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
         ),
         const SizedBox(height: 24),
         Text(
-          displayName ?? 'Kullanıcı',
+          displayName ?? AppLocalizations.of(context)!.userFallback,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 28,
@@ -365,9 +367,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Bağlanıyor...',
-          style: TextStyle(
+        Text(
+          AppLocalizations.of(context)!.connecting,
+          style: const TextStyle(
             color: Colors.amber,
             fontSize: 16,
             fontWeight: FontWeight.w500,
@@ -396,7 +398,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
         ),
         const SizedBox(height: 24),
         Text(
-          displayName ?? 'Kullanıcı',
+          displayName ?? AppLocalizations.of(context)!.userFallback,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 28,
@@ -441,18 +443,18 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(height: 24),
-        const Text(
-          'Arama Sonlandı',
-          style: TextStyle(
+        Text(
+          AppLocalizations.of(context)!.callEndedTitle,
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 24,
             fontWeight: FontWeight.bold,
           ),
         ),
-        if (state.reason != null) ...[
+        if (state.reasonText(AppLocalizations.of(context)!) != null) ...[
           const SizedBox(height: 8),
           Text(
-            state.reason!,
+            state.reasonText(AppLocalizations.of(context)!)!,
             style: const TextStyle(color: Colors.white60, fontSize: 14),
             textAlign: TextAlign.center,
           ),
@@ -461,7 +463,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
             state.callDuration! > Duration.zero) ...[
           const SizedBox(height: 12),
           Text(
-            'Süre: ${_formatDuration(state.callDuration!)}',
+            AppLocalizations.of(
+              context,
+            )!.callDurationLabel(_formatDuration(state.callDuration!)),
             style: const TextStyle(
               color: Colors.white38,
               fontSize: 14,
@@ -496,7 +500,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
         ),
         const SizedBox(height: 20),
         Text(
-          state.message,
+          state.text(AppLocalizations.of(context)!),
           style: const TextStyle(color: Colors.white70, fontSize: 16),
           textAlign: TextAlign.center,
         ),
@@ -508,9 +512,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
               navigator.pop();
             }
           },
-          child: const Text(
-            'Geri Dön',
-            style: TextStyle(color: Colors.white, fontSize: 16),
+          child: Text(
+            AppLocalizations.of(context)!.goBack,
+            style: const TextStyle(color: Colors.white, fontSize: 16),
           ),
         ),
       ],
@@ -843,9 +847,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Bitir',
-                style: TextStyle(color: Colors.white60, fontSize: 12),
+              Text(
+                AppLocalizations.of(context)!.finishAction,
+                style: const TextStyle(color: Colors.white60, fontSize: 12),
               ),
             ],
           ),
@@ -936,7 +940,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        state.isSpeakerOn ? 'Hoparlör' : 'Ahize',
+                        state.isSpeakerOn
+                            ? AppLocalizations.of(context)!.speaker
+                            : AppLocalizations.of(context)!.earpiece,
                         style: TextStyle(
                           color: state.isSpeakerOn
                               ? const Color(0xFF86EFAC)

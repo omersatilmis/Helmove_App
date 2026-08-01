@@ -7,12 +7,6 @@ enum AppFeature {
   /// Sending/Sharing routes to the group
   routeSharing(UserTier.plus),
 
-  /// Live in-app navigation rendering (Mapbox)
-  inAppNavigation(UserTier.pro),
-
-  /// Advanced analytics/ride history
-  advancedStats(UserTier.pro),
-
   /// Sharing a live-location link so others can follow the ride on a map
   liveLocationSharing(UserTier.plus),
 

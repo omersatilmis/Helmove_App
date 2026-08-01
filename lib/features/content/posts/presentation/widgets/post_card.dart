@@ -128,10 +128,35 @@ class _PostCardModernState extends State<PostCardModern>
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
-                        errorWidget: (context, url, error) =>
-                            const Icon(Icons.broken_image, color: Colors.grey),
+                        // Sürüş bitince/silince mapbox görseli düşebilir; çıplak
+                        // ikon `darkSurface` üstünde "siyah ekran" gibi görünüyordu.
+                        // Dolgu placeholder ile zarifçe düş — üstteki bilgi katmanları
+                        // (profil + sürüş kartı) yine görünür kalır.
+                        errorWidget: (context, url, error) => Container(
+                          color: AppColors.darkSurfaceContainer,
+                          alignment: Alignment.center,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.map_outlined,
+                                color: Colors.white24,
+                                size: 44,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                AppLocalizations.of(context)!.mapImageLoadFailed,
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
                     : Container(
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
@@ -141,6 +166,14 @@ class _PostCardModernState extends State<PostCardModern>
                               AppColors.darkSurfaceContainer,
                             ],
                           ),
+                        ),
+                        // Medyasız post (ör. sürüş silinip özet düşünce) salt
+                        // koyu dikdörtgen = "siyah ekran" gibiydi; hafif watermark
+                        // ile kart hep "kart" gibi okunur.
+                        child: Icon(
+                          Icons.two_wheeler_rounded,
+                          color: Colors.white.withValues(alpha: 0.06),
+                          size: 96,
                         ),
                       ),
               ),
@@ -545,6 +578,51 @@ class _GroupRideAttachment extends StatelessWidget {
 
   const _GroupRideAttachment({required this.ride});
 
+  /// Sürüşün durumuna göre küçük renkli rozet (başlığın yanında). Planlama/
+  /// aktif "yaklaşan" sürüşlerde rozet yok — tarih zaten bilgiyi veriyor.
+  /// Bitmiş/iptal/devam eden sürüşlerde durum net görünsün ki paylaşılan post
+  /// sürüş sona erdikten sonra da anlamını korusun.
+  List<Widget> _statusBadge(AppLocalizations l10n) {
+    String? label;
+    Color? color;
+    switch (ride.status) {
+      case 'InProgress':
+        label = l10n.rideInProgress;
+        color = Colors.greenAccent;
+      case 'Completed':
+        label = l10n.rideStatusCompleted;
+        color = Colors.lightBlueAccent;
+      case 'Cancelled':
+        label = l10n.rideStatusCancelled;
+        color = Colors.redAccent;
+      case 'Postponed':
+        label = l10n.rideStatusPostponed;
+        color = Colors.amberAccent;
+      default:
+        return const [];
+    }
+
+    return [
+      const SizedBox(width: 6),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final dateLabel = DateFormat(
@@ -585,15 +663,22 @@ class _GroupRideAttachment extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    ride.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          ride.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      ..._statusBadge(AppLocalizations.of(context)!),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

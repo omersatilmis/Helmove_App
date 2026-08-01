@@ -18,12 +18,12 @@ class GroupPageActions {
   /// Turu başlat (Planning/Active/Postponed → InProgress) — onaylı.
   static void startRide({required BuildContext context, required int rideId}) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     _showConfirmDialog(
       context: context,
-      title: 'Turu Başlat',
-      content:
-          'Tur başlatılsın mı? Tüm katılımcılar sürüşün başladığını görecek.',
-      confirmLabel: 'Başlat',
+      title: l10n.startRideTitle,
+      content: l10n.startRideConfirm,
+      confirmLabel: l10n.startAction,
       confirmColor: colorScheme.primary,
       onConfirm: () => context.read<GroupRideBloc>().add(
         StartGroupRideEvent(rideId),
@@ -37,11 +37,12 @@ class GroupPageActions {
     required int rideId,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     _showConfirmDialog(
       context: context,
-      title: 'Turu Bitir',
-      content: 'Tur tamamlandı olarak işaretlensin mi? Bu işlem geri alınamaz.',
-      confirmLabel: 'Bitir',
+      title: l10n.endRideTitle,
+      content: l10n.endRideConfirm,
+      confirmLabel: l10n.finishAction,
       confirmColor: colorScheme.primary,
       onConfirm: () => context.read<GroupRideBloc>().add(
         CompleteGroupRideEvent(rideId),
@@ -52,12 +53,12 @@ class GroupPageActions {
   /// Turu iptal et → Cancelled — yıkıcı (kırmızı) onaylı.
   static void cancelRide({required BuildContext context, required int rideId}) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     _showConfirmDialog(
       context: context,
-      title: 'Turu İptal Et',
-      content:
-          'Tur iptal edilsin mi? Tüm katılımcılar bilgilendirilecek. Bu işlem geri alınamaz.',
-      confirmLabel: 'İptal Et',
+      title: l10n.cancelRideTitle,
+      content: l10n.cancelRideConfirm,
+      confirmLabel: l10n.cancelAction,
       confirmColor: colorScheme.error,
       onConfirm: () => context.read<GroupRideBloc>().add(
         CancelGroupRideEvent(rideId),

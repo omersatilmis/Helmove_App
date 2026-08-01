@@ -107,7 +107,8 @@ class GroupRideArgs extends BaseNavigationArgs {
   bool get isValid => (rideId > 0) || (sessionId != null && sessionId! > 0);
 
   @override
-  String? get errorMessage => isValid ? null : 'Geçersiz Sürüş veya Oturum ID';
+  NavigationArgsError? get error =>
+      isValid ? null : NavigationArgsError.invalidRideOrSessionId;
 
   static GroupRideArgs? fromExtra(Object? extra) {
     if (extra is GroupRideArgs) return extra;

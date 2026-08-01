@@ -10,7 +10,9 @@ import 'package:helmove/features/group_ride/domain/entities/ride_filters.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/discover_rides/discover_rides_bloc.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/discover_rides/discover_rides_event.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/discover_rides/discover_rides_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 import '../widgets/ride_summary_card.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 /// [Keşfet] Grup turlarını ara + yakındakileri listele (ilk dilim).
 class DiscoverRidesPage extends StatefulWidget {
@@ -66,9 +68,10 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
   }
 
   Future<Position> _currentPosition() async {
+    final l10n = AppLocalizations.of(context)!;
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      throw Exception('Konum servisleri kapalı.');
+      throw Exception(l10n.locationServicesDisabled);
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -76,7 +79,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      throw Exception('Konum izni gerekli.');
+      throw Exception(l10n.locationPermissionRequired);
     }
     return Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
@@ -94,7 +97,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: const Text('Grup Turlarını Keşfet'),
+          title: Text(AppLocalizations.of(context)!.discoverRidesTitle),
         ),
         body: SafeArea(
           top: false,
@@ -121,7 +124,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
             context.read<DiscoverRidesBloc>().add(SearchQueryChanged(q)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Tur ara...',
+          hintText: AppLocalizations.of(context)!.discoverRidesSearchHint,
           prefixIcon: const Icon(Icons.search_rounded),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,
@@ -160,7 +163,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
               Expanded(
                 child: _modeButton(
                   colorScheme,
-                  label: 'Ara',
+                  label: AppLocalizations.of(context)!.searchAction,
                   icon: Icons.search_rounded,
                   selected: !isNearby,
                   onTap: () => context.read<DiscoverRidesBloc>().add(
@@ -172,7 +175,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
               Expanded(
                 child: _modeButton(
                   colorScheme,
-                  label: 'Yakındakiler',
+                  label: AppLocalizations.of(context)!.nearbyAction,
                   icon: _resolvingLocation
                       ? Icons.hourglass_top_rounded
                       : Icons.near_me_rounded,
@@ -253,7 +256,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
                 const SizedBox(width: 8),
                 ActionChip(
                   avatar: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Temizle'),
+                  label: Text(AppLocalizations.of(context)!.clearFilters),
                   onPressed: () => context.read<DiscoverRidesBloc>().add(
                     const FiltersChanged(),
                   ),
@@ -267,48 +270,52 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
   }
 
   Widget _difficultyFilter(DiscoverRidesState state) {
-    const labels = {
-      RideDifficulty.beginner: 'Başlangıç',
-      RideDifficulty.intermediate: 'Orta',
-      RideDifficulty.advanced: 'İleri',
-      RideDifficulty.expert: 'Uzman',
+    final l10n = AppLocalizations.of(context)!;
+    final labels = {
+      RideDifficulty.beginner: l10n.beginner,
+      RideDifficulty.intermediate: l10n.intermediate,
+      RideDifficulty.advanced: l10n.advanced,
+      RideDifficulty.expert: l10n.expert,
     };
     return PopupMenuButton<RideDifficulty?>(
       onSelected: (v) => context.read<DiscoverRidesBloc>().add(
         FiltersChanged(difficulty: v, ridingStyle: state.ridingStyle),
       ),
       itemBuilder: (_) => [
-        const PopupMenuItem(value: null, child: Text('Tüm zorluklar')),
+        PopupMenuItem(value: null, child: Text(l10n.allDifficulties)),
         ...RideDifficulty.values.map(
           (d) => PopupMenuItem(value: d, child: Text(labels[d]!)),
         ),
       ],
       child: _filterChip(
-        state.difficulty == null ? 'Zorluk' : labels[state.difficulty]!,
+        state.difficulty == null ? l10n.difficulty : labels[state.difficulty]!,
         active: state.difficulty != null,
       ),
     );
   }
 
   Widget _styleFilter(DiscoverRidesState state) {
-    const labels = {
-      RideStyle.sakin: 'Sakin',
-      RideStyle.tour: 'Tur',
-      RideStyle.viraj: 'Viraj',
-      RideStyle.sehir: 'Şehir',
+    final l10n = AppLocalizations.of(context)!;
+    final labels = {
+      RideStyle.sakin: l10n.chill,
+      RideStyle.tour: l10n.tour,
+      RideStyle.viraj: l10n.rideStyleCurves,
+      RideStyle.sehir: l10n.city,
     };
     return PopupMenuButton<RideStyle?>(
       onSelected: (v) => context.read<DiscoverRidesBloc>().add(
         FiltersChanged(difficulty: state.difficulty, ridingStyle: v),
       ),
       itemBuilder: (_) => [
-        const PopupMenuItem(value: null, child: Text('Tüm tarzlar')),
+        PopupMenuItem(value: null, child: Text(l10n.allStyles)),
         ...RideStyle.values.map(
           (s) => PopupMenuItem(value: s, child: Text(labels[s]!)),
         ),
       ],
       child: _filterChip(
-        state.ridingStyle == null ? 'Tarz' : labels[state.ridingStyle]!,
+        state.ridingStyle == null
+            ? l10n.ridingStyle
+            : labels[state.ridingStyle]!,
         active: state.ridingStyle != null,
       ),
     );
@@ -362,7 +369,7 @@ class _DiscoverRidesPageState extends State<DiscoverRidesPage> {
 
         if (state.status == DiscoverRidesStatus.failure && state.rides.isEmpty) {
           return _ErrorView(
-            message: state.error ?? 'Bir hata oluştu.',
+            message: errorTextOr(state.error, AppLocalizations.of(context)!.errorOccurred),
             onRetry: () => context.read<DiscoverRidesBloc>().add(
               const DiscoverRefreshed(),
             ),
@@ -440,7 +447,7 @@ class _EmptyView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Sonuç bulunamadı',
+            AppLocalizations.of(context)!.noResultsFound,
             style: TextStyle(color: colorScheme.onSurfaceVariant),
           ),
         ],
@@ -474,7 +481,7 @@ class _ErrorView extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tekrar dene'),
+              label: Text(AppLocalizations.of(context)!.retry),
             ),
           ],
         ),

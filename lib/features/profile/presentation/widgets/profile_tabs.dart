@@ -8,6 +8,7 @@ import 'package:helmove/features/profile/presentation/widgets/tabs/profile_posts
 import 'package:helmove/features/profile/presentation/widgets/tabs/profile_jots_tab.dart';
 import 'package:helmove/features/profile/presentation/widgets/tabs/profile_reels_tab.dart';
 import 'package:helmove/features/profile/presentation/widgets/tabs/profile_tagged_tab.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class ProfileTabBarSliver extends StatelessWidget {
   const ProfileTabBarSliver({super.key});
@@ -34,14 +35,21 @@ class _ProfileTabBarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final tabs = <Tab>[
-      const Tab(text: "About", icon: Icon(Icons.info_outline_rounded)),
-      const Tab(text: "Jots", icon: Icon(Icons.edit_note_rounded)),
-      const Tab(text: "Posts", icon: Icon(Icons.grid_view_rounded)),
+      Tab(text: l10n.about, icon: const Icon(Icons.info_outline_rounded)),
+      Tab(text: l10n.jotsTab, icon: const Icon(Icons.edit_note_rounded)),
+      Tab(text: l10n.postsTab, icon: const Icon(Icons.grid_view_rounded)),
       if (AppFeatureFlags.showReelsTab)
-        const Tab(text: "Reels", icon: Icon(Icons.video_collection_outlined)),
+        Tab(
+          text: l10n.reelsTab,
+          icon: const Icon(Icons.video_collection_outlined),
+        ),
       if (AppFeatureFlags.showTaggedTab)
-        const Tab(text: "Tagged", icon: Icon(Icons.assignment_ind_outlined)),
+        Tab(
+          text: l10n.taggedTab,
+          icon: const Icon(Icons.assignment_ind_outlined),
+        ),
     ];
 
     return Container(

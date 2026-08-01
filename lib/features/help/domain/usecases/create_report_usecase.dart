@@ -3,6 +3,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../entities/report_entity.dart';
 import '../repositories/help_repository.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class CreateReportUseCase implements UseCase<ReportEntity, ReportEntity> {
   final HelpRepository repository;
@@ -15,7 +16,7 @@ class CreateReportUseCase implements UseCase<ReportEntity, ReportEntity> {
       final result = await repository.createReport(params);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

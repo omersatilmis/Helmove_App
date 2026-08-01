@@ -13,6 +13,10 @@ import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_d
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_event.dart';
 import 'package:helmove/features/group_ride/presentation/bloc/ride_detail/ride_detail_state.dart';
 import 'package:helmove/features/group_ride/presentation/models/group_ride_args.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
+import 'package:helmove/features/group_ride/presentation/ride_detail_feedback_l10n.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 /// [Tur Detayı] Grup dışındaki kullanıcıların gördüğü tur detay ekranı.
 ///
@@ -34,13 +38,15 @@ class GroupRideDetailPage extends StatelessWidget {
         backgroundColor: Colors.transparent,
         body: BlocConsumer<RideDetailBloc, RideDetailState>(
           listenWhen: (p, c) =>
-              c.feedbackMessage != null && p.feedbackSeq != c.feedbackSeq,
+              c.hasFeedback && p.feedbackSeq != c.feedbackSeq,
           listener: (context, state) {
+            final text = state.feedbackText(AppLocalizations.of(context)!);
+            if (text == null) return;
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
-                  content: Text(state.feedbackMessage!),
+                  content: Text(text),
                   backgroundColor: state.feedbackIsError
                       ? colorScheme.error
                       : colorScheme.primary,
@@ -51,7 +57,8 @@ class GroupRideDetailPage extends StatelessWidget {
             // Tam ekran hata (detay hiç yüklenemedi).
             if (state.status == RideDetailStatus.failure && state.ride == null) {
               return _ErrorView(
-                message: state.error ?? 'Tur detayı yüklenemedi.',
+                message:
+                    errorTextOr(state.error, AppLocalizations.of(context)!.rideDetailLoadFailed),
                 onRetry: () => context.read<RideDetailBloc>().add(
                   RideDetailRequested(rideId),
                 ),
@@ -78,12 +85,14 @@ class GroupRideDetailPage extends StatelessWidget {
                         summary?.coverImageUrl,
                     actions: [
                       IconButton(
-                        tooltip: 'Feed\'de Paylaş',
+                        tooltip: AppLocalizations.of(context)!.shareOnFeed,
                         icon: const Icon(Icons.ios_share_rounded),
                         onPressed: () => _shareToFeed(
                           context,
                           rideTitle:
-                              ride?.title ?? summary?.title ?? 'Grup Sürüşü',
+                              ride?.title ??
+                              summary?.title ??
+                              AppLocalizations.of(context)!.groupRide,
                         ),
                       ),
                     ],
@@ -125,7 +134,9 @@ class GroupRideDetailPage extends StatelessWidget {
     );
     if (shared == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tur feed\'de paylaşıldı!')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.rideSharedOnFeed),
+        ),
       );
     }
   }
@@ -300,14 +311,21 @@ class _FullScreenRouteMap extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.pinch_rounded, color: Colors.white60, size: 14),
-                      SizedBox(width: 6),
+                      const Icon(
+                        Icons.pinch_rounded,
+                        color: Colors.white60,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 6),
                       Text(
-                        'Yakınlaştırmak için sıkıştır',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                        AppLocalizations.of(context)!.pinchToZoom,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -333,6 +351,7 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final ride = state.ride!;
     final occupancy =
         '${state.approvedOrCount(summary)}/${ride.maxParticipants}';
@@ -362,50 +381,53 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 16),
           _InfoTile(
             icon: Icons.place_outlined,
-            label: 'Başlangıç',
+            label: l10n.routeStart,
             value: ride.startLocation,
           ),
           if (ride.endLocation.isNotEmpty)
             _InfoTile(
               icon: Icons.flag_outlined,
-              label: 'Varış',
+              label: l10n.routeEnd,
               value: ride.endLocation,
             ),
           _InfoTile(
             icon: Icons.event_outlined,
-            label: 'Tarih',
-            value: _formatFullDate(ride.startDateTime),
+            label: l10n.dateLabel,
+            value: _formatFullDate(context, ride.startDateTime),
           ),
           _InfoTile(
             icon: Icons.motorcycle_outlined,
-            label: 'Tarz',
-            value: _styleLabel(ride.ridingStyle),
+            label: l10n.styleLabel,
+            value: _styleLabel(ride.ridingStyle, l10n),
           ),
           _InfoTile(
             icon: Icons.group_outlined,
-            label: 'Katılımcı',
+            label: l10n.participantLabel,
             value: occupancy,
           ),
           if (ride.estimatedDistanceKm != null)
             _InfoTile(
               icon: Icons.straighten_outlined,
-              label: 'Tahmini mesafe',
+              label: l10n.estimatedDistance,
               value: '${ride.estimatedDistanceKm!.toStringAsFixed(0)} km',
             ),
           if (ride.estimatedDurationMinutes != null)
             _InfoTile(
               icon: Icons.schedule_outlined,
-              label: 'Tahmini süre',
-              value: _durationLabel(ride.estimatedDurationMinutes!),
+              label: l10n.estimatedDuration,
+              value: _durationLabel(ride.estimatedDurationMinutes!, l10n),
             ),
           if ((ride.description ?? '').trim().isNotEmpty) ...[
             const SizedBox(height: 16),
-            _Section(title: 'Açıklama', child: Text(ride.description!.trim())),
+            _Section(
+              title: l10n.description,
+              child: Text(ride.description!.trim()),
+            ),
           ],
           if ((ride.requirements ?? '').trim().isNotEmpty) ...[
             const SizedBox(height: 16),
             _Section(
-              title: 'Gereksinimler',
+              title: l10n.requirementsLabel,
               child: Text(ride.requirements!.trim()),
             ),
           ],
@@ -449,7 +471,9 @@ class _OrganizerRow extends StatelessWidget {
     // organizatör adı/avatarı görünür.
     final ride = state.ride;
     final name =
-        ride?.organizerName ?? summary?.organizerName ?? 'Organizatör';
+        ride?.organizerName ??
+        summary?.organizerName ??
+        AppLocalizations.of(context)!.organizer;
     final avatar = ride?.organizerAvatarUrl ?? summary?.organizerAvatarUrl;
     final hasAvatar = avatar != null && avatar.isNotEmpty;
     return Row(
@@ -477,7 +501,7 @@ class _OrganizerRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Organizatör',
+                AppLocalizations.of(context)!.organizer,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -578,7 +602,7 @@ class _ParticipantsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Section(
-      title: 'Katılımcılar (${participants.length})',
+      title: AppLocalizations.of(context)!.participantsWithCount(participants.length),
       child: Column(
         children: participants
             .map(
@@ -650,7 +674,7 @@ class _PendingRequestsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return _Section(
-      title: 'Bekleyen istekler (${participants.length})',
+      title: AppLocalizations.of(context)!.pendingRequestsWithCount(participants.length),
       child: Column(
         children: participants.map((p) {
           final name = _participantName(p);
@@ -689,7 +713,7 @@ class _PendingRequestsSection extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Onayla',
+                  tooltip: AppLocalizations.of(context)!.approveAction,
                   onPressed: actionInProgress
                       ? null
                       : () => context.read<RideDetailBloc>().add(
@@ -701,7 +725,7 @@ class _PendingRequestsSection extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Reddet',
+                  tooltip: AppLocalizations.of(context)!.reject,
                   onPressed: actionInProgress
                       ? null
                       : () => context.read<RideDetailBloc>().add(
@@ -747,11 +771,12 @@ class _ActionBar extends StatelessWidget {
     ColorScheme colorScheme,
     bool busy,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     if (state.isOrganizer) {
       return FilledButton.icon(
         onPressed: () => _openManage(context),
         icon: const Icon(Icons.settings_rounded),
-        label: const Text('Turu Yönet'),
+        label: Text(l10n.manageRide),
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(50),
         ),
@@ -765,7 +790,7 @@ class _ActionBar extends StatelessWidget {
             child: _statusPill(
               colorScheme,
               icon: Icons.check_circle_rounded,
-              text: 'Katıldın',
+              text: l10n.joinedStatus,
               color: Colors.green,
             ),
           ),
@@ -777,7 +802,7 @@ class _ActionBar extends StatelessWidget {
               foregroundColor: colorScheme.error,
               side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
             ),
-            child: const Text('Ayrıl'),
+            child: Text(l10n.leaveAction),
           ),
         ],
       );
@@ -790,7 +815,7 @@ class _ActionBar extends StatelessWidget {
             child: _statusPill(
               colorScheme,
               icon: Icons.hourglass_top_rounded,
-              text: 'Onay bekleniyor',
+              text: l10n.awaitingApproval,
               color: colorScheme.tertiary,
             ),
           ),
@@ -804,7 +829,7 @@ class _ActionBar extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 50),
             ),
-            child: const Text('İsteği geri çek'),
+            child: Text(l10n.withdrawRequest),
           ),
         ],
       );
@@ -814,7 +839,7 @@ class _ActionBar extends StatelessWidget {
       return _statusPill(
         colorScheme,
         icon: Icons.block_rounded,
-        text: 'Katılma isteğin reddedildi',
+        text: l10n.joinRequestRejected,
         color: colorScheme.error,
         fullWidth: true,
       );
@@ -828,7 +853,7 @@ class _ActionBar extends StatelessWidget {
       return _statusPill(
         colorScheme,
         icon: Icons.group_off_rounded,
-        text: 'Kontenjan dolu',
+        text: l10n.rideFull,
         color: colorScheme.outline,
         fullWidth: true,
       );
@@ -846,7 +871,7 @@ class _ActionBar extends StatelessWidget {
             )
           : Icon(rejoining ? Icons.refresh_rounded : Icons.add_rounded),
       label: Text(
-        busy ? 'Gönderiliyor...' : (rejoining ? 'Tekrar katıl' : 'Katıl'),
+        busy ? l10n.sending : (rejoining ? l10n.rejoin : l10n.join),
       ),
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(50),
@@ -907,16 +932,16 @@ class _ActionBar extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Turdan ayrıl'),
-        content: const Text('Bu turdan ayrılmak istediğine emin misin?'),
+        title: Text(AppLocalizations.of(ctx)!.leaveRideTitle),
+        content: Text(AppLocalizations.of(ctx)!.leaveRideConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(AppLocalizations.of(ctx)!.giveUp),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Ayrıl'),
+            child: Text(AppLocalizations.of(ctx)!.leaveAction),
           ),
         ],
       ),
@@ -979,21 +1004,22 @@ class _JoinMessageDialogState extends State<_JoinMessageDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: const Text('Tura katıl'),
+      title: Text(l10n.joinRideTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('İstersen organizatöre kısa bir mesaj bırakabilirsin.'),
+          Text(l10n.joinRideMessagePrompt),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
             maxLines: 2,
             maxLength: 200,
-            decoration: const InputDecoration(
-              hintText: 'Mesaj (opsiyonel)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: l10n.messageOptional,
+              border: const OutlineInputBorder(),
             ),
           ),
         ],
@@ -1001,11 +1027,11 @@ class _JoinMessageDialogState extends State<_JoinMessageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Vazgeç'),
+          child: Text(l10n.giveUp),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Katıl'),
+          child: Text(l10n.join),
         ),
       ],
     );
@@ -1023,11 +1049,12 @@ class _DifficultyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = difficulty ?? '';
+    final l10n = AppLocalizations.of(context)!;
     final ({String label, Color color}) v = switch (d) {
-      'Beginner' => (label: 'Başlangıç', color: Colors.green),
-      'Intermediate' => (label: 'Orta', color: Colors.orange),
-      'Advanced' => (label: 'İleri', color: Colors.deepOrange),
-      'Expert' => (label: 'Uzman', color: Colors.red),
+      'Beginner' => (label: l10n.beginner, color: Colors.green),
+      'Intermediate' => (label: l10n.intermediate, color: Colors.orange),
+      'Advanced' => (label: l10n.advanced, color: Colors.deepOrange),
+      'Expert' => (label: l10n.expert, color: Colors.red),
       _ => (label: d.isEmpty ? '—' : d, color: Theme.of(context).colorScheme.outline),
     };
     return Container(
@@ -1079,7 +1106,7 @@ class _ErrorView extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Tekrar dene'),
+                label: Text(AppLocalizations.of(context)!.retry),
               ),
             ],
           ),
@@ -1103,29 +1130,24 @@ String _initials(String? name) {
       .toUpperCase();
 }
 
-const _months = [
-  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
-  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
-];
+/// Ay adları elle listelenmez — intl aktif dilin adlarını verir.
+String _formatFullDate(BuildContext context, DateTime d) => DateFormat(
+  'd MMMM yyyy · HH:mm',
+  Localizations.localeOf(context).languageCode,
+).format(d.toLocal());
 
-String _formatFullDate(DateTime d) {
-  final local = d.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${local.day} ${_months[local.month - 1]} ${local.year} · '
-      '${two(local.hour)}:${two(local.minute)}';
-}
-
-String _durationLabel(int minutes) {
-  if (minutes < 60) return '$minutes dk';
+String _durationLabel(int minutes, AppLocalizations l10n) {
+  if (minutes < 60) return l10n.durationMinutes(minutes);
   final h = minutes ~/ 60;
   final m = minutes % 60;
-  return m == 0 ? '$h sa' : '$h sa $m dk';
+  return m == 0 ? l10n.durationHours(h) : l10n.durationHoursMinutes(h, m);
 }
 
-String _styleLabel(String? raw) => switch (raw) {
-  'Sakin' => 'Sakin',
-  'Tour' => 'Tur',
-  'Viraj' => 'Viraj',
-  'Sehir' => 'Şehir',
+/// Backend'in gönderdiği ham tarz değeri → ekran etiketi.
+String _styleLabel(String? raw, AppLocalizations l10n) => switch (raw) {
+  'Sakin' => l10n.chill,
+  'Tour' => l10n.tour,
+  'Viraj' => l10n.rideStyleCurves,
+  'Sehir' => l10n.city,
   _ => raw ?? '—',
 };

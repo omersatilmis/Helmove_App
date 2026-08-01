@@ -7,6 +7,7 @@ import 'package:helmove/features/group_ride/presentation/bloc/group_ride_state.d
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_bloc.dart';
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_event.dart';
 import 'package:helmove/features/voice_session/presentation/bloc/voice_session_state.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class RideStabilityHandler
     extends StabilityHandler<GroupRideBloc, GroupRideState> {
@@ -16,19 +17,20 @@ class RideStabilityHandler
 
   @override
   void handleState(BuildContext context, GroupRideState state) {
+    final l10n = AppLocalizations.of(context)!;
     // 1. Kicked
     if (state is GroupRideKicked) {
       _leaveVoiceIfNeeded();
-      _handleExit(context, state.message, isError: true);
+      _handleExit(
+        context,
+        state.message ?? l10n.kickedFromGroup,
+        isError: true,
+      );
     }
     // 2. Deleted
     else if (state is GroupRideDeleted) {
       _leaveVoiceIfNeeded();
-      _handleExit(
-        context,
-        "Grup kurucu tarafında sonlandırıldı.",
-        isError: true,
-      );
+      _handleExit(context, l10n.groupTerminatedByOwner, isError: true);
     }
     // 3. Admin Changed (Notification Only)
     else if (state is GroupRideAdminChanged) {
@@ -38,10 +40,10 @@ class RideStabilityHandler
     else if (state is GroupRideFailure) {
       if (state.message.contains("404") ||
           state.message.contains("Bulunamadı")) {
-        _handleExit(context, "Grup artık mevcut değil.", isError: true);
+        _handleExit(context, l10n.groupNoLongerExists, isError: true);
       } else if (state.message.contains("403") ||
           state.message.contains("Yetki")) {
-        _handleExit(context, "Erişim reddedildi.", isError: true);
+        _handleExit(context, l10n.accessDenied, isError: true);
       }
     }
     // 5. Terminated

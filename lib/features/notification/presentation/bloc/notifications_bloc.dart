@@ -87,7 +87,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       result.fold(
         (failure) => emit(state.copyWith(
           status: NotificationsStatus.failure,
-          errorMessage: 'Bildirimler yüklenemedi',
+          feedback: NotificationsFeedback.loadFailed,
         )),
         (groups) {
           final merged = event.page == 1
@@ -106,7 +106,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       debugPrint('❌ NotificationsBloc._onGetGroupedNotifications: $e');
       emit(state.copyWith(
         status: NotificationsStatus.failure,
-        errorMessage: 'Beklenmeyen hata: $e',
+        feedback: NotificationsFeedback.unexpected,
       ));
     } finally {
       _inFlightPages.remove(event.page);
@@ -181,7 +181,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
             emit(state.copyWith(
               groups: previous,
               unreadCount: state.unreadCount,
-              errorMessage: 'Bildirim silinemedi',
+              feedback: NotificationsFeedback.deleteFailed,
             ));
           }
         },

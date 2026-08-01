@@ -699,7 +699,7 @@ class ProfileInfoWrapperWidget extends StatelessWidget {
                 onSendRequest: () {
                   if (otherUserId != null) {
                     context.read<FriendshipActionBloc>().add(
-                      SendFriendRequestEvent(targetUserId: otherUserId!, message: "Merhaba!"),
+                      SendFriendRequestEvent(targetUserId: otherUserId!, message: AppLocalizations.of(context)!.greetingHello),
                     );
                   }
                 },

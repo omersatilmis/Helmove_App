@@ -198,7 +198,8 @@ class DiscoverBloc extends Bloc<DiscoverEvent, DiscoverState> {
     Emitter<DiscoverState> emit,
   ) async {
     if (event.query.length < 3) {
-      emit(const DiscoverFailure("Lütfen en az 3 karakter giriniz."));
+      // Metin UI'da (l10n.enter_min_characters) üretilir; bloc'un dili yok.
+      emit(const DiscoverMinQueryLength(3));
       return;
     }
 

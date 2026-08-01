@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../providers/map_bloc.dart';
 import '../providers/map_event.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class RoutePoiPanel extends StatelessWidget {
   final double? bottomBarHeight;
@@ -50,7 +51,7 @@ class RoutePoiPanel extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Yol Üstü Noktalar',
+                        AppLocalizations.of(context)!.onRoutePoisTitle,
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),

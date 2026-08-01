@@ -1,21 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:helmove/core/constants/subscription_products.dart';
 import 'package:helmove/core/di/injection_container.dart';
+import 'package:helmove/core/enums/user_tier.dart';
+import 'package:helmove/core/services/subscription_service.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
-import 'package:helmove/features/plan/presentation/widgets/plan_model.dart';
-import 'package:helmove/features/plan/presentation/widgets/premium_plan_card.dart';
-import 'package:helmove/features/plan/presentation/widgets/plan_tab_selector.dart';
+import 'package:helmove/core/theme/tier_palette.dart';
+import 'package:helmove/core/utils/tier_benefits.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
-import 'package:helmove/core/services/subscription_service.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
-import 'package:helmove/core/enums/user_tier.dart';
 import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
 import 'package:helmove/features/plan/domain/entities/subscription_plan_entity.dart';
+import 'package:helmove/features/plan/presentation/widgets/plan_detail_card.dart';
+import 'package:helmove/features/plan/presentation/widgets/plan_model.dart';
 import 'package:helmove/l10n/app_localizations.dart';
-import 'dart:io';
+import 'package:purchases_flutter/purchases_flutter.dart';
+
 import '../bloc/subscription_bloc.dart';
 import '../bloc/subscription_event.dart';
 import '../bloc/subscription_state.dart';
@@ -35,6 +38,11 @@ class PlanPage extends StatelessWidget {
   }
 }
 
+/// Plan seçimi: üstte tier (Plus/Pro), altında süre (Aylık/6 Ay/Yıllık),
+/// altında da seçilen kombinasyonun tek kartı.
+///
+/// Önceki sürüm yedi planı yatay carousel'de gösteriyor, kullanıcı iki tier'ı
+/// karşılaştırmak için sayfalar arasında geziniyordu.
 class _PlanView extends StatefulWidget {
   const _PlanView();
 
@@ -43,57 +51,30 @@ class _PlanView extends StatefulWidget {
 }
 
 class _PlanViewState extends State<_PlanView> {
-  late final PageController _pageController;
-  int _currentIndex = 0;
+  /// Plus tek ücretli seviyedir — Pro kaldırıldı, tier seçimi yok.
+  static const UserTier _tier = UserTier.plus;
 
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(
-      viewportFraction: 0.85,
-      initialPage: _currentIndex,
-    );
-  }
+  /// Varsayılan yıllık: en iyi birim fiyat önde dursun.
+  PlanPeriod _selectedPeriod = PlanPeriod.yearly;
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
+  // ── Offerings → ürün eşlemesi ─────────────────────────────────────────────
 
-  void _onTabSelected(int index) {
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeInOut,
-    );
-  }
+  Map<String, Package> _packagesById(Offerings? offerings) {
+    if (offerings == null) return const {};
 
-  List<Package> _revenueCatPackages(Offerings? offerings) {
-    if (offerings == null) return const [];
-
-    final packagesByProductId = <String, Package>{};
-    final allOfferings = [
+    final byId = <String, Package>{};
+    for (final offering in [
       if (offerings.current != null) offerings.current!,
       ...offerings.all.values,
-    ];
-
-    for (final offering in allOfferings) {
+    ]) {
       for (final package in offering.availablePackages) {
         final productId = package.storeProduct.identifier;
         if (SubscriptionProducts.isKnownProductId(productId)) {
-          packagesByProductId.putIfAbsent(productId, () => package);
+          byId.putIfAbsent(productId, () => package);
         }
       }
     }
-
-    final packages = packagesByProductId.values.toList()
-      ..sort((a, b) {
-        return SubscriptionProducts.sortIndex(
-          a.storeProduct.identifier,
-        ).compareTo(SubscriptionProducts.sortIndex(b.storeProduct.identifier));
-      });
-    return packages;
+    return byId;
   }
 
   Map<String, SubscriptionPlanEntity> _backendPlansByCode(
@@ -105,88 +86,108 @@ class _PlanViewState extends State<_PlanView> {
     };
   }
 
-  // NOT: Bu listeler yalnızca backend plan özelliği döndürmediğinde kullanılır.
-  // Yalnızca V1.0'da gerçekten çalışan özellikler listelenir (SOS/grup oluşturma/
-  // mikrofon/navigasyon/garaj limiti). Kapalı özellikler (rota paylaşımı, canlı
-  // konum, gelişmiş istatistik) burada YAZILMAZ.
-  List<String> _fallbackFeatures(UserTier tier, AppLocalizations l10n) {
-    return switch (tier) {
-      UserTier.pro => [
-        'Plus\'ın tüm özellikleri',
-        'Uygulama İçi Navigasyon (Adım Adım Yol Tarifi)',
-        'Sınırsız Motosiklet (Garaj)',
-        'Pro Rider Rozeti',
-      ],
-      UserTier.plus => [
-        'Sesli İnterkomda Konuşma (Mikrofon)',
-        'Grup Sürüşü Oluşturma',
-        'SOS Acil Bildirim',
-        '5 Motosiklete Kadar Garaj',
-      ],
-      UserTier.free => [
-        l10n.group_ride_participation,
-        l10n.map_access,
-        'Grubu Dinleme ve Görüntüleme',
-        '1 Motosiklet (Garaj)',
-      ],
-    };
-  }
-
-  String _periodLabel(StoreProduct product, String productId) {
-    return switch (product.subscriptionPeriod) {
-      'P1M' => '/ay',
-      'P6M' => '/6 ay',
-      'P1Y' => '/yıl',
-      _ => SubscriptionProducts.periodLabelForProductId(productId),
-    };
-  }
-
-  List<PlanModel> _buildPlanModels(
-    Offerings? offerings,
-    List<SubscriptionPlanEntity> backendPlans,
+  String _periodLabel(
+    StoreProduct product,
+    String productId,
     AppLocalizations l10n,
   ) {
-    final backendByCode = _backendPlansByCode(backendPlans);
-    final paidPlans = _revenueCatPackages(offerings).map((package) {
-      final product = package.storeProduct;
-      final productId = product.identifier;
-      final tier = SubscriptionProducts.tierForProductId(productId);
-      final backendPlan = backendByCode[productId];
-      final backendDescription = backendPlan?.fullDescription.isNotEmpty == true
-          ? backendPlan!.fullDescription
-          : backendPlan?.description ?? '';
-
-      return PlanModel(
-        title: SubscriptionProducts.titleForProductId(productId),
-        price: product.priceString,
-        period: _periodLabel(product, productId),
-        description: backendDescription,
-        productId: productId,
-        tierIndex: tier.tierIndex,
-        badge: backendPlan?.badge,
-        rcPackage: package,
-        features: backendPlan?.features.isNotEmpty == true
-            ? backendPlan!.features
-            : _fallbackFeatures(tier, l10n),
-        gradientColors: tier == UserTier.pro
-            ? const [Color(0xFFf12711), Color(0xFFf5af19)]
-            : const [Color(0xFF2193b0), Color(0xFF6dd5ed)],
-      );
-    }).toList();
-
-    return [
-      PlanModel(
-        title: l10n.free,
-        price: '₺0',
-        period: '/sonsuza dek',
-        productId: 'free',
-        tierIndex: UserTier.free.tierIndex,
-        features: _fallbackFeatures(UserTier.free, l10n),
-        gradientColors: const [Color(0xFF606c88), Color(0xFF3f4c6b)],
-      ),
-      ...paidPlans,
-    ];
+    return switch (product.subscriptionPeriod) {
+      'P1M' => l10n.perMonth,
+      'P6M' => l10n.perSixMonths,
+      'P1Y' => l10n.perYear,
+      _ => SubscriptionProducts.periodLabelForProductId(productId, l10n),
+    };
   }
+
+  List<PlanPeriod> _availablePeriods(UserTier tier, Map<String, Package> byId) {
+    return PlanPeriod.values.where((period) {
+      final productId = SubscriptionProducts.productIdFor(tier, period);
+      return productId != null && byId.containsKey(productId);
+    }).toList();
+  }
+
+  /// Aylık plana kıyasla birim fiyat tasarrufu. Aylık ürün mağazada yoksa
+  /// kıyas noktası olmadığından rozet gösterilmez.
+  int? _savingsPercent(
+    UserTier tier,
+    PlanPeriod period,
+    Map<String, Package> byId,
+  ) {
+    if (period == PlanPeriod.monthly) return null;
+
+    final monthlyId = SubscriptionProducts.productIdFor(
+      tier,
+      PlanPeriod.monthly,
+    );
+    final currentId = SubscriptionProducts.productIdFor(tier, period);
+    final monthly = monthlyId == null ? null : byId[monthlyId];
+    final current = currentId == null ? null : byId[currentId];
+    if (monthly == null || current == null) return null;
+
+    final monthlyPrice = monthly.storeProduct.price;
+    if (monthlyPrice <= 0) return null;
+
+    final equivalent = current.storeProduct.price / period.months;
+    final saving = ((1 - equivalent / monthlyPrice) * 100).round();
+    return saving > 0 ? saving : null;
+  }
+
+  PlanModel? _planFor(
+    UserTier tier,
+    PlanPeriod period,
+    Map<String, Package> byId,
+    Map<String, SubscriptionPlanEntity> backendByCode,
+    AppLocalizations l10n,
+  ) {
+    final productId = SubscriptionProducts.productIdFor(tier, period);
+    if (productId == null) return null;
+    final package = byId[productId];
+    if (package == null) return null;
+
+    final product = package.storeProduct;
+    final backendPlan = backendByCode[productId];
+    final backendDescription = backendPlan?.fullDescription.isNotEmpty == true
+        ? backendPlan!.fullDescription
+        : backendPlan?.description ?? '';
+
+    return PlanModel(
+      title: SubscriptionProducts.titleForProductId(productId, l10n),
+      price: product.priceString,
+      period: _periodLabel(product, productId, l10n),
+      description: backendDescription,
+      productId: productId,
+      tier: tier,
+      badge: backendPlan?.badge,
+      rcPackage: package,
+      savingsPercent: _savingsPercent(tier, period, byId),
+      // Backend özellik listesi döndürüyorsa o kazanır; aksi halde
+      // uygulamanın ortak fayda listesi (tier_benefits.dart) kullanılır.
+      features: backendPlan?.features.isNotEmpty == true
+          ? backendPlan!.features
+          : fallbackFeatureLabels(tier, l10n),
+    );
+  }
+
+  /// Bloc'un taşıdığı geri bildirim kimliğini aktif dildeki metne çevirir.
+  /// Sunucudan gelen ham metinler ([successMessage]/[errorMessage]) olduğu
+  /// gibi aktarılır.
+  String? _subscriptionFeedbackText(
+    SubscriptionState state,
+    AppLocalizations l10n,
+  ) {
+    final detail = state.feedbackDetail ?? '';
+    return switch (state.feedback) {
+      SubscriptionFeedback.restored => l10n.subscriptionRestoredMessage,
+      SubscriptionFeedback.nothingToRestore => l10n.noSubscriptionToRestore,
+      SubscriptionFeedback.restoreError => l10n.restoreError(detail),
+      SubscriptionFeedback.purchaseCompleted => l10n.subscriptionCompleted,
+      SubscriptionFeedback.purchaseError => l10n.purchaseError(detail),
+      SubscriptionFeedback.purchaseSyncFailed => l10n.purchaseSyncFailed(detail),
+      null => state.successMessage ?? state.errorMessage,
+    };
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +195,6 @@ class _PlanViewState extends State<_PlanView> {
     final l10n = AppLocalizations.of(context)!;
     final size = MediaQuery.sizeOf(context);
     final scale = (size.width / 375).clamp(0.9, 1.1);
-    final sectionSpacing = (size.height * 0.03).clamp(16.0, 30.0);
     final horizontalPadding = (size.width * 0.05).clamp(16.0, 24.0);
 
     return Scaffold(
@@ -224,7 +224,6 @@ class _PlanViewState extends State<_PlanView> {
           SafeArea(
             child: Column(
               children: [
-                // AppBar alanı
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                   child: Row(
@@ -250,41 +249,35 @@ class _PlanViewState extends State<_PlanView> {
                     ],
                   ),
                 ),
-                SizedBox(height: sectionSpacing),
+                const SizedBox(height: 16),
                 Expanded(
                   child: BlocConsumer<SubscriptionBloc, SubscriptionState>(
                     listenWhen: (previous, current) {
                       return previous.purchaseStatus !=
                               current.purchaseStatus ||
+                          previous.feedback != current.feedback ||
                           previous.successMessage != current.successMessage ||
                           previous.errorMessage != current.errorMessage;
                     },
                     listener: (context, state) {
-                      if (state.purchaseStatus == PurchaseStatus.success &&
-                          state.successMessage != null) {
+                      final feedback = _subscriptionFeedbackText(state, l10n);
+                      if (state.purchaseStatus == PurchaseStatus.success) {
+                        if (feedback == null) return;
                         context.read<AuthProvider>().refreshCurrentUser();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(state.successMessage!)),
-                        );
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(feedback)));
                       } else if (state.purchaseStatus ==
                           PurchaseStatus.failure) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                              state.errorMessage ?? 'İşlem başarısız',
-                            ),
+                            content: Text(feedback ?? l10n.operationFailed),
                             backgroundColor: Colors.red,
                           ),
                         );
                       }
                     },
                     builder: (context, state) {
-                      final plans = _buildPlanModels(
-                        state.offerings,
-                        state.plans,
-                        l10n,
-                      );
-
                       final authTier =
                           context.watch<AuthProvider>().currentUser?.tier ??
                           UserTier.free;
@@ -300,91 +293,255 @@ class _PlanViewState extends State<_PlanView> {
                         return _AlreadySubscribedView(tier: activeTier);
                       }
 
-                      final safeIndex = plans.isEmpty
-                          ? 0
-                          : _currentIndex.clamp(0, plans.length - 1).toInt();
-
-                      return Column(
-                        children: [
-                          PlanTabSelector(
-                            plans: plans,
-                            currentIndex: safeIndex,
-                            onTabSelected: _onTabSelected,
-                          ),
-                          SizedBox(height: sectionSpacing),
-                          Expanded(
-                            child: PageView.builder(
-                              controller: _pageController,
-                              itemCount: plans.length,
-                              onPageChanged: (index) =>
-                                  setState(() => _currentIndex = index),
-                              itemBuilder: (context, index) {
-                                final plan = plans[index];
-                                final isSelected = safeIndex == index;
-                                final isActive = plan.tierIndex == 0
-                                    ? activeTier.tierIndex == 0
-                                    : activeTier.tierIndex >= plan.tierIndex;
-
-                                return AnimatedScale(
-                                  scale: isSelected ? 1.0 : 0.9,
-                                  duration: const Duration(milliseconds: 300),
-                                  child: PremiumPlanCard(
-                                    plan: plan,
-                                    isSelected: isSelected,
-                                    isActive: isActive,
-                                    onBuyTap: () async {
-                                      if (plan.productId == 'free') return;
-                                      if (state.purchaseStatus ==
-                                          PurchaseStatus.loading) {
-                                        return;
-                                      }
-
-                                      if (activeTier.tierIndex >=
-                                          plan.tierIndex) {
-                                        await sl<SubscriptionService>()
-                                            .presentCustomerCenter();
-                                        return;
-                                      }
-
-                                      final package = plan.rcPackage;
-                                      if (package == null) return;
-                                      context.read<SubscriptionBloc>().add(
-                                        PurchasePackageEvent(package),
-                                      );
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          if (Platform.isIOS || Platform.isAndroid)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 20),
-                              child: TextButton(
-                                onPressed: () {
-                                  context.read<SubscriptionBloc>().add(
-                                    const RestorePurchasesEvent(),
-                                  );
-                                },
-                                child: Text(
-                                  l10n.restore_purchases,
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.6),
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                      return _buildSelection(
+                        context,
+                        state,
+                        activeTier,
+                        horizontalPadding,
                       );
                     },
                   ),
                 ),
-                const SizedBox(height: 20),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelection(
+    BuildContext context,
+    SubscriptionState state,
+    UserTier activeTier,
+    double horizontalPadding,
+  ) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final byId = _packagesById(state.offerings);
+
+    if (byId.isEmpty) {
+      return state.status == SubscriptionStatus.loading
+          ? const Center(child: CircularProgressIndicator())
+          : _LoadError(
+              onRetry: () => context.read<SubscriptionBloc>().add(
+                const LoadOfferingsEvent(),
+              ),
+            );
+    }
+
+    final periods = _availablePeriods(_tier, byId);
+    // Seçili süre bu tier'da satılmıyorsa mevcut ilk süreye düşülür.
+    final effectivePeriod = periods.contains(_selectedPeriod)
+        ? _selectedPeriod
+        : (periods.isEmpty ? _selectedPeriod : periods.first);
+
+    final plan = _planFor(
+      _tier,
+      effectivePeriod,
+      byId,
+      _backendPlansByCode(state.plans),
+      l10n,
+    );
+    final palette = TierPalette.of(_tier);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+      child: Column(
+        children: [
+          if (activeTier == UserTier.free)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                l10n.planCurrentFree,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          // Tier seçici kaldırıldı: Plus tek ücretli seviye.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: palette.linearGradient(),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '✦  HELMOVE ${palette.label.toUpperCase()}  ✦',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Segmented<PlanPeriod>(
+            values: PlanPeriod.values,
+            selected: effectivePeriod,
+            palette: palette,
+            labelOf: (period) => period.label(l10n),
+            isEnabled: periods.contains,
+            onChanged: (period) => setState(() => _selectedPeriod = period),
+          ),
+          const SizedBox(height: 20),
+          Expanded(
+            child: plan == null
+                ? Center(
+                    child: Text(
+                      l10n.planLoadError,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : PlanDetailCard(
+                    plan: plan,
+                    isActive: activeTier.tierIndex >= plan.tierIndex,
+                    isPurchasing:
+                        state.purchaseStatus == PurchaseStatus.loading,
+                    onBuyTap: () {
+                      if (state.purchaseStatus == PurchaseStatus.loading) {
+                        return;
+                      }
+                      if (activeTier.tierIndex >= plan.tierIndex) {
+                        sl<SubscriptionService>().presentCustomerCenter();
+                        return;
+                      }
+                      final package = plan.rcPackage;
+                      if (package == null) return;
+                      context.read<SubscriptionBloc>().add(
+                        PurchasePackageEvent(package),
+                      );
+                    },
+                  ),
+          ),
+          if (Platform.isIOS || Platform.isAndroid)
+            TextButton(
+              onPressed: () => context.read<SubscriptionBloc>().add(
+                const RestorePurchasesEvent(),
+              ),
+              child: Text(
+                l10n.restore_purchases,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tier ve süre seçicilerinin ortak segment kontrolü.
+class _Segmented<T> extends StatelessWidget {
+  final List<T> values;
+  final T selected;
+  final String Function(T) labelOf;
+  final ValueChanged<T> onChanged;
+  final TierPalette palette;
+
+  /// Mağazada karşılığı olmayan segmentler pasifleştirilir.
+  final bool Function(T)? isEnabled;
+
+  /// Segment başına farklı degrade gerektiğinde (tier seçici) kullanılır.
+  final TierPalette Function(T)? gradientOf;
+
+  const _Segmented({
+    required this.values,
+    required this.selected,
+    required this.labelOf,
+    required this.onChanged,
+    required this.palette,
+    this.isEnabled,
+    this.gradientOf,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: values.map((value) {
+          final isSelected = value == selected;
+          final enabled = isEnabled?.call(value) ?? true;
+          final itemPalette = gradientOf?.call(value) ?? palette;
+
+          return Expanded(
+            child: GestureDetector(
+              onTap: enabled ? () => onChanged(value) : null,
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: isSelected ? itemPalette.linearGradient() : null,
+                ),
+                child: Text(
+                  labelOf(value),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.medium.copyWith(
+                    fontSize: 14,
+                    letterSpacing: 0.4,
+                    color: isSelected
+                        ? Colors.white
+                        : theme.colorScheme.onSurface.withValues(
+                            alpha: enabled ? 0.7 : 0.3,
+                          ),
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _LoadError({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud_off_rounded,
+            size: 40,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.planLoadError,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
         ],
       ),
     );
@@ -401,7 +558,8 @@ class _AlreadySubscribedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final planName = tier == UserTier.pro ? 'Pro' : 'Plus';
+    final palette = TierPalette.of(tier);
+    final accent = palette.textAccent(context);
 
     return Center(
       child: Padding(
@@ -414,17 +572,24 @@ class _AlreadySubscribedView extends StatelessWidget {
               height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.12),
+                gradient: palette.linearGradient(),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.gradientStart.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    spreadRadius: 2,
+                  ),
+                ],
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.workspace_premium_rounded,
-                size: 48,
-                color: AppColors.primary,
+                size: 44,
+                color: Colors.white,
               ),
             ),
             const SizedBox(height: 24),
             Text(
-              'Zaten $planName üyeliğin var',
+              l10n.alreadySubscribedTo(palette.label),
               textAlign: TextAlign.center,
               style: AppTextStyles.h3.copyWith(
                 color: theme.colorScheme.onSurface,
@@ -432,8 +597,7 @@ class _AlreadySubscribedView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '$planName planının tüm ayrıcalıklarından yararlanıyorsun. '
-              'Aboneliğini buradan yönetebilirsin.',
+              l10n.alreadySubscribedMessage(palette.label),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
@@ -446,7 +610,7 @@ class _AlreadySubscribedView extends StatelessWidget {
                 onPressed: () =>
                     sl<SubscriptionService>().presentCustomerCenter(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: accent,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -454,7 +618,7 @@ class _AlreadySubscribedView extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  'Aboneliği Yönet',
+                  l10n.manageSubscription,
                   style: AppTextStyles.button.copyWith(color: Colors.white),
                 ),
               ),

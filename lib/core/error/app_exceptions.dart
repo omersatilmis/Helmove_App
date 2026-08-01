@@ -1,48 +1,72 @@
 // Typed Application Exceptions
+//
+// [message] yalnızca SUNUCUDAN gelen açıklamayı taşır; boş olabilir.
+// Kullanıcıya gösterilecek metin, [code] üzerinden UI'da (AppErrorCodeL10n)
+// üretilir — data katmanının BuildContext'i yoktur, dile karar veremez.
 
-/// Ağ bağlantısı hatası
-class NetworkException implements Exception {
+import 'package:helmove/core/error/app_error_code.dart';
+
+/// Tüm uygulama hatalarının ortak yüzü: sınıflandırılmış [code] + opsiyonel
+/// sunucu metni.
+abstract class AppException implements Exception {
+  /// Sunucudan gelen açıklama. Boşsa UI [code] karşılığını gösterir.
   final String message;
-  NetworkException([this.message = 'İnternet bağlantısı yok']);
+
+  /// Hatanın sınıfı — çeviri bunun üzerinden yapılır.
+  AppErrorCode get code;
+
+  const AppException([this.message = '']);
 
   @override
-  String toString() => message;
+  String toString() => message.isEmpty ? code.name : message;
+}
+
+/// Ağ bağlantısı hatası
+class NetworkException extends AppException {
+  const NetworkException([super.message]);
+
+  @override
+  AppErrorCode get code => AppErrorCode.noConnection;
 }
 
 /// Sunucu hatası (5xx)
-class ServerException implements Exception {
-  final String message;
+class ServerException extends AppException {
   final int? statusCode;
-  ServerException([this.message = 'Sunucu hatası', this.statusCode]);
+  const ServerException([super.message, this.statusCode]);
 
   @override
-  String toString() => message;
+  AppErrorCode get code => AppErrorCode.serverError;
 }
 
 /// Doğrulama hatası (400, 422)
-class ValidationException implements Exception {
-  final String message;
+class ValidationException extends AppException {
   final Map<String, dynamic>? errors;
-  ValidationException([this.message = 'Geçersiz veri', this.errors]);
+  const ValidationException([super.message, this.errors]);
 
   @override
-  String toString() => message;
+  AppErrorCode get code => AppErrorCode.invalidInput;
 }
 
 /// Yetkilendirme hatası (401, 403)
-class AuthException implements Exception {
-  final String message;
-  AuthException([this.message = 'Oturum süresi doldu']);
+class AuthException extends AppException {
+  const AuthException([super.message]);
 
   @override
-  String toString() => message;
+  AppErrorCode get code => AppErrorCode.unauthorized;
 }
 
 /// Kaynak bulunamadı (404)
-class NotFoundException implements Exception {
-  final String message;
-  NotFoundException([this.message = 'İstenen kaynak bulunamadı']);
+class NotFoundException extends AppException {
+  const NotFoundException([super.message]);
 
   @override
-  String toString() => message;
+  AppErrorCode get code => AppErrorCode.notFound;
+}
+
+/// Çakışma (409) — kaynak zaten var.
+class ConflictException extends AppException {
+  const ConflictException([super.message]);
+
+  @override
+  AppErrorCode get code => AppErrorCode.alreadyExists;
 }

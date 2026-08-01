@@ -73,7 +73,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       } else {
         setState(() {
           _errorMessage =
-              profileProvider.errorMessage ?? 'Profil güncellenemedi';
+              profileProvider.errorMessage ?? AppLocalizations.of(context)!.profileUpdateFailed;
         });
       }
     } catch (e) {

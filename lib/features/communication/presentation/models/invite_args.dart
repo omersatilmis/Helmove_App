@@ -26,7 +26,8 @@ class InviteArgs extends BaseNavigationArgs {
   bool get isValid => sessionId > 0 || (isFromCreateGroup && groupData != null);
 
   @override
-  String? get errorMessage => isValid ? null : 'Geçersiz Davet Bilgisi';
+  NavigationArgsError? get error =>
+      isValid ? null : NavigationArgsError.invalidInviteInfo;
 
   static InviteArgs? fromExtra(Object? extra) {
     if (extra is InviteArgs) return extra;

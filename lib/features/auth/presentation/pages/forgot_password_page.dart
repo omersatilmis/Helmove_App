@@ -35,7 +35,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   void _clearErrorIfNeeded() {
     final authProvider = context.read<AuthProvider>();
-    if (_emailController.text.isNotEmpty && authProvider.errorMessage != null) {
+    if (_emailController.text.isNotEmpty && authProvider.hasError) {
       authProvider.clearError();
     }
   }
@@ -89,7 +89,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   child: AuthHeaderWidget(
                     title: l10n.forgotPassword,
                     subtitle:
-                        'E-posta adresinizi girin, 6 haneli doğrulama kodunu gönderelim.',
+                        AppLocalizations.of(context)!.forgotPasswordSubtitle,
                   ),
                 ),
                 Expanded(
@@ -135,7 +135,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                               Consumer<AuthProvider>(
                                 builder: (context, auth, _) {
                                   return AppButton(
-                                    text: 'Kod Gönder',
+                                    text: AppLocalizations.of(context)!.sendCode,
                                     isLoading: auth.isLoading,
                                     size: AppButtonSize.large,
                                     borderRadius: BorderRadius.circular(16),

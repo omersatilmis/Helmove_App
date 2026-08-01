@@ -4,6 +4,7 @@ import 'package:helmove/core/theme/text_styles.dart';
 
 // 🔥 BUTON IMPORT
 import 'package:helmove/core/widgets/app_frosted_button.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class CommunitiesPage extends StatelessWidget {
   const CommunitiesPage({super.key});
@@ -62,7 +63,7 @@ class CommunitiesPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "Topluluklar Sayfası Hazırlanıyor...",
+                      AppLocalizations.of(context)!.communitiesComingSoon,
                       style: AppTextStyles.h3.copyWith(
                         fontSize: 18,
                         color: theme.colorScheme.onSurface,

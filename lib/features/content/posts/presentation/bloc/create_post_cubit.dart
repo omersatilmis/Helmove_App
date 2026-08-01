@@ -52,7 +52,9 @@ class CreatePostCubit extends Cubit<CreatePostState> {
           emit(
             state.copyWith(
               status: CreatePostStatus.failure,
-              errorMessage: failureMessage ?? 'Resim yüklenirken hata oluştu',
+              // failureMessage boşsa metin UI'da (l10n.image_upload_error)
+              // üretilir; cubit'in dili yok.
+              errorMessage: failureMessage,
             ),
           );
           return;

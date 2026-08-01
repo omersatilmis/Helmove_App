@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/gpx_file_service.dart';
 import 'gpx_gate.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 /// GPX dışa aktarmanın dört giriş noktası (geçmiş sürüş kartı/detayı,
 /// planlanan rota, paylaşılan rota) için ortak akış:
@@ -22,6 +23,8 @@ Future<void> exportGpx(
   if (!context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);
+  // await'lerden önce yakalanır; sonrasında context'ten okunamaz.
+  final l10n = AppLocalizations.of(context)!;
   const service = GpxFileService();
 
   showDialog<void>(
@@ -43,13 +46,13 @@ Future<void> exportGpx(
 
   if (error != null) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('Rota verileri alınamadı.')),
+      SnackBar(content: Text(l10n.gpxRouteDataUnavailable)),
     );
     return;
   }
   if (xml == null || xml.isEmpty) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('Bu rotanın dışa aktarılacak verisi yok.')),
+      SnackBar(content: Text(l10n.gpxNothingToExport)),
     );
     return;
   }
@@ -61,7 +64,7 @@ Future<void> exportGpx(
     unawaited(service.cleanupOldExports());
   } catch (e) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('GPX dosyası oluşturulamadı.')),
+      SnackBar(content: Text(l10n.gpxFileCreateFailed)),
     );
   }
 }

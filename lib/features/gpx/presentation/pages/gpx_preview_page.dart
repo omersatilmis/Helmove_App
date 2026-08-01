@@ -11,6 +11,8 @@ import 'package:helmove/features/my_routes/presentation/providers/saved_route_pr
 import '../../domain/entities/gpx_document.dart';
 import '../../domain/gpx_import_policy.dart';
 import '../../domain/gpx_route_mapper.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
 
 /// İçe aktarılan GPX'in kaydedilmeden önce gösterildiği önizleme.
 ///
@@ -50,8 +52,11 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
     final provider = context.read<SavedRouteProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    // await'ten önce yakalanır; sonrasında context'ten okunamaz.
+    final l10n = AppLocalizations.of(context)!;
     final draft = GpxRouteMapper.toSavedRouteDraft(
       widget.document,
+      l10n: l10n,
       overrideName: _routeName,
     );
 
@@ -60,9 +65,9 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: const Text('Rota Rotalarım\'a kaydedildi.'),
+          content: Text(l10n.gpxSavedToMyRoutes),
           action: SnackBarAction(
-            label: 'Aç',
+            label: l10n.openAction,
             onPressed: () => router.push('/my-routes'),
           ),
         ),
@@ -85,6 +90,7 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
   void _openOnMap() {
     mapRoutePreloadNotifier.value = GpxRouteMapper.toPlannerArgs(
       widget.document,
+      l10n: AppLocalizations.of(context)!,
       overrideName: _routeName,
     );
     context.go('/map');
@@ -93,13 +99,14 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: const Text('GPX Önizleme'),
+          title: Text(l10n.gpxPreviewTitle),
         ),
         body: Column(
           children: [
@@ -123,9 +130,9 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
                       controller: _nameController,
                       textCapitalization: TextCapitalization.sentences,
                       maxLength: 120,
-                      decoration: const InputDecoration(
-                        labelText: 'Rota adı',
-                        hintText: 'Örn. Şile Sahil Turu',
+                      decoration: InputDecoration(
+                        labelText: l10n.routeNameLabel,
+                        hintText: l10n.gpxRouteNameHint,
                         counterText: '',
                       ),
                     ),
@@ -146,7 +153,7 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
                               )
                             : const Icon(Icons.bookmark_add_outlined),
                         label: Text(
-                          _saving ? 'Kaydediliyor...' : 'Rotalarıma Kaydet',
+                          _saving ? l10n.saving : l10n.saveToMyRoutes,
                         ),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -159,7 +166,7 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
                       child: OutlinedButton.icon(
                         onPressed: _saving ? null : _openOnMap,
                         icon: const Icon(Icons.map_outlined),
-                        label: const Text('Haritada Aç'),
+                        label: Text(l10n.openOnMap),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
@@ -176,6 +183,7 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
   }
 
   Widget _buildSummary(ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     final document = widget.document;
     final distanceKm = GpxRouteMapper.distanceMeters(document) / 1000;
     final pointCount = GpxRouteMapper.fittedPointCount(document);
@@ -192,40 +200,42 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
         ),
         _Chip(
           icon: Icons.timeline_rounded,
-          label: '$pointCount nokta',
+          label: l10n.pointsCount(pointCount),
         ),
-        _Chip(icon: Icons.category_outlined, label: _kindLabel(document.kind)),
+        _Chip(
+          icon: Icons.category_outlined,
+          label: _kindLabel(document.kind, l10n),
+        ),
         if (document.startedAt != null)
           _Chip(
             icon: Icons.event_outlined,
-            label: _formatDate(document.startedAt!.toLocal()),
+            label: _formatDate(context, document.startedAt!.toLocal()),
           ),
         if (document.waypoints.isNotEmpty &&
             document.kind != GpxSourceKind.waypointsOnly)
           _Chip(
             icon: Icons.place_outlined,
-            label: '${document.waypoints.length} durak',
+            label: l10n.stopsCount(document.waypoints.length),
           ),
       ],
     );
   }
 
   List<Widget> _buildNotices(ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     final document = widget.document;
     final fitted = GpxRouteMapper.fittedPointCount(document);
     final notices = <String>[
       if (fitted < document.rawPointCount)
-        '${document.rawPointCount} nokta $fitted noktaya sadeleştirildi — '
-            'güzergâhın şekli korundu.',
+        l10n.gpxSimplifiedNote(document.rawPointCount, fitted),
       if (document.segmentCount > 1)
-        'Dosyada ${document.segmentCount} ayrı bölüm vardı, tek rota olarak '
-            'birleştirildi.',
-      if (document.kind == GpxSourceKind.waypointsOnly)
-        'Bu dosyada çizili bir güzergâh yok; işaret noktaları sırayla '
-            'birleştirildi.',
+        l10n.gpxMergedSegmentsNote(document.segmentCount),
+      if (document.kind == GpxSourceKind.waypointsOnly) l10n.gpxNoTrackNote,
       if (document.waypoints.length > GpxImportPolicy.maxWaypoints)
-        'İlk ${GpxImportPolicy.maxWaypoints} durak alındı '
-            '(${document.waypoints.length} durak vardı).',
+        l10n.gpxWaypointLimitNote(
+          GpxImportPolicy.maxWaypoints,
+          document.waypoints.length,
+        ),
     ];
 
     if (notices.isEmpty) return const [];
@@ -258,19 +268,18 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
     ];
   }
 
-  static String _kindLabel(GpxSourceKind kind) => switch (kind) {
-        GpxSourceKind.track => 'Kaydedilmiş iz',
-        GpxSourceKind.route => 'Planlanan rota',
-        GpxSourceKind.waypointsOnly => 'İşaret noktaları',
+  static String _kindLabel(GpxSourceKind kind, AppLocalizations l10n) =>
+      switch (kind) {
+        GpxSourceKind.track => l10n.gpxSourceTrack,
+        GpxSourceKind.route => l10n.gpxSourceRoute,
+        GpxSourceKind.waypointsOnly => l10n.gpxSourceWaypoints,
       };
 
-  static const _months = [
-    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
-  ];
-
-  static String _formatDate(DateTime d) =>
-      '${d.day} ${_months[d.month - 1]} ${d.year}';
+  /// Ay adları elle listelenmez — intl aktif dilin kısaltmalarını verir.
+  static String _formatDate(BuildContext context, DateTime d) => DateFormat(
+    'd MMM yyyy',
+    Localizations.localeOf(context).languageCode,
+  ).format(d);
 }
 
 class _Chip extends StatelessWidget {

@@ -128,14 +128,14 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
             purchaseStatus: PurchaseStatus.success,
             currentTier: snapshot.tier,
             isPremium: true,
-            successMessage: 'Abonelik başarıyla geri yüklendi! ✅',
+            feedback: SubscriptionFeedback.restored,
           ),
         );
       } else {
         emit(
           state.copyWith(
             purchaseStatus: PurchaseStatus.failure,
-            errorMessage: 'Geri yüklenecek aktif abonelik bulunamadı.',
+            feedback: SubscriptionFeedback.nothingToRestore,
           ),
         );
       }
@@ -143,7 +143,8 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       emit(
         state.copyWith(
           purchaseStatus: PurchaseStatus.failure,
-          errorMessage: 'Geri yükleme hatası: $e',
+          feedback: SubscriptionFeedback.restoreError,
+          feedbackDetail: '$e',
         ),
       );
     }
@@ -165,7 +166,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
           purchaseStatus: PurchaseStatus.success,
           currentTier: snapshot.tier,
           isPremium: snapshot.isPremium,
-          successMessage: 'Abonelik başarıyla tamamlandı',
+          feedback: SubscriptionFeedback.purchaseCompleted,
         ),
       );
     } on PlatformException catch (e) {
@@ -177,14 +178,16 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       emit(
         state.copyWith(
           purchaseStatus: PurchaseStatus.failure,
-          errorMessage: 'Satın alma hatası: ${e.message ?? e.code}',
+          feedback: SubscriptionFeedback.purchaseError,
+          feedbackDetail: e.message ?? e.code,
         ),
       );
     } catch (e) {
       emit(
         state.copyWith(
           purchaseStatus: PurchaseStatus.failure,
-          errorMessage: 'Satın alma eşitlemesi başarısız: $e',
+          feedback: SubscriptionFeedback.purchaseSyncFailed,
+          feedbackDetail: '$e',
         ),
       );
     }
@@ -236,7 +239,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
             purchaseStatus: PurchaseStatus.success,
             currentTier: snapshot.tier,
             isPremium: snapshot.isPremium,
-            successMessage: 'Abonelik başarıyla tamamlandı',
+            feedback: SubscriptionFeedback.purchaseCompleted,
           ),
         );
       },

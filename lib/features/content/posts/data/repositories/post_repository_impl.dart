@@ -7,6 +7,7 @@ import '../../domain/entities/post_entity.dart';
 import '../../domain/repositories/post_repository.dart';
 import '../datasources/post_remote_datasource.dart';
 import '../models/create_post_request.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class PostRepositoryImpl implements PostRepository {
   final PostRemoteDataSource remoteDataSource;
@@ -34,7 +35,7 @@ class PostRepositoryImpl implements PostRepository {
       final result = await remoteDataSource.createPost(request);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -55,7 +56,7 @@ class PostRepositoryImpl implements PostRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -73,7 +74,7 @@ class PostRepositoryImpl implements PostRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -83,7 +84,7 @@ class PostRepositoryImpl implements PostRepository {
       await remoteDataSource.deletePost(id);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -93,7 +94,7 @@ class PostRepositoryImpl implements PostRepository {
       await remoteDataSource.likePost(id);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -103,7 +104,7 @@ class PostRepositoryImpl implements PostRepository {
       await remoteDataSource.unlikePost(id);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }

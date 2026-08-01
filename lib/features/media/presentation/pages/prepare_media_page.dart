@@ -14,6 +14,7 @@ import 'package:helmove/features/content/posts/presentation/bloc/create_post_cub
 import 'package:helmove/features/content/posts/presentation/bloc/create_post_state.dart';
 import 'package:helmove/features/content/posts/presentation/bloc/posts_bloc.dart';
 import 'package:helmove/features/content/posts/presentation/bloc/posts_event.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 
 class PrepareMediaPage extends StatefulWidget {
   final File imageFile;
@@ -74,7 +75,7 @@ class _PrepareMediaPageState extends State<PrepareMediaPage> {
       sourcePath: _currentImageFile.path,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Crop Image',
+          toolbarTitle: AppLocalizations.of(context)!.cropImageTitle,
           toolbarColor: Theme.of(context).colorScheme.surface,
           toolbarWidgetColor: Theme.of(context).colorScheme.onSurface,
           hideBottomControls: false,
@@ -88,7 +89,7 @@ class _PrepareMediaPageState extends State<PrepareMediaPage> {
           ],
         ),
         IOSUiSettings(
-          title: 'Crop Image',
+          title: AppLocalizations.of(context)!.cropImageTitle,
           aspectRatioLockEnabled: false,
           resetAspectRatioEnabled: true,
           aspectRatioPresets: const [
@@ -138,7 +139,7 @@ class _PrepareMediaPageState extends State<PrepareMediaPage> {
           } else if (state.status == CreatePostStatus.failure) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(state.errorMessage ?? loc?.unknownError ?? 'Error'),
+                content: Text(errorTextOr(state.errorMessage, loc?.unknownError ?? 'Error')),
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
             );
@@ -202,7 +203,7 @@ class _PrepareMediaPageState extends State<PrepareMediaPage> {
                           child: TextButton.icon(
                             onPressed: _cropImage,
                             icon: const Icon(Icons.crop_rounded),
-                            label: const Text('Adjust Crop'),
+                            label: Text(AppLocalizations.of(context)!.adjustCrop),
                           ),
                         ),
                         const SizedBox(height: 20),

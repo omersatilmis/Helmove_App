@@ -13,6 +13,7 @@ import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/free_ride_notifier.dart';
 import 'package:helmove/features/roaming/presentation/controller/roaming_controller.dart';
 import 'package:helmove/features/roaming/presentation/widgets/roam_start_dialog.dart';
+import 'package:helmove/l10n/app_localizations.dart';
 
 class QuickActionsBottomSheet {
   static void show(BuildContext context) {
@@ -20,6 +21,7 @@ class QuickActionsBottomSheet {
     final colorScheme = theme.colorScheme;
     final rootContext = context;
     final router = GoRouter.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     showModalBottomSheet(
       context: context,
@@ -82,7 +84,7 @@ class QuickActionsBottomSheet {
                         Text(
                           // Sheet artık keşif dışında bir sürüş aksiyonu da
                           // barındırıyor (Özgür Sürüş).
-                          'Hızlı İşlemler',
+                          l10n.quickActionsTitle,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.h3.copyWith(
                             fontSize: (20.0 * scale).clamp(16.0, 24.0),
@@ -94,9 +96,8 @@ class QuickActionsBottomSheet {
                         _buildActionOption(
                           context,
                           icon: Icons.two_wheeler_rounded,
-                          title: 'Özgür Sürüş',
-                          subtitle:
-                              'Rotasız sür — rotan arka planda kaydedilsin',
+                          title: l10n.quickActionFreeRide,
+                          subtitle: l10n.quickActionFreeRideSubtitle,
                           scale: scale,
                           onTap: () {
                             Navigator.of(context).pop();
@@ -111,8 +112,8 @@ class QuickActionsBottomSheet {
                         _buildActionOption(
                           context,
                           icon: Icons.groups_rounded,
-                          title: 'Grup Turlarını Keşfet',
-                          subtitle: 'Yakınındaki tur gruplarını bul ve katıl',
+                          title: l10n.quickActionDiscoverGroups,
+                          subtitle: l10n.quickActionDiscoverGroupsSubtitle,
                           scale: scale,
                           onTap: () {
                             Navigator.of(context).pop();
@@ -123,8 +124,8 @@ class QuickActionsBottomSheet {
                         _buildActionOption(
                           context,
                           icon: Icons.alt_route_rounded,
-                          title: 'Rotalarım',
-                          subtitle: 'Geçmiş sürüşlerin ve kayıtlı rotaların',
+                          title: l10n.quickActionMyRoutes,
+                          subtitle: l10n.quickActionMyRoutesSubtitle,
                           scale: scale,
                           onTap: () {
                             Navigator.of(context).pop();
@@ -137,11 +138,11 @@ class QuickActionsBottomSheet {
                             context,
                             icon: Icons.radar_rounded,
                             title: sl<RoamingController>().isActive
-                                ? 'Gezinti Modunu Kapat'
-                                : 'Gezinti Modu',
+                                ? l10n.roamingModeTurnOff
+                                : l10n.roamingModeTitle,
                             subtitle: sl<RoamingController>().isActive
-                                ? 'Konum yayınını durdur'
-                                : 'Yakındaki sürücüleri gör, selamlaş, buluş',
+                                ? l10n.roamingModeStopSharing
+                                : l10n.roamingModeSubtitle,
                             scale: scale,
                             onTap: () {
                               Navigator.of(context).pop();
@@ -171,10 +172,13 @@ class QuickActionsBottomSheet {
     GoRouter router,
   ) async {
     final roaming = sl<RoamingController>();
+    // await'lerden önce yakalanır — sonrasında context'ten okumak
+    // use_build_context_synchronously ihlali olurdu.
+    final l10n = AppLocalizations.of(rootContext)!;
 
     if (roaming.isActive) {
       await roaming.stop();
-      _showSnackBar(rootContext, 'Gezinti modu kapatıldı.');
+      _showSnackBar(rootContext, l10n.roamingModeTurnedOff);
       return;
     }
 
@@ -182,7 +186,7 @@ class QuickActionsBottomSheet {
     if (!hasPermission) {
       _showSnackBar(
         rootContext,
-        'Gezinti modu için konum izni gerekli.',
+        l10n.roamingModeNeedsLocation,
         isError: true,
       );
       return;
@@ -207,12 +211,12 @@ class QuickActionsBottomSheet {
     final ok = await roaming.start(visibility: visibility);
     if (!rootContext.mounted) return;
     if (ok) {
-      _showSnackBar(rootContext, 'Gezinti modu açık — iyi sürüşler!');
+      _showSnackBar(rootContext, l10n.roamingModeTurnedOn);
       router.go('/map');
     } else {
       _showSnackBar(
         rootContext,
-        'Gezinti modu başlatılamadı. Bağlantını ve konum ayarlarını kontrol et.',
+        l10n.roamingModeStartFailed,
         isError: true,
       );
     }

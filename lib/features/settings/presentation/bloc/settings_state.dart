@@ -4,10 +4,15 @@ import '../../data/models/network_settings_model.dart';
 
 enum SettingsStatus { initial, loading, success, failure }
 
+/// Başarılı işlem sonrası gösterilecek mesaj. Bloc'un [BuildContext]'i
+/// olmadığı için metnin kendisi değil, kimliği taşınır; çeviri sayfada
+/// (`settings_page.dart`) yapılır.
+enum SettingsSuccessMessage { privacyUpdated, unitsUpdated, mapUpdated }
+
 class SettingsState extends Equatable {
   final SettingsStatus status;
   final String? errorMessage;
-  final String? successMessage;
+  final SettingsSuccessMessage? successMessage;
   final AudioSettingsModel? audioSettings;
   final NetworkSettingsModel? networkSettings;
 
@@ -22,7 +27,7 @@ class SettingsState extends Equatable {
   SettingsState copyWith({
     SettingsStatus? status,
     String? errorMessage,
-    String? successMessage,
+    SettingsSuccessMessage? successMessage,
     AudioSettingsModel? audioSettings,
     NetworkSettingsModel? networkSettings,
   }) {

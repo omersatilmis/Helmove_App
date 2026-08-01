@@ -6,6 +6,17 @@ import 'package:helmove/features/group_ride/domain/entities/group_ride_entity.da
 
 enum RideDetailStatus { initial, loading, success, failure }
 
+/// Uygulamanın kendi ürettiği tek seferlik geri bildirimler. Bloc'un
+/// [BuildContext]'i olmadığı için metin değil kimlik taşınır; çeviri UI'da
+/// yapılır. Sunucudan gelen hata metinleri [RideDetailState.feedbackMessage]
+/// ile olduğu gibi aktarılmaya devam eder.
+enum RideDetailFeedback {
+  joinRequestSent,
+  leftRide,
+  participantApproved,
+  participantRejected,
+}
+
 /// [Tur Detayı] tek state. Detay + katılım durumu + katılımcı listesi + aksiyon
 /// durumunu tutar. Snackbar gibi tek seferlik geri bildirimler [feedbackMessage]
 /// + [feedbackSeq] ile taşınır (listenWhen seq karşılaştırır).
@@ -22,8 +33,12 @@ class RideDetailState extends Equatable {
   /// join/leave/approve/reject sürerken buton kilidi.
   final bool actionInProgress;
 
-  /// Tek seferlik snackbar mesajı.
+  /// Tek seferlik snackbar mesajı — sunucudan gelen ham metin (genelde hata).
   final String? feedbackMessage;
+
+  /// Uygulama kaynaklı geri bildirim; doluysa UI bunu çevirip gösterir ve
+  /// [feedbackMessage] yerine bu kullanılır.
+  final RideDetailFeedback? feedback;
   final bool feedbackIsError;
   final int feedbackSeq;
 
@@ -36,6 +51,7 @@ class RideDetailState extends Equatable {
     this.error,
     this.actionInProgress = false,
     this.feedbackMessage,
+    this.feedback,
     this.feedbackIsError = false,
     this.feedbackSeq = 0,
   });
@@ -89,6 +105,7 @@ class RideDetailState extends Equatable {
     String? error,
     bool? actionInProgress,
     String? feedbackMessage,
+    RideDetailFeedback? feedback,
     bool? feedbackIsError,
     int? feedbackSeq,
   }) {
@@ -101,6 +118,7 @@ class RideDetailState extends Equatable {
       error: error,
       actionInProgress: actionInProgress ?? this.actionInProgress,
       feedbackMessage: feedbackMessage ?? this.feedbackMessage,
+      feedback: feedback ?? this.feedback,
       feedbackIsError: feedbackIsError ?? this.feedbackIsError,
       feedbackSeq: feedbackSeq ?? this.feedbackSeq,
     );
@@ -116,6 +134,7 @@ class RideDetailState extends Equatable {
     error,
     actionInProgress,
     feedbackMessage,
+    feedback,
     feedbackIsError,
     feedbackSeq,
   ];

@@ -6,14 +6,17 @@ import '../../../domain/repositories/routes_repository.dart';
 import 'routes_feed_event.dart';
 import 'routes_feed_state.dart';
 
-/// [Rotalar] Paylaşılan rotalar feed'i — arama + mesafe filtresi + yakındakiler.
+/// [Rotalar] Paylaşılan rotalar feed'i — arama + kapsam (scope) + Keşfet/
+/// Yakındakiler modu. Kapsam her iki modda da isteğe eklenir.
 ///
 /// DiscoverRidesBloc deseni: tek state + copyWith, debounce'lu arama, sayfalı
 /// sonsuz kaydırma, nearby konumu UI'dan gelir (bloc Geolocator'a bağlı değil).
 class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
   final RoutesRepository _repository;
 
-  static const double _nearbyRadiusKm = 100;
+  /// "Yakındakiler" için yarıçap. Motosikletle günübirlik gidilebilir mesafe
+  /// esas alındı; 100 km büyük şehirlerin hemen dışını bile eliyordu.
+  static const double _nearbyRadiusKm = 150;
 
   RoutesFeedBloc(this._repository) : super(const RoutesFeedState()) {
     on<RoutesQueryChanged>(
@@ -22,8 +25,7 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
           .debounceTime(const Duration(milliseconds: 400))
           .switchMap(mapper),
     );
-    on<RoutesDistanceFilterChanged>(_onFilter);
-    on<RoutesSortChanged>(_onSort);
+    on<RoutesScopeChanged>(_onScope);
     on<RoutesModeChanged>(_onMode);
     on<RoutesNearbyRequested>(_onNearby);
     on<RoutesRefreshed>(_onRefresh);
@@ -40,22 +42,14 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
     await _loadFeed(emit);
   }
 
-  Future<void> _onFilter(
-    RoutesDistanceFilterChanged event,
+  /// Kapsam değişti — aktif mod korunur, liste (feed veya nearby) baştan yüklenir.
+  Future<void> _onScope(
+    RoutesScopeChanged event,
     Emitter<RoutesFeedState> emit,
   ) async {
-    emit(state.copyWith(distanceFilter: event.filter));
+    if (event.scope == state.scope) return;
+    emit(state.copyWith(scope: event.scope));
     await _reload(emit);
-  }
-
-  Future<void> _onSort(
-    RoutesSortChanged event,
-    Emitter<RoutesFeedState> emit,
-  ) async {
-    final sort = event.popular ? RoutesSort.popular : RoutesSort.newest;
-    if (sort == state.sort) return;
-    emit(state.copyWith(sort: sort, mode: RoutesFeedMode.feed));
-    await _loadFeed(emit);
   }
 
   Future<void> _onMode(
@@ -113,10 +107,10 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
     );
     final result = await _repository.getSharedRoutes(
       page: 1,
-      sort: state.sort,
+      // Sıralama/mesafe filtreleri UI'dan kaldırıldı: feed her zaman en yeniden.
+      sort: RoutesSort.newest,
       query: state.query.isEmpty ? null : state.query,
-      minKm: state.distanceFilter.minKm,
-      maxKm: state.distanceFilter.maxKm,
+      scope: state.scope,
     );
     result.fold(
       (failure) => emit(
@@ -149,10 +143,10 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
     emit(state.copyWith(isLoadingMore: true));
     final result = await _repository.getSharedRoutes(
       page: state.page + 1,
-      sort: state.sort,
+      // Sıralama/mesafe filtreleri UI'dan kaldırıldı: feed her zaman en yeniden.
+      sort: RoutesSort.newest,
       query: state.query.isEmpty ? null : state.query,
-      minKm: state.distanceFilter.minKm,
-      maxKm: state.distanceFilter.maxKm,
+      scope: state.scope,
     );
     result.fold(
       // Hata olursa liste korunur, spinner kapanır (tekrar denenebilir).
@@ -179,6 +173,7 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
       lat: lat,
       lng: lng,
       radiusKm: _nearbyRadiusKm,
+      scope: state.scope,
     );
     result.fold(
       (failure) => emit(

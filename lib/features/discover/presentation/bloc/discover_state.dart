@@ -57,3 +57,14 @@ class DiscoverFailure extends DiscoverState {
   @override
   List<Object> get props => [message];
 }
+
+/// Arama sorgusu çok kısa. Metin UI'da (`l10n.enter_min_characters`) üretilir;
+/// bloc'un [BuildContext]'i olmadığı için burada yalnızca eşik taşınır.
+class DiscoverMinQueryLength extends DiscoverState {
+  final int minLength;
+
+  const DiscoverMinQueryLength(this.minLength);
+
+  @override
+  List<Object> get props => [minLength];
+}

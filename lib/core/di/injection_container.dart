@@ -149,6 +149,8 @@ import '../../features/status_management/domain/usecases/postpone_ride_usecase.d
 
 // Group Ride Feature
 import '../../features/group_ride/data/api/group_ride_api.dart';
+import '../../features/group_ride/data/api/group_ride_chat_api.dart';
+import '../../features/group_ride/data/api/group_ride_route_api.dart';
 import '../../features/group_ride/data/datasources/group_ride_remote_data_source.dart';
 import '../../features/group_ride/data/repositories/group_ride_repository_impl.dart';
 import '../../features/group_ride/domain/repositories/group_ride_repository.dart';
@@ -243,6 +245,7 @@ import '../../features/friendship/presentation/bloc/status/friendship_status_blo
 // Messages UseCases + Blocs
 import '../../features/messages/domain/usecases/get_conversations_usecase.dart';
 import '../../features/messages/domain/usecases/delete_conversation_usecase.dart';
+import '../../features/messages/domain/usecases/clear_conversation_usecase.dart';
 import '../../features/messages/domain/usecases/mark_conversation_as_read_usecase.dart';
 import '../../features/messages/domain/usecases/get_unread_count_usecase.dart'
     as msg_unread;
@@ -320,6 +323,13 @@ import '../../features/my_routes/data/datasources/saved_route_remote_datasource.
 import '../../features/my_routes/data/repositories/saved_route_repository_impl.dart';
 import '../../features/my_routes/domain/repositories/saved_route_repository.dart';
 import '../../features/my_routes/presentation/providers/saved_route_provider.dart';
+import '../../features/map/data/api/puck_skins_api.dart';
+import '../../features/map/data/repositories/puck_skin_repository_impl.dart';
+import '../../features/map/domain/repositories/puck_skin_repository.dart';
+import '../../features/onboarding/data/api/onboarding_api.dart';
+import '../../features/onboarding/data/repositories/onboarding_repository_impl.dart';
+import '../../features/onboarding/domain/repositories/onboarding_repository.dart';
+import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
 final sl = GetIt.instance;
 bool _coreInitialized = false;
@@ -1347,6 +1357,29 @@ void _registerFeatureSingletons() {
     sl.registerFactory(() => RouteDetailBloc(sl<RoutesRepository>()));
   }
 
+  // Puck Skins (harita motor görseli — katalog backend'den gelir)
+  if (!sl.isRegistered<PuckSkinsApi>()) {
+    sl.registerLazySingleton(() => PuckSkinsApi(sl()));
+  }
+  if (!sl.isRegistered<PuckSkinRepository>()) {
+    sl.registerLazySingleton<PuckSkinRepository>(
+      () => PuckSkinRepositoryImpl(sl<PuckSkinsApi>()),
+    );
+  }
+
+  // Onboarding Feature (açılış kartları — görseller backend'den gelir)
+  if (!sl.isRegistered<OnboardingApi>()) {
+    sl.registerLazySingleton(() => OnboardingApi(sl()));
+  }
+  if (!sl.isRegistered<OnboardingRepository>()) {
+    sl.registerLazySingleton<OnboardingRepository>(
+      () => OnboardingRepositoryImpl(sl<OnboardingApi>()),
+    );
+  }
+  if (!sl.isRegistered<OnboardingBloc>()) {
+    sl.registerFactory(() => OnboardingBloc(sl<OnboardingRepository>()));
+  }
+
   // Media Feature
   if (!sl.isRegistered<MediaApi>()) {
     sl.registerLazySingleton(() => MediaApi(sl()));
@@ -1609,6 +1642,9 @@ void _registerFeatureSingletons() {
   if (!sl.isRegistered<DeleteConversationUseCase>()) {
     sl.registerLazySingleton(() => DeleteConversationUseCase(sl()));
   }
+  if (!sl.isRegistered<ClearConversationUseCase>()) {
+    sl.registerLazySingleton(() => ClearConversationUseCase(sl()));
+  }
   if (!sl.isRegistered<MarkConversationAsReadUseCase>()) {
     sl.registerLazySingleton(() => MarkConversationAsReadUseCase(sl()));
   }
@@ -1645,6 +1681,7 @@ void _registerFeatureSingletons() {
         sendMessage: sl(),
         editMessage: sl(),
         deleteMessage: sl(),
+        clearConversation: sl(),
         markConversationAsRead: sl(),
         messageSignalRService: sl(),
         mediaApi: sl(),
@@ -1967,6 +2004,12 @@ Future<void> initCore() async {
 
     if (!sl.isRegistered<GroupRideApi>()) {
       sl.registerLazySingleton(() => GroupRideApi(sl()));
+    }
+    if (!sl.isRegistered<GroupRideChatApi>()) {
+      sl.registerLazySingleton(() => GroupRideChatApi(sl()));
+    }
+    if (!sl.isRegistered<GroupRideRouteApi>()) {
+      sl.registerLazySingleton(() => GroupRideRouteApi(sl()));
     }
     if (!sl.isRegistered<GroupRideRemoteDataSource>()) {
       sl.registerLazySingleton<GroupRideRemoteDataSource>(

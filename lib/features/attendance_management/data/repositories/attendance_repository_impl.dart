@@ -4,6 +4,7 @@ import '../../domain/entities/participant_entity.dart';
 import '../../domain/entities/participation_status_entity.dart';
 import 'package:helmove/features/attendance_management/domain/repositories/attendance_repository.dart';
 import '../datasources/attendance_remote_data_source.dart';
+import 'package:helmove/core/error/error_handler.dart';
 
 class AttendanceRepositoryImpl implements AttendanceRepository {
   final AttendanceRemoteDataSource remoteDataSource;
@@ -19,7 +20,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await remoteDataSource.joinGroupRide(rideId, joinMessage: joinMessage);
       return const Right(unit);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -29,7 +30,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await remoteDataSource.leaveGroupRide(rideId);
       return const Right(unit);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -42,7 +43,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await remoteDataSource.approveParticipant(rideId, userId);
       return const Right(unit);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -55,7 +56,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await remoteDataSource.rejectParticipant(rideId, userId);
       return const Right(unit);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -67,7 +68,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       final result = await remoteDataSource.getRideParticipants(rideId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 
@@ -79,7 +80,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       final result = await remoteDataSource.getParticipationStatus(rideId);
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure.from(ErrorHandler.asAppException(e)));
     }
   }
 }
