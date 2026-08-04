@@ -9,6 +9,7 @@ import 'package:helmove/l10n/app_localizations_en.dart';
 import '../network/network_module.dart';
 import '../network/auth_bootstrap_gate.dart';
 import '../config/env_config.dart';
+import '../../features/account/data/api/account_api.dart';
 import '../../features/auth/data/api/auth_api.dart';
 import '../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../features/auth/data/datasources/auth_local_data_source.dart';
@@ -718,6 +719,13 @@ void _registerCoreFeatureSingletons() {
     sl.registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(sl(), sl()),
     );
+  }
+
+  // Hesap yaşam döngüsü (dondurma / silme / geri yükleme).
+  // Deferred DEĞİL: giriş başarılı olur olmaz hesap durumu sorgulanıyor,
+  // deferred kayıt burada yarış koşulu yaratırdı.
+  if (!sl.isRegistered<AccountApi>()) {
+    sl.registerLazySingleton(() => AccountApi(sl()));
   }
   if (!sl.isRegistered<GetCurrentUserIdUseCase>()) {
     sl.registerLazySingleton(

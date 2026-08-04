@@ -4112,4 +4112,179 @@ class AppLocalizationsTr extends AppLocalizations {
   String durationM(int minutes) {
     return '${minutes}dk';
   }
+
+  @override
+  String get deleteAccountTile => 'Hesabı sil';
+
+  @override
+  String get deleteAccountTileSubtitle => 'Dondur veya kalıcı olarak sil';
+
+  @override
+  String get accountPageTitle => 'Hesabı sil';
+
+  @override
+  String get accountFreezeCardTitle => 'Önce dondurmayı dene';
+
+  @override
+  String get accountFreezeCardBody =>
+      'Dondurduğunda profilin, gönderilerin ve rotaların kimseye görünmez, bildirim gelmez. Hiçbir verin silinmez — istediğin zaman giriş yapıp kaldığın yerden devam edersin.';
+
+  @override
+  String get accountFreezeAction => 'Hesabımı dondur';
+
+  @override
+  String get accountDeleteSectionTitle => 'Kalıcı olarak sil';
+
+  @override
+  String get accountDeleteWhatHappens => 'Silersen ne olur?';
+
+  @override
+  String get accountDeleteStepFreeze =>
+      'Hesabın hemen dondurulur ve kimseye görünmez olur.';
+
+  @override
+  String accountDeleteStepWait(int days) {
+    return 'Vazgeçmek için $days günün var — giriş yapıp geri yüklemen yeterli.';
+  }
+
+  @override
+  String accountDeleteStepPurge(int days) {
+    return '$days gün sonra gönderilerin, rotaların, sürüş geçmişin, mesajların ve fotoğrafların kalıcı olarak silinir.';
+  }
+
+  @override
+  String get accountDeleteStepFinal =>
+      'Silme tamamlandıktan sonra hiçbir şey geri getirilemez.';
+
+  @override
+  String get accountDeleteReasonTitle => 'Neden ayrılıyorsun?';
+
+  @override
+  String get accountDeleteReasonHint => 'Bir sebep seç';
+
+  @override
+  String get accountReasonNoLongerUsing => 'Artık kullanmıyorum';
+
+  @override
+  String get accountReasonUsingAnotherApp => 'Başka bir uygulamaya geçtim';
+
+  @override
+  String get accountReasonMissingFeatures => 'İhtiyacım olan özellikler yok';
+
+  @override
+  String get accountReasonTechnicalIssues => 'Hatalı veya yavaş çalışıyor';
+
+  @override
+  String get accountReasonTooManyNotifications => 'Çok fazla bildirim geliyor';
+
+  @override
+  String get accountReasonPrivacyConcerns => 'Gizlilik endişelerim var';
+
+  @override
+  String get accountReasonTooExpensive => 'Abonelik bana pahalı geldi';
+
+  @override
+  String get accountReasonHarassmentOrSafety =>
+      'Rahatsız edici davranışla karşılaştım';
+
+  @override
+  String get accountReasonOther => 'Başka bir sebep';
+
+  @override
+  String get accountDeleteFeedbackLabel =>
+      'Eklemek istediğin bir şey var mı? (isteğe bağlı)';
+
+  @override
+  String get accountDeleteFeedbackHint =>
+      'Yazdıkların Helmove\'u geliştirmemize yardım ediyor.';
+
+  @override
+  String get accountPasswordLabel => 'Şifren';
+
+  @override
+  String get accountPasswordHelper =>
+      'Gerçekten sen olduğunu doğrulamak için gerekli.';
+
+  @override
+  String get accountPasswordRequired => 'Devam etmek için şifreni gir.';
+
+  @override
+  String get accountReasonRequired => 'Devam etmek için bir sebep seç.';
+
+  @override
+  String accountDeleteConfirmCheckbox(int days) {
+    return 'Verilerimin $days gün sonra kalıcı olarak silineceğini anlıyorum.';
+  }
+
+  @override
+  String get accountDeleteAction => 'Hesabımı sil';
+
+  @override
+  String get accountDeleteConfirmTitle => 'Hesabın silinsin mi?';
+
+  @override
+  String accountDeleteConfirmBody(String date) {
+    return 'Hesabın şimdi dondurulacak ve $date tarihinde kalıcı olarak silinecek. O tarihe kadar giriş yapıp istediğin zaman vazgeçebilirsin.';
+  }
+
+  @override
+  String get accountDeleteConfirmCta => 'Evet, sil';
+
+  @override
+  String get accountFreezeConfirmTitle => 'Hesabın dondurulsun mu?';
+
+  @override
+  String get accountFreezeConfirmBody =>
+      'Çıkış yapılacak ve profilin gizlenecek. Hiçbir şey silinmiyor — tekrar giriş yaptığında geri dönersin.';
+
+  @override
+  String get accountFreezeConfirmCta => 'Dondur';
+
+  @override
+  String get accountSubscriptionWarningTitle => 'Aktif aboneliğin var';
+
+  @override
+  String get accountSubscriptionWarningBody =>
+      'Helmove hesabını silmek aboneliğini iptal etmez. Ücret alınmaya devam etmemesi için aboneliği önce mağaza ayarlarından iptal et.';
+
+  @override
+  String get accountManageSubscription => 'Aboneliği yönet';
+
+  @override
+  String get accountFrozenTitle => 'Hesabın dondurulmuş';
+
+  @override
+  String get accountFrozenBody =>
+      'Şu an profilini, gönderilerini ve rotalarını kimse göremiyor. Geri yüklediğinde her şey bıraktığın gibi geri gelir.';
+
+  @override
+  String get accountPendingDeletionTitle => 'Hesabın silinmek üzere';
+
+  @override
+  String accountPendingDeletionBody(String date) {
+    return '$date tarihinde her şey kalıcı olarak silinecek. Hesabını korumak için o tarihten önce geri yükle.';
+  }
+
+  @override
+  String accountDaysLeft(int days) {
+    return '$days gün kaldı';
+  }
+
+  @override
+  String get accountLastDayLeft => 'Son gün';
+
+  @override
+  String get accountRestoreAction => 'Hesabımı geri yükle';
+
+  @override
+  String get accountFreezeSuccess => 'Hesabın donduruldu.';
+
+  @override
+  String accountDeletionRequestedSuccess(String date) {
+    return 'Talebin alındı. Hesabın $date tarihinde silinecek.';
+  }
+
+  @override
+  String get accountRestoreSuccess =>
+      'Tekrar hoş geldin — hesabın yeniden aktif.';
 }

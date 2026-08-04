@@ -12,6 +12,7 @@ import 'package:helmove/features/auth/presentation/widgets/auth_error_widget.dar
 import 'package:helmove/features/auth/presentation/widgets/eula_consent_widget.dart';
 import 'package:helmove/features/auth/presentation/widgets/eula_webview_bottom_sheet.dart';
 import 'package:provider/provider.dart';
+import 'package:helmove/features/account/presentation/account_gate.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 
@@ -98,6 +99,16 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  /// Giriş sonrası yönlendirme.
+  ///
+  /// Donmuş veya silinmek üzere olan hesap doğrudan uygulamaya girmemeli;
+  /// önce ne olduğunu görüp karar vermeli.
+  Future<void> _goAfterLogin() async {
+    final needsRestore = await accountNeedsRestore();
+    if (!mounted) return;
+    context.go(needsRestore ? '/account-restore' : '/homepage');
+  }
+
   // Giriş işlemini tetikleyen fonksiyon
   Future<void> _handleLogin(AuthProvider authProvider) async {
     if (!_acceptedEula) {
@@ -116,7 +127,7 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (success && mounted) {
-        context.go('/homepage');
+        await _goAfterLogin();
       }
     }
   }
@@ -173,7 +184,7 @@ class _LoginPageState extends State<LoginPage> {
             'lastName': account.displayName?.split(' ').skip(1).join(' '),
           });
         } else {
-          context.go('/homepage');
+          await _goAfterLogin();
         }
       }
     } catch (e) {
@@ -225,7 +236,7 @@ class _LoginPageState extends State<LoginPage> {
             'lastName': credential.familyName,
           });
         } else {
-          context.go('/homepage');
+          await _goAfterLogin();
         }
       }
     } catch (e) {

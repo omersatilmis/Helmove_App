@@ -4,6 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:helmove/features/settings/presentation/widgets/structure/settings_tile.dart';
 import 'package:helmove/features/settings/presentation/widgets/structure/settings_section_header.dart';
 import 'package:helmove/core/theme/app_colors.dart';
+import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
 class SupportSection extends StatefulWidget {
@@ -82,6 +84,16 @@ class _SupportSectionState extends State<SupportSection> {
           trailing: const SizedBox(),
           onTap: () => _showLogoutDialog(context),
         ),
+
+        // Hesap silme — çıkışın hemen altında, App Store 5.1.1(v) gereği
+        // uygulama içinden erişilebilir olmalı.
+        SettingsTile(
+          icon: Icons.person_remove_rounded,
+          title: AppLocalizations.of(context)!.deleteAccountTile,
+          subtitle: AppLocalizations.of(context)!.deleteAccountTileSubtitle,
+          isDestructive: true,
+          onTap: () => context.push('/delete-account'),
+        ),
       ],
     );
   }
@@ -90,22 +102,33 @@ class _SupportSectionState extends State<SupportSection> {
     context.push('/webview', extra: {'url': url, 'title': title});
   }
 
+  /// Oturumu kapatıp giriş ekranına döner.
+  ///
+  /// [AuthProvider.logout] çağrılmadan yalnızca `/login`'e gitmek işe yaramıyor:
+  /// token hâlâ geçerli olduğu için router'ın auth guard'ı kullanıcıyı anında
+  /// `/homepage`'e geri atıyor ve çıkış hiç gerçekleşmiyordu.
+  Future<void> _logout(BuildContext context) async {
+    final router = GoRouter.of(context);
+    await context.read<AuthProvider>().logout();
+    router.go('/login');
+  }
+
   void _showLogoutDialog(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(l10n.logout),
         content: Text(l10n.logoutConfirm),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text(l10n.cancel, style: const TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
-              context.go('/login');
+              Navigator.pop(dialogContext);
+              _logout(context);
             },
             child: Text(
               l10n.logout,

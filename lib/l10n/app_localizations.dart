@@ -7723,6 +7723,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{minutes}m'**
   String durationM(int minutes);
+
+  /// No description provided for @deleteAccountTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccountTile;
+
+  /// No description provided for @deleteAccountTileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze or permanently delete'**
+  String get deleteAccountTileSubtitle;
+
+  /// No description provided for @accountPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get accountPageTitle;
+
+  /// No description provided for @accountFreezeCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try freezing first'**
+  String get accountFreezeCardTitle;
+
+  /// No description provided for @accountFreezeCardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Freezing hides your profile, posts and routes from everyone and stops all notifications. Nothing is deleted — sign in whenever you like and pick up where you left off.'**
+  String get accountFreezeCardBody;
+
+  /// No description provided for @accountFreezeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze my account'**
+  String get accountFreezeAction;
+
+  /// No description provided for @accountDeleteSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete'**
+  String get accountDeleteSectionTitle;
+
+  /// No description provided for @accountDeleteWhatHappens.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens when you delete'**
+  String get accountDeleteWhatHappens;
+
+  /// No description provided for @accountDeleteStepFreeze.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is frozen right away and becomes invisible to everyone.'**
+  String get accountDeleteStepFreeze;
+
+  /// No description provided for @accountDeleteStepWait.
+  ///
+  /// In en, this message translates to:
+  /// **'You have {days} days to change your mind — just sign in and restore it.'**
+  String accountDeleteStepWait(int days);
+
+  /// No description provided for @accountDeleteStepPurge.
+  ///
+  /// In en, this message translates to:
+  /// **'After {days} days your posts, routes, ride history, messages and photos are permanently erased.'**
+  String accountDeleteStepPurge(int days);
+
+  /// No description provided for @accountDeleteStepFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Once erased, nothing can be recovered.'**
+  String get accountDeleteStepFinal;
+
+  /// No description provided for @accountDeleteReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you leaving?'**
+  String get accountDeleteReasonTitle;
+
+  /// No description provided for @accountDeleteReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a reason'**
+  String get accountDeleteReasonHint;
+
+  /// No description provided for @accountReasonNoLongerUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t use it anymore'**
+  String get accountReasonNoLongerUsing;
+
+  /// No description provided for @accountReasonUsingAnotherApp.
+  ///
+  /// In en, this message translates to:
+  /// **'I switched to another app'**
+  String get accountReasonUsingAnotherApp;
+
+  /// No description provided for @accountReasonMissingFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s missing features I need'**
+  String get accountReasonMissingFeatures;
+
+  /// No description provided for @accountReasonTechnicalIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s buggy or slow'**
+  String get accountReasonTechnicalIssues;
+
+  /// No description provided for @accountReasonTooManyNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many notifications'**
+  String get accountReasonTooManyNotifications;
+
+  /// No description provided for @accountReasonPrivacyConcerns.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy concerns'**
+  String get accountReasonPrivacyConcerns;
+
+  /// No description provided for @accountReasonTooExpensive.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription is too expensive'**
+  String get accountReasonTooExpensive;
+
+  /// No description provided for @accountReasonHarassmentOrSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'I ran into harassment or unsafe behaviour'**
+  String get accountReasonHarassmentOrSafety;
+
+  /// No description provided for @accountReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get accountReasonOther;
+
+  /// No description provided for @accountDeleteFeedbackLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything you want to add? (optional)'**
+  String get accountDeleteFeedbackLabel;
+
+  /// No description provided for @accountDeleteFeedbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your notes help us improve Helmove.'**
+  String get accountDeleteFeedbackHint;
+
+  /// No description provided for @accountPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password'**
+  String get accountPasswordLabel;
+
+  /// No description provided for @accountPasswordHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to confirm it\'s really you.'**
+  String get accountPasswordHelper;
+
+  /// No description provided for @accountPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to continue.'**
+  String get accountPasswordRequired;
+
+  /// No description provided for @accountReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a reason to continue.'**
+  String get accountReasonRequired;
+
+  /// No description provided for @accountDeleteConfirmCheckbox.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand my data will be permanently erased after {days} days.'**
+  String accountDeleteConfirmCheckbox(int days);
+
+  /// No description provided for @accountDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get accountDeleteAction;
+
+  /// No description provided for @accountDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get accountDeleteConfirmTitle;
+
+  /// No description provided for @accountDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account will be frozen now and permanently erased on {date}. You can cancel any time before then by signing in.'**
+  String accountDeleteConfirmBody(String date);
+
+  /// No description provided for @accountDeleteConfirmCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, delete it'**
+  String get accountDeleteConfirmCta;
+
+  /// No description provided for @accountFreezeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze your account?'**
+  String get accountFreezeConfirmTitle;
+
+  /// No description provided for @accountFreezeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll be signed out and your profile will be hidden. Nothing gets deleted — sign in again to come back.'**
+  String get accountFreezeConfirmBody;
+
+  /// No description provided for @accountFreezeConfirmCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze'**
+  String get accountFreezeConfirmCta;
+
+  /// No description provided for @accountSubscriptionWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an active subscription'**
+  String get accountSubscriptionWarningTitle;
+
+  /// No description provided for @accountSubscriptionWarningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting your Helmove account does not cancel your subscription. Cancel it in your store settings first, otherwise billing continues.'**
+  String get accountSubscriptionWarningBody;
+
+  /// No description provided for @accountManageSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage subscription'**
+  String get accountManageSubscription;
+
+  /// No description provided for @accountFrozenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is frozen'**
+  String get accountFrozenTitle;
+
+  /// No description provided for @accountFrozenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can see your profile, posts or routes right now. Restore it and everything comes back exactly as you left it.'**
+  String get accountFrozenBody;
+
+  /// No description provided for @accountPendingDeletionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is scheduled for deletion'**
+  String get accountPendingDeletionTitle;
+
+  /// No description provided for @accountPendingDeletionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything will be permanently erased on {date}. Restore your account before then to keep it.'**
+  String accountPendingDeletionBody(String date);
+
+  /// No description provided for @accountDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String accountDaysLeft(int days);
+
+  /// No description provided for @accountLastDayLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Last day'**
+  String get accountLastDayLeft;
+
+  /// No description provided for @accountRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore my account'**
+  String get accountRestoreAction;
+
+  /// No description provided for @accountFreezeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been frozen.'**
+  String get accountFreezeSuccess;
+
+  /// No description provided for @accountDeletionRequestedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ve received your request. Your account will be erased on {date}.'**
+  String accountDeletionRequestedSuccess(String date);
+
+  /// No description provided for @accountRestoreSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back — your account is active again.'**
+  String get accountRestoreSuccess;
 }
 
 class _AppLocalizationsDelegate

@@ -4118,4 +4118,178 @@ class AppLocalizationsEn extends AppLocalizations {
   String durationM(int minutes) {
     return '${minutes}m';
   }
+
+  @override
+  String get deleteAccountTile => 'Delete account';
+
+  @override
+  String get deleteAccountTileSubtitle => 'Freeze or permanently delete';
+
+  @override
+  String get accountPageTitle => 'Delete account';
+
+  @override
+  String get accountFreezeCardTitle => 'Try freezing first';
+
+  @override
+  String get accountFreezeCardBody =>
+      'Freezing hides your profile, posts and routes from everyone and stops all notifications. Nothing is deleted — sign in whenever you like and pick up where you left off.';
+
+  @override
+  String get accountFreezeAction => 'Freeze my account';
+
+  @override
+  String get accountDeleteSectionTitle => 'Permanently delete';
+
+  @override
+  String get accountDeleteWhatHappens => 'What happens when you delete';
+
+  @override
+  String get accountDeleteStepFreeze =>
+      'Your account is frozen right away and becomes invisible to everyone.';
+
+  @override
+  String accountDeleteStepWait(int days) {
+    return 'You have $days days to change your mind — just sign in and restore it.';
+  }
+
+  @override
+  String accountDeleteStepPurge(int days) {
+    return 'After $days days your posts, routes, ride history, messages and photos are permanently erased.';
+  }
+
+  @override
+  String get accountDeleteStepFinal => 'Once erased, nothing can be recovered.';
+
+  @override
+  String get accountDeleteReasonTitle => 'Why are you leaving?';
+
+  @override
+  String get accountDeleteReasonHint => 'Pick a reason';
+
+  @override
+  String get accountReasonNoLongerUsing => 'I don\'t use it anymore';
+
+  @override
+  String get accountReasonUsingAnotherApp => 'I switched to another app';
+
+  @override
+  String get accountReasonMissingFeatures => 'It\'s missing features I need';
+
+  @override
+  String get accountReasonTechnicalIssues => 'It\'s buggy or slow';
+
+  @override
+  String get accountReasonTooManyNotifications => 'Too many notifications';
+
+  @override
+  String get accountReasonPrivacyConcerns => 'Privacy concerns';
+
+  @override
+  String get accountReasonTooExpensive => 'Subscription is too expensive';
+
+  @override
+  String get accountReasonHarassmentOrSafety =>
+      'I ran into harassment or unsafe behaviour';
+
+  @override
+  String get accountReasonOther => 'Something else';
+
+  @override
+  String get accountDeleteFeedbackLabel =>
+      'Anything you want to add? (optional)';
+
+  @override
+  String get accountDeleteFeedbackHint => 'Your notes help us improve Helmove.';
+
+  @override
+  String get accountPasswordLabel => 'Your password';
+
+  @override
+  String get accountPasswordHelper => 'Required to confirm it\'s really you.';
+
+  @override
+  String get accountPasswordRequired => 'Enter your password to continue.';
+
+  @override
+  String get accountReasonRequired => 'Pick a reason to continue.';
+
+  @override
+  String accountDeleteConfirmCheckbox(int days) {
+    return 'I understand my data will be permanently erased after $days days.';
+  }
+
+  @override
+  String get accountDeleteAction => 'Delete my account';
+
+  @override
+  String get accountDeleteConfirmTitle => 'Delete your account?';
+
+  @override
+  String accountDeleteConfirmBody(String date) {
+    return 'Your account will be frozen now and permanently erased on $date. You can cancel any time before then by signing in.';
+  }
+
+  @override
+  String get accountDeleteConfirmCta => 'Yes, delete it';
+
+  @override
+  String get accountFreezeConfirmTitle => 'Freeze your account?';
+
+  @override
+  String get accountFreezeConfirmBody =>
+      'You\'ll be signed out and your profile will be hidden. Nothing gets deleted — sign in again to come back.';
+
+  @override
+  String get accountFreezeConfirmCta => 'Freeze';
+
+  @override
+  String get accountSubscriptionWarningTitle =>
+      'You have an active subscription';
+
+  @override
+  String get accountSubscriptionWarningBody =>
+      'Deleting your Helmove account does not cancel your subscription. Cancel it in your store settings first, otherwise billing continues.';
+
+  @override
+  String get accountManageSubscription => 'Manage subscription';
+
+  @override
+  String get accountFrozenTitle => 'Your account is frozen';
+
+  @override
+  String get accountFrozenBody =>
+      'Nobody can see your profile, posts or routes right now. Restore it and everything comes back exactly as you left it.';
+
+  @override
+  String get accountPendingDeletionTitle =>
+      'Your account is scheduled for deletion';
+
+  @override
+  String accountPendingDeletionBody(String date) {
+    return 'Everything will be permanently erased on $date. Restore your account before then to keep it.';
+  }
+
+  @override
+  String accountDaysLeft(int days) {
+    return '$days days left';
+  }
+
+  @override
+  String get accountLastDayLeft => 'Last day';
+
+  @override
+  String get accountRestoreAction => 'Restore my account';
+
+  @override
+  String get accountFreezeSuccess => 'Your account has been frozen.';
+
+  @override
+  String accountDeletionRequestedSuccess(String date) {
+    return 'We\'ve received your request. Your account will be erased on $date.';
+  }
+
+  @override
+  String get accountRestoreSuccess =>
+      'Welcome back — your account is active again.';
 }

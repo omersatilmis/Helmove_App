@@ -72,6 +72,8 @@ import 'package:helmove/core/presentation/pages/web_view_page.dart';
 import 'package:helmove/features/settings/presentation/pages/blocked_users_page.dart';
 import 'package:helmove/features/settings/presentation/pages/security_page.dart';
 import 'package:helmove/features/settings/presentation/pages/change_password_page.dart';
+import 'package:helmove/features/account/presentation/pages/delete_account_page.dart';
+import 'package:helmove/features/account/presentation/pages/account_restore_page.dart';
 
 // Homepage den girilen sayfaların Importları
 import 'package:helmove/features/messages/presentation/pages/messages_page.dart';
@@ -379,6 +381,15 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
       GoRoute(
         path: '/change-password',
         builder: (context, state) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        path: '/delete-account',
+        builder: (context, state) => const DeleteAccountPage(),
+      ),
+      // Donmuş veya silinmek üzere olan hesapla giriş yapıldığında buraya düşülür.
+      GoRoute(
+        path: '/account-restore',
+        builder: (context, state) => const AccountRestorePage(),
       ),
 
       // Homepage topbarından  gidilen sayfalar
