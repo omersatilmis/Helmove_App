@@ -1,19 +1,22 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:helmove/core/utils/image_url_extensions.dart';
-import 'package:helmove/l10n/app_localizations.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:helmove/core/theme/text_styles.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:helmove/core/theme/app_colors.dart';
+import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/core/utils/image_url_extensions.dart';
+import 'package:helmove/core/widgets/app_frosted_button.dart';
 import 'package:helmove/features/auth/presentation/providers/auth_provider.dart';
+import 'package:helmove/features/content/jots/domain/entities/jot_entity.dart';
 import 'package:helmove/features/content/jots/presentation/bloc/jots_bloc.dart';
 import 'package:helmove/features/content/jots/presentation/bloc/jots_event.dart';
 import 'package:helmove/features/content/jots/presentation/bloc/jots_state.dart';
-import 'package:helmove/features/content/jots/domain/entities/jot_entity.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:helmove/core/widgets/app_input_field.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:image_picker/image_picker.dart';
 
 class CreateJotsPage extends StatefulWidget {
   const CreateJotsPage({super.key});
@@ -23,10 +26,12 @@ class CreateJotsPage extends StatefulWidget {
 }
 
 class _CreateJotsPageState extends State<CreateJotsPage> {
+  static const int _maxLength = 280;
+
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  File? _selectedImage;
   final ImagePicker _picker = ImagePicker();
+  File? _selectedImage;
 
   final ValueNotifier<bool> _canPostNotifier = ValueNotifier(false);
   final ValueNotifier<int> _charCountNotifier = ValueNotifier(0);
@@ -37,11 +42,9 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
     _controller.addListener(_onTextChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 350), () {
-        if (mounted) {
-          _focusNode.requestFocus();
-        }
-      });
+      if (mounted) {
+        _focusNode.requestFocus();
+      }
     });
   }
 
@@ -49,7 +52,7 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
     final length = _controller.text.length;
     final canPost =
         (_controller.text.trim().isNotEmpty || _selectedImage != null) &&
-        length <= 280;
+        length <= _maxLength;
 
     if (_charCountNotifier.value != length) {
       _charCountNotifier.value = length;
@@ -59,100 +62,58 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
     }
   }
 
-  Future<void> _pickImage() async {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.darkSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              AppLocalizations.of(context)!.addImage,
-              style: AppTextStyles.h3.copyWith(color: Colors.white),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      Navigator.pop(context);
-                      final XFile? image = await _picker.pickImage(
-                        source: ImageSource.camera,
-                      );
-                      if (image != null) {
-                        setState(() {
-                          _selectedImage = File(image.path);
-                          _onTextChanged();
-                        });
-                      }
-                    },
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.camera_alt,
-                          color: AppColors.primary,
-                          size: 40,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          AppLocalizations.of(context)!.takePhoto,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      Navigator.pop(context);
-                      final XFile? image = await _picker.pickImage(
-                        source: ImageSource.gallery,
-                      );
-                      if (image != null) {
-                        setState(() {
-                          _selectedImage = File(image.path);
-                          _onTextChanged();
-                        });
-                      }
-                    },
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.photo_library,
-                          color: AppColors.primary,
-                          size: 40,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          AppLocalizations.of(context)!.selectFromGallery,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-          ],
+  Future<void> _pickImage(ImageSource source) async {
+    HapticFeedback.selectionClick();
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        imageQuality: 90,
+        maxWidth: 2048,
+      );
+      if (image != null && mounted) {
+        setState(() {
+          _selectedImage = File(image.path);
+          _onTextChanged();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            source == ImageSource.camera
+                ? l10n.cameraError
+                : l10n.image_upload_error,
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          backgroundColor: AppColors.error,
         ),
+      );
+    }
+  }
+
+  void _submit(BuildContext context) {
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    context.read<JotsBloc>().add(
+      CreateJotEvent(
+        type: _selectedImage != null ? JotType.image : JotType.text,
+        text: _controller.text.trim(),
+        mediaUrl: _selectedImage?.path,
+        visibility: JotVisibility.public,
       ),
     );
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focusNode.dispose();
     _canPostNotifier.dispose();
@@ -163,92 +124,159 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.currentUser;
 
+    final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFF6F6F8);
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final primarySoftFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final primarySoftBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final primarySoftText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final neutralSoftFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralSoftBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralSoftText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
+
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final galleryLabel = isTr ? 'Galeri' : 'Gallery';
+    final cameraLabel = isTr ? 'Kamera' : 'Camera';
+
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: bgColor,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: Icon(Icons.close, color: theme.colorScheme.onSurface, size: 22),
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: AppFrostedButton(
+              icon: Icons.close_rounded,
+              size: 40,
+              iconSize: 20,
+              onTap: () => context.pop(),
+            ),
+          ),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
-            child: BlocConsumer<JotsBloc, JotsState>(
-              listener: (context, state) {
-                if (state.createStatus == JotsStatus.success) {
-                  if (!context.mounted) return;
-                  context.pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(AppLocalizations.of(context)!.jotShared)),
-                  );
-                } else if (state.createStatus == JotsStatus.failure) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(state.createError.isNotEmpty ? state.createError : AppLocalizations.of(context)!.unknownError)),
-                  );
-                }
-              },
-              builder: (context, state) {
-                return ValueListenableBuilder<bool>(
-                  valueListenable: _canPostNotifier,
-                  builder: (context, canPost, child) {
-                    final isLoading = state.createStatus == JotsStatus.loading;
-
-                    return ElevatedButton(
-                      onPressed: (canPost && !isLoading)
-                          ? () {
-                              context.read<JotsBloc>().add(
-                                CreateJotEvent(
-                                  type: _selectedImage != null
-                                      ? JotType.image
-                                      : JotType.text,
-                                  text: _controller.text.trim(),
-                                  mediaUrl: _selectedImage?.path,
-                                  visibility: JotVisibility.public,
-                                ),
-                              );
-                            }
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.primary,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: theme.colorScheme.primary
-                            .withValues(alpha: 0.5),
-                        disabledForegroundColor: Colors.white.withValues(
-                          alpha: 0.5,
-                        ),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: BlocConsumer<JotsBloc, JotsState>(
+                listenWhen: (previous, current) =>
+                    previous.createStatus != current.createStatus,
+                listener: (context, state) {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (state.createStatus == JotsStatus.success) {
+                    if (!context.mounted) return;
+                    context.pop(true);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(l10n.jotShared),
+                        behavior: SnackBarBehavior.floating,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: isLoading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              AppLocalizations.of(context)!.jotIt,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
                     );
-                  },
-                );
-              },
+                  } else if (state.createStatus == JotsStatus.failure) {
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          state.createError.isNotEmpty
+                              ? state.createError
+                              : l10n.unknownError,
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        backgroundColor: AppColors.error,
+                      ),
+                    );
+                  }
+                },
+                builder: (context, state) {
+                  final isLoading = state.createStatus == JotsStatus.loading;
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: _canPostNotifier,
+                    builder: (context, canPost, _) {
+                      final enabled = canPost && !isLoading;
+                      final btnBg = (canPost || isLoading)
+                          ? primarySoftFill
+                          : Colors.transparent;
+                      final btnBorder = (canPost || isLoading)
+                          ? primarySoftBorder
+                          : Colors.transparent;
+                      final btnFg = (canPost || isLoading)
+                          ? primarySoftText
+                          : secondaryText.withValues(alpha: 0.45);
+
+                      return TextButton(
+                        onPressed: enabled ? () => _submit(context) : null,
+                        style: TextButton.styleFrom(
+                          backgroundColor: btnBg,
+                          disabledBackgroundColor: btnBg,
+                          foregroundColor: btnFg,
+                          disabledForegroundColor: btnFg,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: StadiumBorder(
+                            side: BorderSide(color: btnBorder, width: 1),
+                          ),
+                        ),
+                        child: isLoading
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator.adaptive(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    btnFg,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                l10n.jotIt,
+                                style: TextStyle(
+                                  color: btnFg,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -257,154 +285,237 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Üst Kısım: Profil Fotoğrafı ve İsimler
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundImage:
-                            (user?.profileImageUrl != null &&
-                                user!.profileImageUrl!.isNotEmpty)
-                            ? CachedNetworkImageProvider(user.profileImageUrl!.toAbsoluteImageUrl())
-                            : const AssetImage('assets/icons/ic_profile.png')
-                                  as ImageProvider,
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.fullName ?? AppLocalizations.of(context)!.user,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurface,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: hairline, width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Üst Kısım: Profil Fotoğrafı & Kullanıcı Bilgisi
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: primarySoftBorder,
+                              width: 1.2,
                             ),
                           ),
-                          Text(
-                            "@${user?.username ?? 'username'}",
-                            style: AppTextStyles.bodySmall.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w400,
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.5,
-                              ),
+                          child: ClipOval(
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: (user?.profileImageUrl != null &&
+                                      user!.profileImageUrl!.isNotEmpty)
+                                  ? CachedNetworkImage(
+                                      imageUrl: user.profileImageUrl!
+                                          .toAbsoluteImageUrl(),
+                                      fit: BoxFit.cover,
+                                      memCacheWidth: 128,
+                                      memCacheHeight: 128,
+                                      placeholder: (_, _) => _AvatarFallback(
+                                        isDark: isDark,
+                                      ),
+                                      errorWidget: (_, _, _) => _AvatarFallback(
+                                        isDark: isDark,
+                                      ),
+                                    )
+                                  : _AvatarFallback(isDark: isDark),
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Alt Kısım: Metin Yazma Alanı (Sola Yaslı, PP Altından Başlıyor)
-                  AppInputField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    minLines: 4,
-                    maxLines: 8,
-                    hint: AppLocalizations.of(context)!.whatToShareToday,
-                    size: AppInputSize.large,
-                    radius: 12,
-                    textInputAction: TextInputAction.newline,
-                    onChanged: (_) => _onTextChanged(),
-                  ),
-
-                  if (_selectedImage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.file(
-                              _selectedImage!,
-                              width: double.infinity,
-                              height: 250,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _selectedImage = null;
-                                  _onTextChanged();
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.6),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.close,
-                                  color: Colors.white,
-                                  size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user?.fullName ?? l10n.user,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  color: primaryText,
                                 ),
                               ),
-                            ),
+                              Text(
+                                "@${user?.username ?? 'username'}",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  fontSize: 13,
+                                  color: secondaryText,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, thickness: 1, color: hairline),
+                    const SizedBox(height: 12),
+
+                    // Temiz çerçevesiz metin alanı (Apple / Swiss composer)
+                    TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      minLines: 5,
+                      maxLines: 14,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      textCapitalization: TextCapitalization.sentences,
+                      cursorColor: primarySoftText,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontSize: 16,
+                        height: 1.5,
+                        color: primaryText,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: l10n.whatToShareToday,
+                        hintStyle: AppTextStyles.bodyMedium.copyWith(
+                          fontSize: 16,
+                          color: secondaryText.withValues(alpha: 0.7),
+                        ),
+                        filled: false,
+                        isCollapsed: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
                       ),
                     ),
-                ],
+
+                    // Seçilen Fotoğraf Önizlemesi
+                    if (_selectedImage != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: hairline, width: 1),
+                        ),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(17),
+                              child: Image.file(
+                                _selectedImage!,
+                                width: double.infinity,
+                                height: 240,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: AppFrostedButton(
+                                icon: Icons.close_rounded,
+                                size: 32,
+                                iconSize: 18,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _selectedImage = null;
+                                    _onTextChanged();
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
 
-          /// BOTTOM TOOLBAR
+          // Alt Araç Çubuğu
           Container(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom > 0 ? 8 : 16,
-              top: 8,
-              left: 12,
-              right: 16,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              10,
+              16,
+              MediaQuery.viewInsetsOf(context).bottom > 0
+                  ? 10
+                  : math.max(MediaQuery.paddingOf(context).bottom, 12),
             ),
             decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: theme.dividerColor.withValues(alpha: 0.08),
-                ),
-              ),
+              color: bgColor,
+              border: Border(top: BorderSide(color: hairline, width: 1)),
             ),
             child: Row(
               children: [
-                _toolIcon(Icons.image_outlined, theme, onPressed: _pickImage),
-                _toolIcon(Icons.format_list_bulleted_rounded, theme),
-                _toolIcon(Icons.location_on_outlined, theme),
-                _toolIcon(Icons.sentiment_satisfied_alt_outlined, theme),
+                _ToolbarPill(
+                  icon: Icons.photo_library_rounded,
+                  label: galleryLabel,
+                  fill: primarySoftFill,
+                  border: primarySoftBorder,
+                  fg: primarySoftText,
+                  onTap: () => _pickImage(ImageSource.gallery),
+                ),
+                const SizedBox(width: 8),
+                _ToolbarPill(
+                  icon: Icons.camera_alt_rounded,
+                  label: cameraLabel,
+                  fill: neutralSoftFill,
+                  border: neutralSoftBorder,
+                  fg: neutralSoftText,
+                  onTap: () => _pickImage(ImageSource.camera),
+                ),
                 const Spacer(),
                 ValueListenableBuilder<int>(
                   valueListenable: _charCountNotifier,
-                  builder: (context, count, child) {
-                    final progress = count / 280;
-                    final isNearLimit = count > 250;
+                  builder: (context, count, _) {
+                    final progress = (count / _maxLength).clamp(0.0, 1.0);
+                    final isOver = count > _maxLength;
+                    final isNear = count >= 250;
+                    final ringColor = isOver
+                        ? AppColors.error
+                        : isNear
+                        ? const Color(0xFFFF9F0A)
+                        : primarySoftText;
 
-                    return Container(
-                      width: 24,
-                      height: 24,
-                      margin: const EdgeInsets.only(right: 4),
-                      child: CircularProgressIndicator(
-                        value: progress > 1.0 ? 1.0 : progress,
-                        strokeWidth: 2,
-                        backgroundColor: theme.dividerColor.withValues(
-                          alpha: 0.1,
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isNear) ...[
+                          Text(
+                            '${_maxLength - count}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: ringColor,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 2.2,
+                            backgroundColor: hairline,
+                            color: ringColor,
+                          ),
                         ),
-                        color: count > 280
-                            ? Colors.red
-                            : isNearLimit
-                            ? Colors.orange
-                            : theme.colorScheme.primary,
-                      ),
+                      ],
                     );
                   },
                 ),
@@ -415,13 +526,68 @@ class _CreateJotsPageState extends State<CreateJotsPage> {
       ),
     );
   }
+}
 
-  Widget _toolIcon(IconData icon, ThemeData theme, {VoidCallback? onPressed}) {
-    return IconButton(
-      onPressed: onPressed ?? () {},
-      constraints: const BoxConstraints(),
-      padding: const EdgeInsets.all(10),
-      icon: Icon(icon, color: theme.colorScheme.primary, size: 22),
+class _AvatarFallback extends StatelessWidget {
+  final bool isDark;
+
+  const _AvatarFallback({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: isDark ? AppColors.darkSurfaceContainer : const Color(0xFFEAEAEF),
+      child: Icon(
+        Icons.person_rounded,
+        size: 22,
+        color: isDark
+            ? AppColors.darkTextSecondary
+            : AppColors.lightTextSecondary,
+      ),
+    );
+  }
+}
+
+class _ToolbarPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color fill;
+  final Color border;
+  final Color fg;
+  final VoidCallback onTap;
+
+  const _ToolbarPill({
+    required this.icon,
+    required this.label,
+    required this.fill,
+    required this.border,
+    required this.fg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 17, color: fg),
+      label: Text(
+        label,
+        style: TextStyle(
+          color: fg,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      style: TextButton.styleFrom(
+        backgroundColor: fill,
+        foregroundColor: fg,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: StadiumBorder(
+          side: BorderSide(color: border, width: 1),
+        ),
+      ),
     );
   }
 }

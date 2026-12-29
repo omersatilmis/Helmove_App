@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -128,6 +129,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
   late AnimationController _pulseController;
   late AnimationController _fadeController;
   bool _endPopScheduled = false;
+  Timer? _endPopTimer;
   String? _resolvedDisplayName;
   String? _resolvedProfileImageUrl;
 
@@ -151,6 +153,7 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _endPopTimer?.cancel();
     _pulseController.dispose();
     _fadeController.dispose();
     super.dispose();
@@ -180,9 +183,9 @@ class _CallViewState extends State<_CallView> with TickerProviderStateMixin {
         if (state is CallEnded) {
           if (_endPopScheduled) return;
           _endPopScheduled = true;
-          // 2 saniye bekle, sonra geri dön
-          Future.delayed(const Duration(seconds: 2), () {
-            if (!context.mounted) return;
+          // 2 saniye "Arama sonlandı" ekranını gösterip iptal edilebilir Timer ile kapat.
+          _endPopTimer = Timer(const Duration(seconds: 2), () {
+            if (!mounted) return;
             final navigator = Navigator.maybeOf(context);
             if (navigator != null && navigator.canPop()) {
               navigator.pop();

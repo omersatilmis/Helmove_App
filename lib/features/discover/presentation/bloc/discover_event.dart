@@ -1,4 +1,4 @@
-﻿import 'package:equatable/equatable.dart';
+import 'package:equatable/equatable.dart';
 
 abstract class DiscoverEvent extends Equatable {
   const DiscoverEvent();
@@ -15,6 +15,10 @@ class SearchUsersEvent extends DiscoverEvent {
 
   @override
   List<Object> get props => [query, city ?? ''];
+}
+
+class ClearSearchEvent extends DiscoverEvent {
+  const ClearSearchEvent();
 }
 
 class LoadDiscoveryContent extends DiscoverEvent {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:helmove/core/utils/app_logger.dart';
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -135,7 +136,7 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
         notificationCount: unreadNotifications,
       );
     } catch (e) {
-      // Intentionally ignored.
+      AppLogger.warning('HomePage badge refresh failed: $e');
     } finally {
       _isBadgeRefreshInFlight = false;
     }
@@ -238,23 +239,23 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
       signalRService = GetIt.I<SignalRService>();
       signalRService.enableStartupConnection();
       await signalRService.init();
-    } catch (_) {
-      // Intentionally ignored.
+    } catch (e) {
+      AppLogger.warning('HomePage SignalR init failed: $e');
     }
 
     MessageSignalRService? messageService;
     try {
       messageService = GetIt.I<MessageSignalRService>();
       await messageService.init();
-    } catch (_) {
-      // Intentionally ignored.
+    } catch (e) {
+      AppLogger.warning('HomePage MessageSignalR init failed: $e');
     }
 
     try {
       await di.initDeferredFeatures();
       GetIt.I<CallListenerService>().start();
-    } catch (_) {
-      // Intentionally ignored.
+    } catch (e) {
+      AppLogger.warning('HomePage deferred features/CallListener init failed: $e');
     }
 
     if (!mounted) {
@@ -479,9 +480,7 @@ class _HomePageWithDrawerState extends State<HomePageWithDrawer> {
             }
             return false;
           },
-          child: _isHomeBootstrapSettled
-              ? const HomeFeedTabs()
-              : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: const HomeFeedTabs(),
         ),
       ),
     );
@@ -561,16 +560,37 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
                       l10n: l10n,
                     ),
                 builder: (context, identity, _) {
-                  final imageProvider =
-                      (identity.profileImageUrl != null &&
-                          identity.profileImageUrl!.trim().isNotEmpty)
-                      ? CachedNetworkImageProvider(identity.profileImageUrl!.toAbsoluteImageUrl())
-                          : const AssetImage('assets/icons/ic_profile.png')
-                             as ImageProvider;
+                  final hasImage =
+                      identity.profileImageUrl != null &&
+                      identity.profileImageUrl!.trim().isNotEmpty;
+                  final fallback = ColoredBox(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 22,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  );
 
                   return Row(
                     children: [
-                      CircleAvatar(radius: 20, backgroundImage: imageProvider),
+                      ClipOval(
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: hasImage
+                              ? CachedNetworkImage(
+                                  imageUrl: identity.profileImageUrl!
+                                      .toAbsoluteImageUrl(),
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 120,
+                                  memCacheHeight: 120,
+                                  placeholder: (_, _) => fallback,
+                                  errorWidget: (_, _, _) => fallback,
+                                )
+                              : fallback,
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Flexible(
                         child: Column(
@@ -627,10 +647,9 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
                   alignment: Alignment.center,
                   children: [
                     IconButton(
-                      icon: Image.asset(
-                        'assets/icons/ic_message.png',
-                        width: 26,
-                        height: 26,
+                      icon: Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 24,
                         color: theme.colorScheme.onSurface,
                       ),
                       onPressed: onMessagesTap,
@@ -650,10 +669,9 @@ class _HomeTopAppBar extends StatelessWidget implements PreferredSizeWidget {
                   alignment: Alignment.center,
                   children: [
                     IconButton(
-                      icon: Image.asset(
-                        'assets/icons/ic_bell.png',
-                        width: 26,
-                        height: 26,
+                      icon: Icon(
+                        Icons.notifications_none_rounded,
+                        size: 26,
                         color: theme.colorScheme.onSurface,
                       ),
                       onPressed: onNotificationsTap,

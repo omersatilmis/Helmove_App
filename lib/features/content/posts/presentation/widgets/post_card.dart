@@ -425,62 +425,22 @@ class _PostCardModernState extends State<PostCardModern>
                         const SizedBox(height: 10),
                       ],
                       if (widget.post.text.isNotEmpty)
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final textStyle = const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              height: 1.3,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black54,
-                                  blurRadius: 4,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            );
-
-                            final span = TextSpan(
-                              text: widget.post.text,
-                              style: textStyle,
-                            );
-
-                            final tp = TextPainter(
-                              text: span,
-                              maxLines: 2,
-                              textDirection: TextDirection.ltr,
-                            );
-                            tp.layout(maxWidth: constraints.maxWidth);
-
-                            if (tp.didExceedMaxLines) {
-                              return RichText(
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: widget.post.text,
-                                      style: textStyle,
-                                    ),
-                                    TextSpan(
-                                      text: AppLocalizations.of(context)!.continueTextShort,
-                                      style: textStyle.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.8,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }
-
-                            return Text(
-                              widget.post.text,
-                              style: textStyle,
-                            );
-                          },
+                        Text(
+                          widget.post.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            height: 1.3,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 4,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
                         ),
                     ],
                   ),

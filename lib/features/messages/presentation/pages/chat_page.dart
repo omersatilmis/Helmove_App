@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/app_logger.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/app_input_field.dart';
@@ -190,7 +191,9 @@ class _ChatViewState extends State<ChatView> {
     if (result.durationSeconds < 1) {
       try {
         await File(result.filePath).delete();
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('ChatPage short voice cleanup failed: $e');
+      }
       return;
     }
     if (!mounted) return;
@@ -209,7 +212,9 @@ class _ChatViewState extends State<ChatView> {
     if (result != null) {
       try {
         await File(result.filePath).delete();
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('ChatPage cancelled voice cleanup failed: $e');
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -365,8 +370,8 @@ class _ChatViewState extends State<ChatView> {
 
     _controller.clear();
 
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollController.hasClients) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) {
         _scrollController.animateTo(
           0.0,
           duration: const Duration(milliseconds: 300),
@@ -422,7 +427,31 @@ class _ChatViewState extends State<ChatView> {
         child: Column(
           children: [
           Expanded(
-            child: BlocBuilder<ChatBloc, ChatState>(
+            child: BlocConsumer<ChatBloc, ChatState>(
+              listenWhen: (previous, current) {
+                if (current is! ChatLoaded || current.errorMessage == null) {
+                  return false;
+                }
+                final prevMsg = previous is ChatLoaded
+                    ? previous.errorMessage
+                    : null;
+                return current.errorMessage != prevMsg;
+              },
+              listener: (context, state) {
+                if (state is ChatLoaded && state.errorMessage != null) {
+                  final l10n = AppLocalizations.of(context)!;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        state.errorMessage!.isNotEmpty
+                            ? state.errorMessage!
+                            : l10n.errorOccurred,
+                      ),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
               builder: (context, state) {
                 if (state is ChatLoading) {
                   return Center(
@@ -461,6 +490,9 @@ class _ChatViewState extends State<ChatView> {
                   if (messages.isEmpty) {
                     return _buildEmptyState(theme);
                   }
+
+                  final maxBubbleWidth =
+                      MediaQuery.sizeOf(context).width * 0.78;
 
                   return ListView.builder(
                     controller: _scrollController,
@@ -511,6 +543,7 @@ class _ChatViewState extends State<ChatView> {
                               isRead: message.isRead,
                               isFirstInGroup: isFirstInGroup,
                               isLastInGroup: isLastInGroup,
+                              maxBubbleWidth: maxBubbleWidth,
                               attachmentUrl: message.attachmentUrl,
                               messageType: message.type,
                               attachmentDurationSeconds:
@@ -561,21 +594,61 @@ class _ChatViewState extends State<ChatView> {
       ),
       title: Row(
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
-            backgroundImage: widget.profileImageUrl != null
-                ? CachedNetworkImageProvider(widget.profileImageUrl!.toAbsoluteImageUrl())
-                : null,
-            child: widget.profileImageUrl == null
-                ? Text(
-                    widget.firstName[0].toUpperCase(),
-                    style: TextStyle(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+          ClipOval(
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: widget.profileImageUrl != null &&
+                      widget.profileImageUrl!.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: widget.profileImageUrl!.toAbsoluteImageUrl(),
+                      fit: BoxFit.cover,
+                      memCacheWidth: 108,
+                      memCacheHeight: 108,
+                      placeholder: (_, _) => ColoredBox(
+                        color: colorScheme.primary.withValues(alpha: 0.1),
+                        child: Center(
+                          child: Text(
+                            widget.firstName.isNotEmpty
+                                ? widget.firstName[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (_, _, _) => ColoredBox(
+                        color: colorScheme.primary.withValues(alpha: 0.1),
+                        child: Center(
+                          child: Text(
+                            widget.firstName.isNotEmpty
+                                ? widget.firstName[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : ColoredBox(
+                      color: colorScheme.primary.withValues(alpha: 0.1),
+                      child: Center(
+                        child: Text(
+                          widget.firstName.isNotEmpty
+                              ? widget.firstName[0].toUpperCase()
+                              : '?',
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
-                  )
-                : null,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -900,6 +973,7 @@ class _MessageBubble extends StatelessWidget {
   final bool isRead;
   final bool isFirstInGroup;
   final bool isLastInGroup;
+  final double maxBubbleWidth;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final String? attachmentUrl;
@@ -913,6 +987,7 @@ class _MessageBubble extends StatelessWidget {
     required this.isRead,
     required this.isFirstInGroup,
     required this.isLastInGroup,
+    required this.maxBubbleWidth,
     this.onEdit,
     this.onDelete,
     this.attachmentUrl,
@@ -1009,7 +1084,7 @@ class _MessageBubble extends StatelessWidget {
         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.78,
+            maxWidth: maxBubbleWidth,
             minWidth: 60,
           ),
           margin: EdgeInsets.only(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../../core/utils/app_logger.dart';
 import '../../domain/entities/jot_entity.dart';
 import '../dto/jot_dto.dart'; // We use JotModel for serialization
 
@@ -65,7 +66,8 @@ class JotFeedCache {
         cachedAt: cachedAt,
         etag: _toNullableString(etagRaw),
       );
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('JotFeedCache: readFirstPage failed: $e');
       return null;
     }
   }
@@ -86,8 +88,8 @@ class JotFeedCache {
       };
 
       await _sharedPreferences.setString(_cacheKey(limit), jsonEncode(payload));
-    } catch (_) {
-      // Cache best-effort only.
+    } catch (e) {
+      AppLogger.warning('JotFeedCache: writeFirstPage failed: $e');
     }
   }
 

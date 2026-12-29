@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
@@ -124,22 +126,12 @@ class _ShareRideToFeedBodyState extends State<_ShareRideToFeedBody> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            AppInputField(
               controller: _controller,
+              hint: AppLocalizations.of(context)!.writeSomethingOptional,
               minLines: 2,
               maxLines: 4,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.writeSomethingOptional,
-                counterText: '',
-                filled: true,
-                fillColor: colorScheme.onSurface.withValues(alpha: 0.05),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              inputFormatters: [LengthLimitingTextInputFormatter(500)],
             ),
             const SizedBox(height: 16),
             SizedBox(

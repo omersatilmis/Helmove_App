@@ -1,6 +1,7 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rxdart/rxdart.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/services/app_session.dart';
 import '../../../../core/services/post_like_sync_bus.dart';
@@ -26,7 +27,11 @@ class DiscoverBloc extends Bloc<DiscoverEvent, DiscoverState> {
     required this.getExplore,
     required this.likePost,
   }) : super(DiscoverInitial()) {
-    on<SearchUsersEvent>(_onSearchUsers);
+    on<SearchUsersEvent>(
+      _onSearchUsers,
+      transformer: (events, mapper) => events.switchMap(mapper),
+    );
+    on<ClearSearchEvent>((_, emit) => emit(DiscoverInitial()));
     on<LoadDiscoveryContent>(_onLoadDiscoveryContent);
     on<ToggleDiscoverPostLikeEvent>(_onToggleLikePost);
     on<SyncDiscoverPostLikeStateEvent>(_onSyncDiscoverPostLikeState);

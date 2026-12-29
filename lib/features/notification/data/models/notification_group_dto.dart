@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:helmove/core/utils/app_logger.dart';
 import '../../domain/entities/notification_group_entity.dart';
 
 class NotificationGroupDto {
@@ -81,7 +82,9 @@ class NotificationGroupDto {
       } else if (raw != null) {
         try {
           return jsonEncode(raw);
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.warning('NotificationGroupDto dataJson encode failed: $e');
+        }
       }
 
       final fallbackPayload = <String, dynamic>{};

@@ -23,7 +23,7 @@ class _HomeFeedTabsState extends State<HomeFeedTabs>
   }
 
   void _onTabChanged() {
-    if (_hasOpenedJots || _tabController.index != 1) {
+    if (_tabController.indexIsChanging || _hasOpenedJots || _tabController.index != 1) {
       return;
     }
     setState(() {
@@ -59,8 +59,8 @@ class _HomeFeedTabsState extends State<HomeFeedTabs>
             indicatorWeight: 2, // Çizgiyi de biraz incelttik
             dividerColor: Colors.transparent,
             tabs: [
-              Tab(text: AppLocalizations.of(context)!.postsTab),
-              Tab(text: AppLocalizations.of(context)!.jotsTab),
+              Tab(text: AppLocalizations.of(context)?.postsTab ?? 'Posts'),
+              Tab(text: AppLocalizations.of(context)?.jotsTab ?? 'Jots'),
             ],
           ),
         ),

@@ -52,8 +52,6 @@ class _NotificationsViewState extends State<_NotificationsView> {
   @override
   void initState() {
     super.initState();
-    timeago.setLocaleMessages('tr', timeago.TrMessages());
-    timeago.setLocaleMessages('en', timeago.EnMessages());
     _scrollController.addListener(_onScroll);
   }
 
@@ -70,7 +68,8 @@ class _NotificationsViewState extends State<_NotificationsView> {
     if (current >= maxScroll * 0.9) {
       final bloc = context.read<NotificationsBloc>();
       if (!bloc.state.hasReachedMax &&
-          bloc.state.status != NotificationsStatus.loading) {
+          bloc.state.status != NotificationsStatus.loading &&
+          !bloc.state.isLoadingMore) {
         bloc.add(
           GetGroupedNotificationsEvent(page: bloc.state.currentPage + 1),
         );
@@ -81,7 +80,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    final bg = Theme.of(context).scaffoldBackgroundColor;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return const SizedBox.shrink();
 
@@ -117,40 +116,45 @@ class _NotificationsViewState extends State<_NotificationsView> {
                 context.read<NotificationsBloc>().add(
                   MarkAllNotificationsReadEvent(),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.allNotificationsRead),
-                    backgroundColor: AppColors.darkSurface,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                );
               },
             ),
           ],
         ),
         body: BlocConsumer<NotificationsBloc, NotificationsState>(
+          listenWhen: (previous, current) =>
+              current.feedback != null && previous.feedback != current.feedback,
           listener: (context, state) {
-            if (state.status == NotificationsStatus.failure) {
-              final l10n = AppLocalizations.of(context)!;
-              final message = switch (state.feedback) {
-                NotificationsFeedback.loadFailed =>
-                  l10n.notificationsLoadFailed,
-                NotificationsFeedback.deleteFailed =>
-                  l10n.notificationDeleteFailed,
-                NotificationsFeedback.unexpected => l10n.unexpectedError,
-                null => state.errorMessage,
-              };
-              if (message == null) return;
+            final l10n = AppLocalizations.of(context)!;
+            final feedback = state.feedback;
+            if (feedback == NotificationsFeedback.allMarkedRead) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(message),
-                  backgroundColor: Colors.red,
+                  content: Text(l10n.allNotificationsRead),
+                  backgroundColor: AppColors.darkSurface,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               );
+              return;
             }
+            final message = switch (feedback) {
+              NotificationsFeedback.loadFailed => l10n.notificationsLoadFailed,
+              NotificationsFeedback.deleteFailed =>
+                l10n.notificationDeleteFailed,
+              NotificationsFeedback.markAllReadFailed => l10n.unexpectedError,
+              NotificationsFeedback.unexpected => l10n.unexpectedError,
+              NotificationsFeedback.allMarkedRead => null,
+              null => state.errorMessage,
+            };
+            if (message == null) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(message),
+                backgroundColor: Colors.red,
+              ),
+            );
           },
           builder: (context, state) {
             if (state.status == NotificationsStatus.loading &&
@@ -166,16 +170,20 @@ class _NotificationsViewState extends State<_NotificationsView> {
               color: AppColors.primary,
               backgroundColor: Theme.of(context).cardColor,
               onRefresh: () async {
-                context.read<NotificationsBloc>().add(
-                  RefreshGroupedNotificationsEvent(),
-                );
+                final bloc = context.read<NotificationsBloc>();
+                bloc.add(RefreshGroupedNotificationsEvent());
+                try {
+                  await bloc.stream
+                      .firstWhere((s) => s.status != NotificationsStatus.loading)
+                      .timeout(const Duration(seconds: 12));
+                } catch (_) {
+                  // Timeout or bloc closed while refreshing.
+                }
               },
               child: ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.only(top: 8, bottom: 20),
-                itemCount: (!state.hasReachedMax &&
-                        state.status == NotificationsStatus.loading &&
-                        state.currentPage > 1)
+                itemCount: (!state.hasReachedMax && state.isLoadingMore)
                     ? state.groups.length + 1
                     : state.groups.length,
                 itemBuilder: (context, index) {
@@ -347,19 +355,10 @@ class _NotificationGroupTile extends StatelessWidget {
         ),
       );
       if (confirmed != true) return;
-      voiceBloc.add(LeaveVoiceSessionEvent(currentSession.id));
-      await Future.delayed(const Duration(milliseconds: 800));
+      await _leaveAndWait(voiceBloc: voiceBloc, sessionId: currentSession.id);
     }
 
-    notifBloc.add(
-      DeleteNotificationGroupEvent(
-        actorId: group.actorId,
-        type: group.type,
-        wasUnread: !group.isRead,
-      ),
-    );
-
-    await _goToGroupPage(
+    final accepted = await _goToGroupPage(
       router: router,
       messenger: messenger,
       voiceBloc: voiceBloc,
@@ -367,6 +366,17 @@ class _NotificationGroupTile extends StatelessWidget {
       l10n: l10n,
       autoAccept: true,
     );
+
+    if (accepted) {
+      notifBloc.add(
+        UpdateNotificationInviteStatusEvent(
+          actorId: group.actorId,
+          type: group.type,
+          sessionId: sessionId,
+          status: 'Accepted',
+        ),
+      );
+    }
   }
 
   Future<void> _handleRejectVoiceInvite(BuildContext context) async {
@@ -375,8 +385,15 @@ class _NotificationGroupTile extends StatelessWidget {
       context.read<VoiceSessionBloc>().add(
         RejectVoiceSessionInviteEvent(sessionId),
       );
+      context.read<NotificationsBloc>().add(
+        UpdateNotificationInviteStatusEvent(
+          actorId: group.actorId,
+          type: group.type,
+          sessionId: sessionId,
+          status: 'Rejected',
+        ),
+      );
     }
-    _deleteGroup(context);
     final l10n = AppLocalizations.of(context);
     if (context.mounted && l10n != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -415,8 +432,7 @@ class _NotificationGroupTile extends StatelessWidget {
         ),
       );
       if (confirmed != true) return;
-      voiceBloc.add(LeaveVoiceSessionEvent(currentSession.id));
-      await Future.delayed(const Duration(milliseconds: 800));
+      await _leaveAndWait(voiceBloc: voiceBloc, sessionId: currentSession.id);
     }
 
     if (!context.mounted) return;
@@ -430,7 +446,21 @@ class _NotificationGroupTile extends StatelessWidget {
     );
   }
 
-  Future<void> _goToGroupPage({
+  Future<void> _leaveAndWait({
+    required VoiceSessionBloc voiceBloc,
+    required int sessionId,
+  }) async {
+    if (voiceBloc.state.session == null) return;
+    final clearedFuture = voiceBloc.stream.firstWhere((s) => s.session == null);
+    voiceBloc.add(LeaveVoiceSessionEvent(sessionId));
+    try {
+      await clearedFuture.timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Timeout olursa devam et; _acceptAndWait zaten sonucu doğrular.
+    }
+  }
+
+  Future<bool> _goToGroupPage({
     required GoRouter router,
     required ScaffoldMessengerState messenger,
     required VoiceSessionBloc voiceBloc,
@@ -444,7 +474,7 @@ class _NotificationGroupTile extends StatelessWidget {
 
     if (validSession == null && validRide == null) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.idNotFound)));
-      return;
+      return false;
     }
 
     if (autoAccept && validSession != null && !voiceBloc.isClosed) {
@@ -459,6 +489,7 @@ class _NotificationGroupTile extends StatelessWidget {
             backgroundColor: Colors.red,
           ),
         );
+        return false;
       }
     }
 
@@ -475,17 +506,19 @@ class _NotificationGroupTile extends StatelessWidget {
     );
 
     router.go('/communication/group-page', extra: args);
+    return true;
   }
 
   Future<bool> _acceptAndWait({
     required VoiceSessionBloc voiceBloc,
     required int sessionId,
   }) async {
+    // Optimistic `inviteAccepted` yerine gerçek API/oda sonucunu bekle.
     bool isTarget(VoiceSessionState s) =>
-        (s.status == VoiceSessionStatus.inviteAccepted && s.sessionId == sessionId) ||
         (s.status == VoiceSessionStatus.joined &&
             (s.sessionId == sessionId || s.session?.id == sessionId)) ||
-        (s.status == VoiceSessionStatus.detailsLoaded && s.session?.id == sessionId) ||
+        (s.status == VoiceSessionStatus.detailsLoaded &&
+            s.session?.id == sessionId) ||
         s.status == VoiceSessionStatus.error;
 
     if (isTarget(voiceBloc.state)) {
@@ -499,7 +532,7 @@ class _NotificationGroupTile extends StatelessWidget {
       final next = await future.timeout(const Duration(seconds: 8));
       return next.status != VoiceSessionStatus.error;
     } catch (_) {
-      return true; // optimistic
+      return false;
     }
   }
 
@@ -725,59 +758,100 @@ class _NotificationGroupTile extends StatelessWidget {
                 ],
               ),
 
-              // ── Sesli oturum daveti butonları ────────────────────────────
+              // ── Sesli oturum daveti butonları / kalıcı durum rozeti ───────
               if (group.type == 5) ...[
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    ElevatedButton(
-                      onPressed: () => _handleAcceptVoiceInvite(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 0,
-                        ),
-                        minimumSize: const Size(80, 32),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        l10n.join,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                if (group.invitationStatus == 'Rejected')
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      l10n.inviteRejected,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? Colors.white60 : Colors.black54,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () => _handleRejectVoiceInvite(context),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 0,
-                        ),
-                        minimumSize: const Size(80, 32),
-                        side: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        l10n.decline,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
+                  )
+                else if (group.invitationStatus == 'Accepted')
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      l10n.inviteAccepted,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.green,
                       ),
                     ),
-                  ],
-                ),
+                  )
+                else
+                  Row(
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => _handleAcceptVoiceInvite(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 0,
+                          ),
+                          minimumSize: const Size(80, 32),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          l10n.join,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () => _handleRejectVoiceInvite(context),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 0,
+                          ),
+                          minimumSize: const Size(80, 32),
+                          side: BorderSide(
+                            color: isDark ? Colors.white24 : Colors.black12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          l10n.decline,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
               ],
 
               // ── Arkadaşlık isteği butonları ──────────────────────────────

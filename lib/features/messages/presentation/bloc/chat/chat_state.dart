@@ -21,6 +21,7 @@ class ChatLoaded extends ChatState {
   final bool isOtherUserTyping;
   final bool isOtherUserOnline;
   final DateTime? otherUserLastSeen;
+  final String? errorMessage;
 
   const ChatLoaded({
     required this.messages,
@@ -29,6 +30,7 @@ class ChatLoaded extends ChatState {
     this.isOtherUserTyping = false,
     this.isOtherUserOnline = false,
     this.otherUserLastSeen,
+    this.errorMessage,
   });
 
   ChatLoaded copyWith({
@@ -38,6 +40,8 @@ class ChatLoaded extends ChatState {
     bool? isOtherUserTyping,
     bool? isOtherUserOnline,
     DateTime? otherUserLastSeen,
+    String? errorMessage,
+    bool clearError = false,
   }) {
     return ChatLoaded(
       messages: messages ?? this.messages,
@@ -46,6 +50,7 @@ class ChatLoaded extends ChatState {
       isOtherUserTyping: isOtherUserTyping ?? this.isOtherUserTyping,
       isOtherUserOnline: isOtherUserOnline ?? this.isOtherUserOnline,
       otherUserLastSeen: otherUserLastSeen ?? this.otherUserLastSeen,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 
@@ -57,6 +62,7 @@ class ChatLoaded extends ChatState {
     isOtherUserTyping,
     isOtherUserOnline,
     otherUserLastSeen ?? '',
+    errorMessage ?? '',
   ];
 }
 

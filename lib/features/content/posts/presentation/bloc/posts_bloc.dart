@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/services/app_session.dart';
@@ -28,6 +28,7 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
   final PostFeedCache postFeedCache;
   StreamSubscription<int?>? _appSessionUserIdSubscription;
   StreamSubscription<PostLikeSyncPayload>? _postLikeSyncSubscription;
+  final Set<int> _likeInFlightPostIds = <int>{};
 
   PostsBloc({
     required this.getFeed,
@@ -396,6 +397,9 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
     LikePostEvent event,
     Emitter<PostsState> emit,
   ) async {
+    if (_likeInFlightPostIds.contains(event.postId)) return;
+    _likeInFlightPostIds.add(event.postId);
+
     final originalPosts = List<PostEntity>.from(state.posts);
 
     try {
@@ -480,6 +484,8 @@ class PostsBloc extends Bloc<PostsEvent, PostsState> {
           errorMessage: "Unexpected error: $e",
         ),
       );
+    } finally {
+      _likeInFlightPostIds.remove(event.postId);
     }
   }
 

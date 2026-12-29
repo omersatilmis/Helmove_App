@@ -10,10 +10,14 @@ abstract class NotificationsEvent extends Equatable {
 // ── Grouped (yeni) ──────────────────────────────────────────────────────────
 class GetGroupedNotificationsEvent extends NotificationsEvent {
   final int page;
-  const GetGroupedNotificationsEvent({this.page = 1});
+  final bool preserveExisting;
+  const GetGroupedNotificationsEvent({
+    this.page = 1,
+    this.preserveExisting = false,
+  });
 
   @override
-  List<Object?> get props => [page];
+  List<Object?> get props => [page, preserveExisting];
 }
 
 class RefreshGroupedNotificationsEvent extends NotificationsEvent {}
@@ -41,6 +45,22 @@ class DeleteNotificationGroupEvent extends NotificationsEvent {
   List<Object?> get props => [actorId, type, wasUnread];
 }
 
+class UpdateNotificationInviteStatusEvent extends NotificationsEvent {
+  final int? actorId;
+  final int type;
+  final int sessionId;
+  final String status; // 'Accepted' | 'Rejected'
+  const UpdateNotificationInviteStatusEvent({
+    this.actorId,
+    required this.type,
+    required this.sessionId,
+    required this.status,
+  });
+
+  @override
+  List<Object?> get props => [actorId, type, sessionId, status];
+}
+
 // ── Ortak ───────────────────────────────────────────────────────────────────
 class GetUnreadCountEvent extends NotificationsEvent {}
 
@@ -52,31 +72,4 @@ class NotificationReceivedEvent extends NotificationsEvent {
 
   @override
   List<Object?> get props => [notification];
-}
-
-// ── Eski (geriye dönük uyumluluk için korunuyor) ─────────────────────────
-class GetNotificationsEvent extends NotificationsEvent {
-  final int page;
-  const GetNotificationsEvent({this.page = 1});
-
-  @override
-  List<Object?> get props => [page];
-}
-
-class MarkNotificationReadEvent extends NotificationsEvent {
-  final int id;
-  const MarkNotificationReadEvent(this.id);
-
-  @override
-  List<Object?> get props => [id];
-}
-
-class RefreshNotificationsEvent extends NotificationsEvent {}
-
-class DeleteNotificationEvent extends NotificationsEvent {
-  final int id;
-  const DeleteNotificationEvent(this.id);
-
-  @override
-  List<Object?> get props => [id];
 }

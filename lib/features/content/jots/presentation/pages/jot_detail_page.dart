@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -113,7 +113,7 @@ class _JotDetailPageState extends State<JotDetailPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return BlocProvider(
       create: (context) => sl<CommentsBloc>()
@@ -268,7 +268,7 @@ class _CommentInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final safeBottom = MediaQuery.of(context).padding.bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
     final keyboard = keyboardInset.clamp(0.0, double.infinity);
     final bottomInset = keyboard > 0 ? keyboard : safeBottom + 8;
 

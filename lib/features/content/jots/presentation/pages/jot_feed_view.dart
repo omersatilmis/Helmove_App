@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/core/di/injection_container.dart';
@@ -70,7 +70,7 @@ class _JotFeedViewState extends State<JotFeedView>
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).padding.bottom + 80,
+                  bottom: MediaQuery.paddingOf(context).bottom + 80,
                 ),
                 itemCount: state.hasReachedMax
                     ? state.jots.length

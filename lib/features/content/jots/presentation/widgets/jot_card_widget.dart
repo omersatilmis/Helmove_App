@@ -1,4 +1,4 @@
-﻿import 'dart:ui';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:flutter/services.dart'; // Haptic Feedback (TitreÅŸim) iÃ§in eklendi
@@ -114,15 +114,50 @@ class JotCardWidget extends StatelessWidget {
                                       width: 1.5,
                                     ),
                                   ),
-                                  child: CircleAvatar(
-                                    radius: 20,
-                                    backgroundImage: profileImage.isNotEmpty
-                                        ? CachedNetworkImageProvider(
-                                            profileImage.toAvatarThumbnail())
-                                        : const AssetImage(
-                                            'assets/icons/ic_profile.png'),
-                                    backgroundColor:
-                                        colorScheme.surfaceContainerHighest,
+                                  child: ClipOval(
+                                    child: SizedBox(
+                                      width: 40,
+                                      height: 40,
+                                      child: profileImage.isNotEmpty
+                                          ? CachedNetworkImage(
+                                              imageUrl: profileImage
+                                                  .toAvatarThumbnail(),
+                                              fit: BoxFit.cover,
+                                              memCacheWidth: 120,
+                                              memCacheHeight: 120,
+                                              placeholder: (_, _) => ColoredBox(
+                                                color: colorScheme
+                                                    .surfaceContainerHighest,
+                                                child: Icon(
+                                                  Icons.person_rounded,
+                                                  size: 22,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              errorWidget: (_, _, _) =>
+                                                  ColoredBox(
+                                                color: colorScheme
+                                                    .surfaceContainerHighest,
+                                                child: Icon(
+                                                  Icons.person_rounded,
+                                                  size: 22,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            )
+                                          : ColoredBox(
+                                              color: colorScheme
+                                                  .surfaceContainerHighest,
+                                              child: Icon(
+                                                Icons.person_rounded,
+                                                size: 22,
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),

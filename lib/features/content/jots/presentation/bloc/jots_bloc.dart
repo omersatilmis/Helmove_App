@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +27,7 @@ class JotsBloc extends Bloc<JotsEvent, JotsState> {
   final GetCurrentUserIdUseCase getCurrentUserIdUseCase;
 
   StreamSubscription<int?>? _appSessionUserIdSubscription;
+  final Set<int> _likeInFlightJotIds = <int>{};
 
   static const int _defaultPageSize = 10;
 
@@ -115,16 +116,22 @@ class JotsBloc extends Bloc<JotsEvent, JotsState> {
     LikeJotEvent event,
     Emitter<JotsState> emit,
   ) async {
+    if (_likeInFlightJotIds.contains(event.jotId)) return;
+    _likeInFlightJotIds.add(event.jotId);
+
     final originalJots = List<JotEntity>.from(state.jots);
 
     try {
-      // Optimistic UI Update
+      // Optimistic UI Update (clamp >= 0 to prevent negative count)
       final updatedJots = state.jots.map((jot) {
         if (jot.id == event.jotId) {
           final isLiked = !jot.isLiked;
+          final nextCount = isLiked
+              ? jot.likeCount + 1
+              : (jot.likeCount > 0 ? jot.likeCount - 1 : 0);
           return jot.copyWith(
             isLiked: isLiked,
-            likeCount: isLiked ? jot.likeCount + 1 : jot.likeCount - 1,
+            likeCount: nextCount,
           );
         }
         return jot;
@@ -149,7 +156,7 @@ class JotsBloc extends Bloc<JotsEvent, JotsState> {
           // Revert on failure
           emit(
             state.copyWith(
-              errorMessage: "BeÄŸenme iÅŸlemi baÅŸarÄ±sÄ±z: ${failure.message}",
+              errorMessage: "Beğenme işlemi başarısız: ${failure.message}",
               jots: originalJots,
             ),
           );
@@ -164,6 +171,8 @@ class JotsBloc extends Bloc<JotsEvent, JotsState> {
           jots: originalJots,
         ),
       );
+    } finally {
+      _likeInFlightJotIds.remove(event.jotId);
     }
   }
 

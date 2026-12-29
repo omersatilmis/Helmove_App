@@ -130,12 +130,40 @@ class _FollowUserTile extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2), width: 2),
         ),
-        child: CircleAvatar(
-          radius: 24,
-          backgroundColor: theme.colorScheme.surfaceContainerLow,
-          backgroundImage: user.profilePictureUrl != null && user.profilePictureUrl!.isNotEmpty
-              ? CachedNetworkImageProvider(user.profilePictureUrl!.toAbsoluteImageUrl()) as ImageProvider
-              : const AssetImage('assets/icons/ic_profile.png'),
+        child: ClipOval(
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: (user.profilePictureUrl != null &&
+                    user.profilePictureUrl!.isNotEmpty)
+                ? CachedNetworkImage(
+                    imageUrl: user.profilePictureUrl!.toAbsoluteImageUrl(),
+                    fit: BoxFit.cover,
+                    memCacheWidth: 144,
+                    memCacheHeight: 144,
+                    placeholder: (_, _) => ColoredBox(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    errorWidget: (_, _, _) => ColoredBox(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : ColoredBox(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+          ),
         ),
       ),
       title: Text(

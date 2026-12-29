@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:just_audio/just_audio.dart';
 
 class VoicePlayer extends StatefulWidget {
@@ -59,7 +60,8 @@ class _VoicePlayerState extends State<VoicePlayer> {
     try {
       await _player.setUrl(widget.url);
       if (mounted) setState(() => _loaded = true);
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('VoicePlayer audio load failed: $e');
       if (mounted) setState(() => _loadError = true);
     }
   }

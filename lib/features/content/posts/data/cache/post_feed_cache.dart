@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../../core/utils/app_logger.dart';
 import '../../domain/entities/post_entity.dart';
 import '../models/post_model.dart';
 
@@ -68,7 +69,8 @@ class PostFeedCache {
         cachedAt: cachedAt,
         etag: _toNullableString(etagRaw),
       );
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('PostFeedCache: readFirstPage failed: $e');
       return null;
     }
   }
@@ -93,8 +95,8 @@ class PostFeedCache {
         _cacheKey(userId, limit),
         jsonEncode(payload),
       );
-    } catch (_) {
-      // Cache best-effort only.
+    } catch (e) {
+      AppLogger.warning('PostFeedCache: writeFirstPage failed: $e');
     }
   }
 

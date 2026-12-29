@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/usecases/usecase.dart';
@@ -44,14 +45,10 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<RefreshGroupedNotificationsEvent>(_onRefreshGroupedNotifications);
     on<MarkGroupReadEvent>(_onMarkGroupRead);
     on<DeleteNotificationGroupEvent>(_onDeleteNotificationGroup);
+    on<UpdateNotificationInviteStatusEvent>(_onUpdateNotificationInviteStatus);
     on<GetUnreadCountEvent>(_onGetUnreadCount);
     on<MarkAllNotificationsReadEvent>(_onMarkAllNotificationsRead);
     on<NotificationReceivedEvent>(_onNotificationReceived);
-    // Eski event'ler (geriye dönük uyumluluk)
-    on<GetNotificationsEvent>(_onGetNotifications);
-    on<MarkNotificationReadEvent>(_onMarkNotificationRead);
-    on<RefreshNotificationsEvent>(_onRefreshNotifications);
-    on<DeleteNotificationEvent>(_onDeleteNotification);
 
     _notificationSubscription = signalRService.notificationReceivedStream
         .listen((notification) {
@@ -78,36 +75,66 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     try {
       _inFlightPages.add(event.page);
 
-      if (event.page == 1) {
-        emit(state.copyWith(status: NotificationsStatus.loading));
+      if (event.page == 1 && !event.preserveExisting) {
+        emit(
+          state.copyWith(
+            status: NotificationsStatus.loading,
+            clearFeedback: true,
+          ),
+        );
+      } else if (event.page > 1) {
+        emit(state.copyWith(isLoadingMore: true, clearFeedback: true));
       }
 
       final result = await getGroupedNotifications(event.page);
 
       result.fold(
-        (failure) => emit(state.copyWith(
-          status: NotificationsStatus.failure,
-          feedback: NotificationsFeedback.loadFailed,
-        )),
+        (failure) => emit(
+          state.copyWith(
+            status: event.preserveExisting
+                ? state.status
+                : NotificationsStatus.failure,
+            isLoadingMore: false,
+            feedback: event.preserveExisting
+                ? null
+                : NotificationsFeedback.loadFailed,
+          ),
+        ),
         (groups) {
-          final merged = event.page == 1
-              ? groups
-              : [...state.groups, ...groups];
+          final List<NotificationGroupEntity> merged;
+          if (event.page == 1 && event.preserveExisting) {
+            // İlk sayfadaki güncel kopyaları koruyup kaydırılmış alt sayfaları silme.
+            merged = [...groups, ...state.groups];
+          } else if (event.page == 1) {
+            merged = groups;
+          } else {
+            merged = [...state.groups, ...groups];
+          }
           final deduped = _dedupeGroups(merged);
-          emit(state.copyWith(
-            status: NotificationsStatus.success,
-            groups: deduped,
-            hasReachedMax: groups.isEmpty,
-            currentPage: event.page,
-          ));
+          emit(
+            state.copyWith(
+              status: NotificationsStatus.success,
+              groups: deduped,
+              hasReachedMax: event.preserveExisting
+                  ? state.hasReachedMax
+                  : groups.isEmpty,
+              isLoadingMore: false,
+              currentPage: event.preserveExisting
+                  ? state.currentPage
+                  : event.page,
+            ),
+          );
         },
       );
     } catch (e) {
       debugPrint('❌ NotificationsBloc._onGetGroupedNotifications: $e');
-      emit(state.copyWith(
-        status: NotificationsStatus.failure,
-        feedback: NotificationsFeedback.unexpected,
-      ));
+      emit(
+        state.copyWith(
+          status: NotificationsStatus.failure,
+          isLoadingMore: false,
+          feedback: NotificationsFeedback.unexpected,
+        ),
+      );
     } finally {
       _inFlightPages.remove(event.page);
     }
@@ -117,12 +144,13 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     RefreshGroupedNotificationsEvent event,
     Emitter<NotificationsState> emit,
   ) async {
-    emit(state.copyWith(
-      status: NotificationsStatus.initial,
-      groups: [],
-      hasReachedMax: false,
-      currentPage: 1,
-    ));
+    emit(
+      state.copyWith(
+        hasReachedMax: false,
+        isLoadingMore: false,
+        clearFeedback: true,
+      ),
+    );
     add(const GetGroupedNotificationsEvent(page: 1));
     add(GetUnreadCountEvent());
   }
@@ -158,6 +186,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     final previous = List<NotificationGroupEntity>.from(state.groups);
+    final previousUnread = state.unreadCount;
     final filtered = state.groups
         .where((g) => !(g.actorId == event.actorId && g.type == event.type))
         .toList();
@@ -166,7 +195,13 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         ? state.unreadCount - 1
         : state.unreadCount;
 
-    emit(state.copyWith(groups: filtered, unreadCount: nextUnread));
+    emit(
+      state.copyWith(
+        groups: filtered,
+        unreadCount: nextUnread,
+        clearFeedback: true,
+      ),
+    );
 
     try {
       final result = await deleteNotificationGroup(
@@ -178,11 +213,13 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       result.fold(
         (failure) {
           if (!isClosed) {
-            emit(state.copyWith(
-              groups: previous,
-              unreadCount: state.unreadCount,
-              feedback: NotificationsFeedback.deleteFailed,
-            ));
+            emit(
+              state.copyWith(
+                groups: previous,
+                unreadCount: previousUnread,
+                feedback: NotificationsFeedback.deleteFailed,
+              ),
+            );
           }
         },
         (_) {
@@ -191,6 +228,15 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       );
     } catch (e) {
       debugPrint('⚠️ [NotificationsBloc] _onDeleteNotificationGroup: $e');
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            groups: previous,
+            unreadCount: previousUnread,
+            feedback: NotificationsFeedback.deleteFailed,
+          ),
+        );
+      }
     }
   }
 
@@ -211,57 +257,76 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     MarkAllNotificationsReadEvent event,
     Emitter<NotificationsState> emit,
   ) async {
-    emit(state.copyWith(
-      unreadCount: 0,
-      groups: state.groups.map((g) => g.copyWithRead()).toList(),
-    ));
+    final previousGroups = List<NotificationGroupEntity>.from(state.groups);
+    final previousUnread = state.unreadCount;
+
+    emit(
+      state.copyWith(
+        unreadCount: 0,
+        groups: state.groups.map((g) => g.copyWithRead()).toList(),
+        clearFeedback: true,
+      ),
+    );
     final result = await markAllNotificationsRead(NoParams());
     if (isClosed) return;
     result.fold(
-      (failure) => null,
+      (failure) {
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              groups: previousGroups,
+              unreadCount: previousUnread,
+              feedback: NotificationsFeedback.markAllReadFailed,
+            ),
+          );
+        }
+      },
       (_) {
-        if (!isClosed) add(const GetGroupedNotificationsEvent(page: 1));
+        if (!isClosed) {
+          emit(state.copyWith(feedback: NotificationsFeedback.allMarkedRead));
+          add(
+            const GetGroupedNotificationsEvent(page: 1, preserveExisting: true),
+          );
+        }
       },
     );
   }
 
-  // SignalR real-time: unread sayısını artır ve grupları yenile
+  // SignalR real-time: unread sayısını artır ve alt sayfaları koruyarak güncelle
   void _onNotificationReceived(
     NotificationReceivedEvent event,
     Emitter<NotificationsState> emit,
   ) {
     emit(state.copyWith(unreadCount: state.unreadCount + 1));
-    if (!isClosed) add(const GetGroupedNotificationsEvent(page: 1));
+    if (!isClosed) {
+      add(const GetGroupedNotificationsEvent(page: 1, preserveExisting: true));
+    }
   }
 
-  // ── Eski event handler'lar (geriye dönük uyumluluk) ──────────────────────
-
-  Future<void> _onGetNotifications(
-    GetNotificationsEvent event,
+  void _onUpdateNotificationInviteStatus(
+    UpdateNotificationInviteStatusEvent event,
     Emitter<NotificationsState> emit,
-  ) async {
-    add(GetGroupedNotificationsEvent(page: event.page));
-  }
+  ) {
+    var unreadDelta = 0;
+    final updated = state.groups.map((g) {
+      final sameGroup = g.actorId == event.actorId &&
+          g.type == event.type &&
+          g.sessionId == event.sessionId;
+      if (!sameGroup) return g;
 
-  Future<void> _onMarkNotificationRead(
-    MarkNotificationReadEvent event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    await markNotificationRead(event.id);
-  }
+      if (!g.isRead) unreadDelta += 1;
+      final merged = Map<String, dynamic>.from(g.parsedDataJson ?? const {});
+      merged['sessionId'] = event.sessionId;
+      merged['invitationStatus'] = event.status;
+      return g.copyWith(isRead: true, latestDataJson: jsonEncode(merged));
+    }).toList();
 
-  Future<void> _onRefreshNotifications(
-    RefreshNotificationsEvent event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    add(RefreshGroupedNotificationsEvent());
-  }
-
-  Future<void> _onDeleteNotification(
-    DeleteNotificationEvent event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    await deleteNotification(event.id);
+    emit(
+      state.copyWith(
+        groups: updated,
+        unreadCount: (state.unreadCount - unreadDelta).clamp(0, 999999),
+      ),
+    );
   }
 
   // ── Yardımcı ────────────────────────────────────────────────────────────

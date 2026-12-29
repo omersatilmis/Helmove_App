@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import '../../../data/models/message_model.dart';
 import '../../../domain/entities/conversation.dart';
 import '../../../domain/usecases/delete_conversation_usecase.dart';
@@ -165,8 +166,9 @@ class ConversationsBloc extends Bloc<ConversationsEvent, ConversationsState> {
             return;
           }
         }
-      } catch (_) {
+      } catch (e) {
         // Fallback to full refresh if parsing or local update fails
+        AppLogger.warning('ConversationsBloc incoming message parse failed: $e');
       }
       
       add(RefreshConversations());
@@ -193,7 +195,7 @@ class ConversationsBloc extends Bloc<ConversationsEvent, ConversationsState> {
       await markConversationAsRead(event.otherUserId);
       add(RefreshConversations());
     } catch (e) {
-      // Silently fail or log?
+      AppLogger.warning('ConversationsBloc markConversationAsRead failed: $e');
     }
   }
 }

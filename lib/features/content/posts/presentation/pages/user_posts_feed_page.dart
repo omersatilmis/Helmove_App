@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +31,7 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    
+
     // Attempt to scroll to the initial post after layout
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToInitialPost();
@@ -39,13 +40,13 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
 
   void _scrollToInitialPost() {
     if (widget.initialIndex <= 0) return;
-    
+
     // We try to estimate the offset because lazy ListView hasn't built distant items.
-    // A post card typically has a media area (childAspectRatio 1.0 or similar) 
+    // A post card typically has a media area (childAspectRatio 1.0 or similar)
     // and some text/actions. Average height is around 400-600.
-    const double estimatedHeight = 500.0; 
+    const double estimatedHeight = 500.0;
     final offset = widget.initialIndex * estimatedHeight;
-    
+
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(offset);
     }
@@ -73,9 +74,10 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
         body: BlocBuilder<PostsBloc, PostsState>(
           builder: (context, state) {
             return ListView.builder(
+              // Build more items to help with scrolling
+              scrollCacheExtent: ScrollCacheExtent.pixels(1000),
               controller: _scrollController,
               itemCount: state.posts.length,
-              cacheExtent: 1000, // Build more items to help with scrolling
               itemBuilder: (context, index) {
                 final post = state.posts[index];
                 return PostCardModern(
@@ -86,7 +88,9 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
                     context.read<PostsBloc>().add(DeletePostEvent(post.id));
                   },
                   onLike: () {
-                    context.read<PostsBloc>().add(LikePostEvent(post.id, currentIsLiked: post.isLiked));
+                    context.read<PostsBloc>().add(
+                      LikePostEvent(post.id, currentIsLiked: post.isLiked),
+                    );
                   },
                   onComment: () {
                     showModalBottomSheet(
@@ -97,7 +101,10 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
                         contentId: post.id,
                         onCommentCountDelta: (delta) {
                           context.read<PostsBloc>().add(
-                            AdjustPostCommentCountEvent(postId: post.id, delta: delta),
+                            AdjustPostCommentCountEvent(
+                              postId: post.id,
+                              delta: delta,
+                            ),
                           );
                         },
                       ),
@@ -107,7 +114,11 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
                   onSave: () {},
                   onReport: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(AppLocalizations.of(context)!.reportReceived)),
+                      SnackBar(
+                        content: Text(
+                          AppLocalizations.of(context)!.reportReceived,
+                        ),
+                      ),
                     );
                   },
                 );
@@ -119,5 +130,3 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
     );
   }
 }
-
-

@@ -11,6 +11,7 @@ import '../../../domain/usecases/mark_conversation_as_read_usecase.dart';
 import 'chat_event.dart';
 import 'chat_state.dart';
 import '../../../../../core/services/message_signalr_service.dart';
+import '../../../../../core/utils/app_logger.dart';
 import '../../../../media/data/api/media_api.dart';
 import 'package:helmove/features/messages/domain/entities/message_placeholders.dart';
 
@@ -125,7 +126,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     try {
       await markConversationAsRead(event.otherUserId);
     } catch (e) {
-      // Silent error
+      AppLogger.warning('ChatBloc markAsRead failed: $e');
     }
   }
 
@@ -160,19 +161,41 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ) async {
     final currentState = state;
     if (currentState is ChatLoaded) {
-      emit(currentState.copyWith(isSending: true));
+      emit(currentState.copyWith(isSending: true, clearError: true));
       try {
         final newMessage = await sendMessage(
           receiverId: event.receiverId,
           content: event.content,
         );
-        final updatedMessages = List.of(currentState.messages)
-          ..insert(0, newMessage);
-        emit(
-          currentState.copyWith(messages: updatedMessages, isSending: false),
-        );
+        final latestState = state;
+        if (latestState is ChatLoaded) {
+          final updatedMessages = List.of(latestState.messages)
+            ..insert(0, newMessage);
+          emit(
+            latestState.copyWith(
+              messages: updatedMessages,
+              isSending: false,
+              clearError: true,
+            ),
+          );
+        }
       } catch (e) {
-        emit(_mapChatError(e));
+        final mapped = _mapChatError(e);
+        if (mapped.type == ChatErrorType.friendshipRequired) {
+          emit(mapped);
+        } else {
+          final latestState = state;
+          if (latestState is ChatLoaded) {
+            emit(
+              latestState.copyWith(
+                isSending: false,
+                errorMessage: mapped.message,
+              ),
+            );
+          } else {
+            emit(mapped);
+          }
+        }
       }
     }
   }
@@ -184,7 +207,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final currentState = state;
     if (currentState is! ChatLoaded) return;
 
-    emit(currentState.copyWith(isSending: true));
+    emit(currentState.copyWith(isSending: true, clearError: true));
     try {
       final url = await mediaApi.uploadImage(File(event.filePath));
       final caption = event.caption?.trim() ?? '';
@@ -198,14 +221,31 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       if (latestState is ChatLoaded) {
         final updatedMessages = List.of(latestState.messages)
           ..insert(0, newMessage);
-        emit(latestState.copyWith(messages: updatedMessages, isSending: false));
+        emit(
+          latestState.copyWith(
+            messages: updatedMessages,
+            isSending: false,
+            clearError: true,
+          ),
+        );
       }
     } catch (e) {
+      final mapped = _mapChatError(e);
+      if (mapped.type == ChatErrorType.friendshipRequired) {
+        emit(mapped);
+        return;
+      }
       final latestState = state;
       if (latestState is ChatLoaded) {
-        emit(latestState.copyWith(isSending: false));
+        emit(
+          latestState.copyWith(
+            isSending: false,
+            errorMessage: mapped.message,
+          ),
+        );
+      } else {
+        emit(mapped);
       }
-      emit(_mapChatError(e));
     }
   }
 
@@ -216,7 +256,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final currentState = state;
     if (currentState is! ChatLoaded) return;
 
-    emit(currentState.copyWith(isSending: true));
+    emit(currentState.copyWith(isSending: true, clearError: true));
     try {
       final url = await mediaApi.uploadAudio(File(event.filePath));
       final newMessage = await sendMessage(
@@ -226,23 +266,46 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         attachmentUrl: url,
         attachmentDurationSeconds: event.durationSeconds,
       );
-      // Local file cleanup after successful upload
-      try {
-        await File(event.filePath).delete();
-      } catch (_) {}
 
       final latestState = state;
       if (latestState is ChatLoaded) {
         final updatedMessages = List.of(latestState.messages)
           ..insert(0, newMessage);
-        emit(latestState.copyWith(messages: updatedMessages, isSending: false));
+        emit(
+          latestState.copyWith(
+            messages: updatedMessages,
+            isSending: false,
+            clearError: true,
+          ),
+        );
       }
     } catch (e) {
+      final mapped = _mapChatError(e);
+      if (mapped.type == ChatErrorType.friendshipRequired) {
+        emit(mapped);
+        return;
+      }
       final latestState = state;
       if (latestState is ChatLoaded) {
-        emit(latestState.copyWith(isSending: false));
+        emit(
+          latestState.copyWith(
+            isSending: false,
+            errorMessage: mapped.message,
+          ),
+        );
+      } else {
+        emit(mapped);
       }
-      emit(_mapChatError(e));
+    } finally {
+      // Başarı veya hata fark etmeksizin geçici ses dosyasını temizle.
+      try {
+        final file = File(event.filePath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (e) {
+        AppLogger.warning('ChatBloc temp voice file cleanup failed: $e');
+      }
     }
   }
 
@@ -278,9 +341,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     if (currentState is ChatLoaded) {
       // Try to parse the incoming SignalR message data optimistically
       try {
-        if (event.messageData is Map<String, dynamic>) {
+        if (event.messageData is Map) {
           final incomingMessage = MessageModel.fromJson(
-            event.messageData as Map<String, dynamic>,
+            Map<String, dynamic>.from(event.messageData as Map),
           );
 
           // Avoid duplicates
@@ -308,8 +371,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           }
           return;
         }
-      } catch (_) {
-        // If parsing fails, fall back to a silent reload
+      } catch (e) {
+        AppLogger.warning('ChatBloc receiveMessage parse failed: $e');
       }
 
       // Fallback: reload without showing loading spinner
@@ -320,8 +383,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         messages.sort((a, b) => b.sentAt.compareTo(a.sentAt));
         emit(currentState.copyWith(messages: messages));
         add(MarkAsRead(currentState.otherUserId));
-      } catch (_) {
-        // Silent error - don't disrupt the UI
+      } catch (e) {
+        AppLogger.warning('ChatBloc receiveMessage reload failed: $e');
       }
     }
   }
@@ -344,7 +407,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
         emit(currentState.copyWith(messages: updatedMessages));
       } catch (e) {
-        // Handle error if needed
+        AppLogger.warning('ChatBloc editMessage failed: $e');
       }
     }
   }
@@ -362,7 +425,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             .toList();
         emit(currentState.copyWith(messages: updatedMessages));
       } catch (e) {
-        // Handle error
+        AppLogger.warning('ChatBloc deleteMessage failed: $e');
       }
     }
   }
@@ -393,9 +456,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final currentState = state;
     if (currentState is ChatLoaded) {
       try {
-        if (event.messageData is Map<String, dynamic>) {
+        if (event.messageData is Map) {
           final editedMessage = MessageModel.fromJson(
-            event.messageData as Map<String, dynamic>,
+            Map<String, dynamic>.from(event.messageData as Map),
           );
 
           final updatedMessages = currentState.messages.map((m) {
@@ -407,7 +470,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
           emit(currentState.copyWith(messages: updatedMessages));
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('ChatBloc messageEdited parse failed: $e');
+      }
     }
   }
 

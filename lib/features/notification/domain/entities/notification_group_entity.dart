@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:equatable/equatable.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 
 // type int değerleri: 0=General, 1=FriendRequest, 2=Follow, 3=Like,
 // 4=Comment, 5=VoiceSessionInvite, 9=GroupRideInvite, 14=DirectMessage
@@ -37,7 +38,9 @@ class NotificationGroupEntity extends Equatable {
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) return decoded;
       if (decoded is Map) return decoded.map((k, v) => MapEntry(k.toString(), v));
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('NotificationGroupEntity parsedDataJson failed: $e');
+    }
     return null;
   }
 
@@ -57,6 +60,7 @@ class NotificationGroupEntity extends Equatable {
   int? get sessionId => _readInt(const ['sessionId', 'voiceSessionId']);
   int? get rideId    => _readInt(const ['rideId', 'groupRideId']);
   int? get relatedId => _readInt(const ['contentId', 'relatedId']);
+  String? get invitationStatus => parsedDataJson?['invitationStatus']?.toString();
 
   String? get groupName {
     final data = parsedDataJson;
@@ -78,7 +82,10 @@ class NotificationGroupEntity extends Equatable {
     }
   }
 
-  NotificationGroupEntity copyWithRead() => NotificationGroupEntity(
+  NotificationGroupEntity copyWith({
+    bool? isRead,
+    String? latestDataJson,
+  }) => NotificationGroupEntity(
         actorId: actorId,
         actorUsername: actorUsername,
         actorProfilePicture: actorProfilePicture,
@@ -87,10 +94,12 @@ class NotificationGroupEntity extends Equatable {
         latestNotificationId: latestNotificationId,
         latestTitle: latestTitle,
         latestBody: latestBody,
-        latestDataJson: latestDataJson,
-        isRead: true,
+        latestDataJson: latestDataJson ?? this.latestDataJson,
+        isRead: isRead ?? this.isRead,
         lastActivityAt: lastActivityAt,
       );
+
+  NotificationGroupEntity copyWithRead() => copyWith(isRead: true);
 
   @override
   List<Object?> get props => [

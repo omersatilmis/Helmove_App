@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
@@ -67,8 +69,13 @@ class VoiceRecorderController {
     _startedAt = null;
     if (p != null) {
       try {
-        await Future.delayed(const Duration(milliseconds: 50));
-      } catch (_) {}
+        final file = File(p);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (e) {
+        AppLogger.warning('VoiceRecorder cancel cleanup failed: $e');
+      }
     }
   }
 
