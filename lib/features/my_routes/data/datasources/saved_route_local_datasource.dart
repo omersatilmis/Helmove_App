@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/utils/app_logger.dart';
+
 /// ESKİ lokal depo — artık yalnızca tek seferlik lokal→remote taşıma için
 /// okunur. Kaynak backend'e (`/api/saved-routes`) geçti; yeni kayıt buraya
 /// yazılmaz. Tüm kayıtlar taşınınca key silinir.
@@ -20,8 +22,11 @@ class SavedRouteLocalDatasource {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-    } catch (_) {
+    } catch (e) {
       // Bozuk veri — taşınacak bir şey yok say, key'i temizle.
+      AppLogger.warning(
+        'SavedRouteLocalDatasource: bozuk legacy veri temizlendi: $e',
+      );
       await _prefs.remove(_key);
       return [];
     }

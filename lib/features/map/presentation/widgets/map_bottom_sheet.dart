@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import '../../domain/entities/location_entity.dart';
 import '../providers/map_bloc.dart';
@@ -293,54 +294,74 @@ class _ExpandableSheetState extends State<_ExpandableSheet>
             _activeHeight = null;
           });
         },
-        child: Material(
-          color: theme.colorScheme.surface,
-          elevation: 12,
-          shadowColor: Colors.black.withValues(alpha: 0.18),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            key: _contentKey,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.isExpandable ? _toggleExpand : null,
-                onVerticalDragStart: widget.isExpandable ? _handleDragStart : null,
-                onVerticalDragUpdate: widget.isExpandable ? _handleDragUpdate : null,
-                onVerticalDragEnd: widget.isExpandable ? _handleDragEnd : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.25,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            // Canlı BackdropFilter yerine yarı saydam yüksek kontrast yüzey:
+            // harita kaydırılırken/sürüklenirken GPU readback maliyetini keser.
+            color: theme.brightness == Brightness.dark
+                ? AppColors.darkBackground.withValues(alpha: 0.94)
+                : Colors.white.withValues(alpha: 0.95),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: theme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : Colors.black.withValues(alpha: 0.08),
+                width: 1,
+              ),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: Column(
+              key: _contentKey,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.isExpandable ? _toggleExpand : null,
+                  onVerticalDragStart: widget.isExpandable
+                      ? _handleDragStart
+                      : null,
+                  onVerticalDragUpdate: widget.isExpandable
+                      ? _handleDragUpdate
+                      : null,
+                  onVerticalDragEnd: widget.isExpandable
+                      ? _handleDragEnd
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Center(
+                      child: Container(
+                        width: 38,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: theme.brightness == Brightness.dark
+                              ? Colors.white.withValues(alpha: 0.24)
+                              : Colors.black.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Flexible(
-                // Expanded route sheet maxHeight'i doldurur ve scroll eder;
-                // collapsed/destination doğal boyutta, scroll kapalı.
-                fit: (widget.isExpandable && expanded)
-                    ? FlexFit.tight
-                    : FlexFit.loose,
-                child: SingleChildScrollView(
-                  physics: (widget.isExpandable && expanded)
-                      ? const BouncingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  padding: contentPadding,
-                  child: widget.content,
+                Flexible(
+                  fit: (widget.isExpandable && expanded)
+                      ? FlexFit.tight
+                      : FlexFit.loose,
+                  child: SingleChildScrollView(
+                    physics: (widget.isExpandable && expanded)
+                        ? const BouncingScrollPhysics()
+                        : const NeverScrollableScrollPhysics(),
+                    padding: contentPadding,
+                    child: widget.content,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

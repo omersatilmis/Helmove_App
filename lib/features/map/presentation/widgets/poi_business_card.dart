@@ -1,19 +1,21 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 
 class PoiBusinessCard extends StatelessWidget {
   final String title;
-  final String distance; // Kalan mesafe
-  final String? imageUrl; // İşletmenin görseli
-  final VoidCallback? onDirectionsTap; // Yol tarifi aksiyonu
-  final VoidCallback? onAddStopTap; // Durak ekle aksiyonu
-  final String duration; // Kalan süre (ETA)
-  final String type; // İşletme türü (Örn: Benzin İstasyonu, Kafe)
-  final String rating; // İşletme puanı
-  final String reviewCount; // İşletme yorum sayısı
-  final String isOpen; // İşletme açık mı ("Açık" veya "Kapalı")
-  final String address; // İşletme adresi
+  final String distance;
+  final String? imageUrl;
+  final VoidCallback? onDirectionsTap;
+  final VoidCallback? onAddStopTap;
+  final String duration;
+  final String type;
+  final String rating;
+  final String reviewCount;
+  final String isOpen;
+  final String address;
 
   const PoiBusinessCard({
     super.key,
@@ -32,57 +34,52 @@ class PoiBusinessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.black.withValues(alpha: 0.08);
     final isCurrentlyOpen =
         isOpen.toLowerCase().contains('açık') ||
         isOpen.toLowerCase().contains('open');
     final statusColor = isCurrentlyOpen
-        ? Colors.greenAccent.shade400
-        : Colors.redAccent.shade400;
+        ? const Color(0xFF34C759)
+        : const Color(0xFFFF453A);
 
     return Container(
-      height: 190, // Optimize edilmiş ferah yükseklik
+      height: 192,
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: isDark ? AppColors.darkSurface : const Color(0xFF1C1C1E),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: hairline, width: 1),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // --- 1. GÖRSEL ALANI (En Alt Katman) ---
           if (imageUrl != null && imageUrl!.isNotEmpty)
             CachedNetworkImage(
               imageUrl: imageUrl!,
               fit: BoxFit.cover,
-              placeholder: (context, url) => _buildPlaceholder(),
-              errorWidget: (context, url, error) => _buildPlaceholder(),
+              placeholder: (_, _) => _buildPlaceholder(),
+              errorWidget: (_, _, _) => _buildPlaceholder(),
             )
           else
             _buildPlaceholder(),
 
-          // --- 2. ÜST HAFİF GRADIENT (Açık görselde okunabilirlik için) ---
+          // Üst okunabilirlik gradyanı
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: 70,
-            child: Container(
+            height: 76,
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.25),
+                    Colors.black.withValues(alpha: 0.50),
                     Colors.transparent,
                   ],
                 ),
@@ -90,86 +87,104 @@ class PoiBusinessCard extends StatelessWidget {
             ),
           ),
 
-          // --- 2. SİYAH GRADIENT (Yazıları okutmak için %50'den aşağıya yayılan) ---
+          // Alt okunabilirlik gradyanı
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
-            height: 110,
-            child: Container(
-              decoration: const BoxDecoration(
+            height: 112,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black87, Colors.black],
-                  stops: [0.0, 0.4, 1.0],
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.78),
+                    Colors.black.withValues(alpha: 0.92),
+                  ],
+                  stops: const [0.0, 0.45, 1.0],
                 ),
               ),
             ),
           ),
 
-          // --- 3. EN ÜST SATIR (Durum + Süre ve Butonlar) ---
+          // Üst satır: durum kapsülü + aksiyon ikonları
           Positioned(
             top: 12,
             left: 12,
             right: 12,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // SOL ÜST: Durum + Süre ve altına Tür + Mesafe
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: isOpen,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: statusColor,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.54),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            width: 1,
                           ),
+                        ),
+                        child: Text.rich(
                           TextSpan(
-                            text: ' • $duration',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
+                            children: [
+                              TextSpan(
+                                text: isOpen,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                              TextSpan(
+                                text: ' · $duration',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$type  •  $distance',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 12,
+                      const SizedBox(height: 5),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          '$type · $distance',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 11.5,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-
-                // SAĞ ÜST: Aksiyon İkonları
                 Row(
                   children: [
-                    _GlassIconButton(
+                    _CardActionCircle(
                       icon: Icons.add_location_alt_outlined,
                       onTap: onAddStopTap ?? () {},
                     ),
                     const SizedBox(width: 8),
-                    _GlassIconButton(
+                    _CardActionCircle(
                       icon: Icons.navigation_rounded,
                       onTap: onDirectionsTap ?? () {},
-                      isPrimary: true,
-                      colorScheme: colorScheme,
+                      accent: true,
                     ),
                   ],
                 ),
@@ -177,82 +192,94 @@ class PoiBusinessCard extends StatelessWidget {
             ),
           ),
 
-          // --- 4. EN ALT SATIRLAR (Metin Bilgileri) ---
+          // Alt satırlar: başlık, puan rozeti, adres
           Positioned(
-            bottom: 12,
+            bottom: 13,
             left: 14,
             right: 14,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. SATIR: İşletme Adı ve Puan
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Text(
                         title,
-                        style: AppTextStyles.bodyMedium.copyWith(
+                        style: AppTextStyles.h3.copyWith(
                           color: Colors.white,
-                          fontSize: 18, // Başlık dev gibi, net okunsun
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: -0.5,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Puan ve Yorum Sayısı (En sağda)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          color: Colors.amber,
-                          size: 16,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.56),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          width: 1,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          rating,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            color: Color(0xFFFFC857),
+                            size: 14,
                           ),
-                        ),
-                        Text(
-                          ' ($reviewCount)',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w400,
+                          const SizedBox(width: 3),
+                          Text(
+                            rating,
+                            style: const TextStyle(
+                              fontFamily: 'Urbanist',
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                          Text(
+                            ' ($reviewCount)',
+                            style: const TextStyle(
+                              fontFamily: 'Urbanist',
+                              color: Colors.white70,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 6),
-
-                // 2. SATIR: İşletme Adresi
+                const SizedBox(height: 5),
                 Row(
                   children: [
                     const Icon(
-                      Icons.location_on_rounded,
-                      color: Colors.white60,
-                      size: 14,
+                      Icons.location_on_outlined,
+                      color: Colors.white70,
+                      size: 13.5,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         address,
                         style: AppTextStyles.bodySmall.copyWith(
-                          color: Colors.white60,
-                          fontWeight: FontWeight.w300,
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w400,
                           fontSize: 12,
                         ),
-                        maxLines: 1, // Sığmazsa ... koysun
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -266,50 +293,53 @@ class PoiBusinessCard extends StatelessWidget {
     );
   }
 
-  // Resim yoksa çıkacak modern placeholder
   Widget _buildPlaceholder() {
-    return Container(
-      color: const Color(0xFF1E1E1E), // Daha tok bir arka plan
-      child: const Center(
-        child: Icon(Icons.image_outlined, color: Colors.white24, size: 48),
+    return const ColoredBox(
+      color: Color(0xFF1C1917),
+      child: Center(
+        child: Icon(Icons.image_outlined, color: Colors.white24, size: 46),
       ),
     );
   }
 }
 
-// --- SAĞ ÜSTTEKİ MODERN (YARI SAYDAM) İKON BUTONU ---
-class _GlassIconButton extends StatelessWidget {
+class _CardActionCircle extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  final bool isPrimary;
-  final ColorScheme? colorScheme;
+  final bool accent;
 
-  const _GlassIconButton({
+  const _CardActionCircle({
     required this.icon,
     required this.onTap,
-    this.isPrimary = false,
-    this.colorScheme,
+    this.accent = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = isPrimary && colorScheme != null
-        ? colorScheme!.primary.withValues(alpha: 0.9)
-        : Colors.black.withValues(alpha: 0.6);
-
     return Material(
-      color: bgColor,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
+      color: accent
+          ? AppColors.darkPrimarySoftFill.withValues(alpha: 0.72)
+          : Colors.black.withValues(alpha: 0.56),
+      shape: CircleBorder(
+        side: BorderSide(
+          color: accent
+              ? AppColors.darkPrimarySoftBorder
+              : Colors.white.withValues(alpha: 0.22),
+          width: 1,
+        ),
+      ),
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         customBorder: const CircleBorder(),
         child: Padding(
-          padding: const EdgeInsets.all(8.0), // Buton tıklama alanı
+          padding: const EdgeInsets.all(8.5),
           child: Icon(
             icon,
-            size: 20,
-            color: Colors.white, // Resmin üstünde daima beyaz görünmeli
+            size: 19,
+            color: accent ? AppColors.darkPrimarySoftText : Colors.white,
           ),
         ),
       ),

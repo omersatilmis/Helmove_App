@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/core/config/app_feature_flags.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:share_plus/share_plus.dart' as share_plus;
@@ -33,7 +35,7 @@ class MapBottomSheetDestination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
     final isStartSelected = startPoint != null;
     final isEndSelected = endPoint != null;
@@ -44,6 +46,29 @@ class MapBottomSheetDestination extends StatelessWidget {
             ? location.context!.join(', ')
             : null) ??
         location.country;
+
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,21 +82,20 @@ class MapBottomSheetDestination extends StatelessWidget {
                     ? l10n.map_select_stop_hint
                     : location.label,
                 style: AppTextStyles.h2.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                  color: theme.colorScheme.onSurface,
-                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                  color: primaryText,
+                  fontSize: 21,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 8),
-            if (!isSelectionMode ||
-                location.label != placeholderLabel) ...[
+            if (!isSelectionMode || location.label != placeholderLabel) ...[
               if (AppFeatureFlags.showSaveDestinationButton) ...[
                 _ActionIcon(
-                  icon: Icons.bookmark_border,
+                  icon: Icons.bookmark_border_rounded,
                   tooltip: l10n.save,
                   onTap: () {},
                 ),
@@ -87,6 +111,7 @@ class MapBottomSheetDestination extends StatelessWidget {
                 icon: Icons.close_rounded,
                 tooltip: l10n.cancel,
                 onTap: () {
+                  HapticFeedback.selectionClick();
                   final bloc = context.read<MapBloc>();
                   bloc.add(MapSelectLocation(null));
                   if (isSelectionMode) {
@@ -99,27 +124,33 @@ class MapBottomSheetDestination extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         if (isLoading) ...[
-          _buildSkeletonBar(theme, width: double.infinity, height: 16),
+          _buildSkeletonBar(secondaryText, width: double.infinity, height: 14),
           const SizedBox(height: 6),
-          _buildSkeletonBar(theme, width: 220, height: 16),
+          _buildSkeletonBar(secondaryText, width: 200, height: 14),
         ] else if (subtitle != null && subtitle.trim().isNotEmpty)
           Text(
             subtitle,
             style: AppTextStyles.bodySmall.copyWith(
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+              color: secondaryText,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (isSelectionMode)
-          _buildSelectionButton(context, theme)
+          _buildSelectionButton(context, isDark)
         else
-          // --- 3 YAN YANA MODERN BUTON (Bitiş, Başlangıç, Yol Tarifi) ---
           Row(
             children: [
               Expanded(
-                child: _PointActionButton(
-                  onPressed: () {
+                child: _CapsuleActionButton(
+                  label: l10n.map_point_destination,
+                  icon: Icons.flag_rounded,
+                  fill: isEndSelected ? neutralFill : softFill,
+                  border: isEndSelected ? neutralBorder : softBorder,
+                  fg: isEndSelected ? neutralText : softText,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
                     context.read<MapBloc>().add(
                       MapPointSelectedFromMap(
                         point: location.point,
@@ -129,17 +160,18 @@ class MapBottomSheetDestination extends StatelessWidget {
                     );
                     context.read<MapBloc>().add(MapSelectLocation(null));
                   },
-                  icon: Icons.flag_rounded,
-                  label: l10n.map_point_destination,
-                  isSelected: isEndSelected,
-                  filledColor: Colors.deepOrange.shade500, // Farklı Ton Turuncu
-                  outlinedColor: Colors.orange.shade600,   // Outlined Turuncu
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
-                child: _PointActionButton(
-                  onPressed: () {
+                child: _CapsuleActionButton(
+                  label: l10n.map_point_origin,
+                  icon: Icons.my_location_rounded,
+                  fill: neutralFill,
+                  border: neutralBorder,
+                  fg: isStartSelected ? neutralText : primaryText,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
                     context.read<MapBloc>().add(
                       MapPointSelectedFromMap(
                         point: location.point,
@@ -149,55 +181,25 @@ class MapBottomSheetDestination extends StatelessWidget {
                     );
                     context.read<MapBloc>().add(MapSelectLocation(null));
                   },
-                  icon: Icons.my_location_rounded,
-                  label: l10n.map_point_origin,
-                  isSelected: isStartSelected,
-                  filledColor: Colors.orange.shade600,     // Farklı Ton Turuncu
-                  outlinedColor: Colors.orange.shade600,   // Outlined Turuncu
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
-                child: AppFrostedTextButton(
-                  text: l10n.map_get_directions,
-                  onPressed: (canRoute && !isRouting)
-                      ? () => context.read<MapBloc>().add(MapRouteRequested())
+                child: _CapsuleActionButton(
+                  label: l10n.map_get_directions,
+                  icon: Icons.directions_rounded,
+                  isLoading: isRouting,
+                  fill: canRoute ? softFill : neutralFill,
+                  border: canRoute ? softBorder : neutralBorder,
+                  fg: canRoute
+                      ? softText
+                      : secondaryText.withValues(alpha: 0.45),
+                  onTap: (canRoute && !isRouting)
+                      ? () {
+                          HapticFeedback.selectionClick();
+                          context.read<MapBloc>().add(MapRouteRequested());
+                        }
                       : null,
-                  height: 48,
-                  fontSize: 12,
-                  borderRadius: 20,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  backgroundColor: canRoute
-                      ? Colors.black
-                      : theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.08,
-                        ),
-                  textColor: canRoute
-                      ? Colors.white
-                      : theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.4,
-                        ),
-                  borderColor: canRoute
-                      ? Colors.black
-                      : theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.15,
-                        ),
-                  child: isRouting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(l10n.map_get_directions),
-                        ),
                 ),
               ),
             ],
@@ -206,7 +208,7 @@ class MapBottomSheetDestination extends StatelessWidget {
     );
   }
 
-  Widget _buildSelectionButton(BuildContext context, ThemeData theme) {
+  Widget _buildSelectionButton(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
     final isAlreadyAdded = stops.any((stop) => _isSamePoint(stop, location));
     final isStartPoint =
@@ -214,42 +216,55 @@ class MapBottomSheetDestination extends StatelessWidget {
     final isEndPoint = endPoint != null && _isSamePoint(endPoint!, location);
     final isMarked = isAlreadyAdded || isStartPoint || isEndPoint;
     final isPlaceholder = location.label == l10n.map_select_stop_hint;
-    final isDark = theme.brightness == Brightness.dark;
+
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
 
     return Row(
       children: [
         Expanded(
           flex: 1,
-          child: AppFrostedTextButton(
-            text: l10n.back,
-            onPressed: () =>
-                context.read<MapBloc>().add(MapToggleStopSelectionMode(false)),
-            backgroundColor: isDark
-                ? Colors.white.withValues(alpha: 0.1)
-                : Colors.black.withValues(alpha: 0.05),
-            textColor: theme.colorScheme.onSurface,
-            height: 48,
-            fontSize: 14,
+          child: _CapsuleActionButton(
+            label: l10n.back,
+            fill: neutralFill,
+            border: neutralBorder,
+            fg: neutralText,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              context.read<MapBloc>().add(MapToggleStopSelectionMode(false));
+            },
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           flex: 2,
-          child: AppFrostedTextButton(
-            text: isMarked ? l10n.map_stop_selected : l10n.map_select_stop,
-            onPressed: (isMarked || isPlaceholder)
+          child: _CapsuleActionButton(
+            label: isMarked ? l10n.map_stop_selected : l10n.map_select_stop,
+            fill: isMarked ? neutralFill : softFill,
+            border: isMarked ? neutralBorder : softBorder,
+            fg: isMarked ? neutralText.withValues(alpha: 0.45) : softText,
+            onTap: (isMarked || isPlaceholder)
                 ? null
-                : () => context.read<MapBloc>().add(
-                  MapAddStopRequested(location),
-                ),
-            backgroundColor: isMarked
-                ? theme.colorScheme.onSurface.withValues(alpha: 0.1)
-                : theme.colorScheme.primary,
-            textColor: isMarked
-                ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
-                : theme.colorScheme.onPrimary,
-            height: 48,
-            fontSize: 14,
+                : () {
+                    HapticFeedback.selectionClick();
+                    context.read<MapBloc>().add(MapAddStopRequested(location));
+                  },
           ),
         ),
       ],
@@ -257,7 +272,7 @@ class MapBottomSheetDestination extends StatelessWidget {
   }
 
   Widget _buildSkeletonBar(
-    ThemeData theme, {
+    Color color, {
     required double width,
     required double height,
   }) {
@@ -265,14 +280,14 @@ class MapBottomSheetDestination extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(height / 2),
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
       ),
     );
   }
 
   bool _isSamePoint(LocationEntity a, LocationEntity b) {
-    const eps = 0.00001; // ~1 metre tolerans
+    const eps = 0.00001;
     return (a.point.coordinates.lng - b.point.coordinates.lng).abs() < eps &&
         (a.point.coordinates.lat - b.point.coordinates.lat).abs() < eps;
   }
@@ -294,6 +309,7 @@ class MapBottomSheetDestination extends StatelessWidget {
   }
 
   void _shareLocation() {
+    HapticFeedback.selectionClick();
     final link = _buildLocationShareLink();
     share_plus.SharePlus.instance.share(
       share_plus.ShareParams(uri: Uri.parse(link)),
@@ -314,61 +330,84 @@ class _ActionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Transform.translate(
-      offset: const Offset(0, -2),
-      child: Tooltip(
-        message: tooltip,
-        child: AppFrostedButton(
-          icon: icon,
-          onTap: onTap,
-          size: 34,
-          iconSize: 18,
-        ),
+    return Tooltip(
+      message: tooltip,
+      child: AppFrostedButton(
+        icon: icon,
+        onTap: onTap,
+        size: 34,
+        iconSize: 17,
       ),
     );
   }
 }
 
-// --- RENK VE CAM MOTORU (Senin İstediğin Kurallara Göre) ---
-class _PointActionButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  final IconData icon;
+class _CapsuleActionButton extends StatelessWidget {
   final String label;
-  final bool isSelected;
-  final Color filledColor;
-  final Color outlinedColor;
+  final IconData? icon;
+  final Color fill;
+  final Color border;
+  final Color fg;
+  final bool isLoading;
+  final VoidCallback? onTap;
 
-  const _PointActionButton({
-    required this.onPressed,
-    required this.icon,
+  const _CapsuleActionButton({
     required this.label,
-    required this.isSelected,
-    required this.filledColor,
-    required this.outlinedColor,
+    this.icon,
+    required this.fill,
+    required this.border,
+    required this.fg,
+    this.isLoading = false,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    // SEÇİLİYSE: Arka planı outlined (çerçeve) renginden beslenir ama saydamdır.
-    // SEÇİLİ DEĞİLSE: Farklı ton turuncu renginden beslenir.
-    final bgColor = isSelected ? outlinedColor : filledColor;
-    
-    // SEÇİLİYSE: İkon ve yazı Turuncu (Outlined)
-    // SEÇİLİ DEĞİLSE: İkon ve yazı Bembeyaz (Filled)
-    final itemColor = isSelected ? outlinedColor : Colors.white;
-
-    return AppFrostedTextButton(
-      text: label,
-      onPressed: onPressed,
-      height: 48,
-      fontSize: 12,
-      borderRadius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      backgroundColor: isSelected ? Colors.transparent : bgColor,
-      textColor: itemColor,
-      borderColor: isSelected ? outlinedColor : null,
-      borderWidth: isSelected ? 1.4 : 1,
-      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+    return SizedBox(
+      height: 46,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          backgroundColor: fill,
+          disabledBackgroundColor: fill,
+          foregroundColor: fg,
+          disabledForegroundColor: fg,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          shape: StadiumBorder(
+            side: BorderSide(color: border, width: 1),
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: 17,
+                height: 17,
+                child: CircularProgressIndicator.adaptive(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(fg),
+                ),
+              )
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 15, color: fg),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: 'Urbanist',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
     );
   }
 }

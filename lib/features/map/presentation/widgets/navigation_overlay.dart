@@ -1,7 +1,8 @@
-import 'dart:ui';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
@@ -35,19 +36,18 @@ class NavigationTopHud extends StatelessWidget {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1A1A2E).withValues(alpha: 0.82),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A2E).withValues(alpha: 0.93),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
+              ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
                     children: [
                       _ManeuverIcon(
@@ -63,9 +63,7 @@ class NavigationTopHud extends StatelessWidget {
                           children: [
                             Text(
                               step?.instruction ??
-                                  AppLocalizations.of(
-                                    context,
-                                  )!.continueOnRoute,
+                                  AppLocalizations.of(context)!.continueOnRoute,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
@@ -75,7 +73,8 @@ class NavigationTopHud extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (step?.name != null && step!.name!.isNotEmpty) ...[
+                            if (step?.name != null &&
+                                step!.name!.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Text(
                                 step.name!,
@@ -131,8 +130,6 @@ class NavigationTopHud extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
-            ),
           ),
         );
       },
@@ -175,49 +172,43 @@ class NavigationSpeakingIndicator extends StatelessWidget {
 
         return Align(
           alignment: Alignment.topCenter,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1A1A2E).withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: _speakGreen.withValues(alpha: 0.55),
-                    width: 1.2,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1A2E).withValues(alpha: 0.93),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: _speakGreen.withValues(alpha: 0.55),
+                width: 1.2,
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(10, 6, 16, 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _PulsingDot(color: _speakGreen),
+                const SizedBox(width: 8),
+                _AvatarStack(
+                  speakers: speakers.take(3).toList(),
+                  ringColor: _speakGreen,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    _label(
+                      speakers,
+                      state.currentUserId,
+                      AppLocalizations.of(context)!,
+                    ),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                padding: const EdgeInsets.fromLTRB(10, 6, 16, 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const _PulsingDot(color: _speakGreen),
-                    const SizedBox(width: 8),
-                    _AvatarStack(
-                      speakers: speakers.take(3).toList(),
-                      ringColor: _speakGreen,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        _label(
-                          speakers,
-                          state.currentUserId,
-                          AppLocalizations.of(context)!,
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
         );
@@ -277,10 +268,7 @@ class _AvatarStack extends StatelessWidget {
       child: Stack(
         children: [
           for (int i = 0; i < speakers.length; i++)
-            Positioned(
-              left: i * overlap,
-              child: _avatar(speakers[i], size),
-            ),
+            Positioned(left: i * overlap, child: _avatar(speakers[i], size)),
         ],
       ),
     );
@@ -301,7 +289,7 @@ class _AvatarStack extends StatelessWidget {
             ? Image.network(
                 p.profileImage!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _initials(p),
+                errorBuilder: (_, _, _) => _initials(p),
               )
             : _initials(p),
       ),
@@ -388,10 +376,12 @@ class _PulsingDotState extends State<_PulsingDot>
 
 class NavigationBottomHud extends StatelessWidget {
   final double? currentSpeedKmh;
+  final ValueListenable<double?>? speedListenable;
 
   const NavigationBottomHud({
     super.key,
     this.currentSpeedKmh,
+    this.speedListenable,
   });
 
   @override
@@ -434,77 +424,111 @@ class NavigationBottomHud extends StatelessWidget {
         // sadece home indicator (safe area) kadar iç boşluk bırak.
         final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
-        return ClipRRect(
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(24)),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1A1A2E).withValues(alpha: 0.88),
-                  border: Border(
-                    top: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
-                ),
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomSafe),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Üst satır: bilgi pilleri tam genişlikte eşit dağılım
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _InfoPill(
+        return Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A2E).withValues(alpha: 0.94),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomSafe),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Üst satır: bilgi pilleri tam genişlikte eşit dağılım
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  speedListenable != null
+                      ? ValueListenableBuilder<double?>(
+                          valueListenable: speedListenable!,
+                          builder: (context, speed, _) => _InfoPill(
+                            top: speed != null
+                                ? speed.toStringAsFixed(0)
+                                : '—',
+                            bottom: l10n.speedUnitKmh,
+                            icon: Icons.speed,
+                          ),
+                        )
+                      : _InfoPill(
                           top: speedStr,
-                          bottom: 'km/s',
+                          bottom: l10n.speedUnitKmh,
                           icon: Icons.speed,
                         ),
-                        _InfoPill(
-                          top: remainingKm >= 1
-                              ? remainingKm.toStringAsFixed(1)
-                              : (remainingKm * 1000).toInt().toString(),
-                          bottom: remainingKm >= 1 ? 'km' : 'm',
-                          icon: Icons.route,
-                        ),
-                        _InfoPill(
-                          top: etaStr,
-                          bottom: 'tahmini',
-                          icon: Icons.schedule,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    // Alt satır: butonlar sağa yaslanmış
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        _MenuButton(),
-                        const SizedBox(width: 10),
-                        ElevatedButton.icon(
-                          onPressed: () => context
-                              .read<MapBloc>()
-                              .add(MapStopNavigationPressed()),
-                          icon: const Icon(Icons.stop_circle_outlined, size: 20),
-                          label: Text(l10n.map_stop_navigation),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFD32F2F),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                      _InfoPill(
+                        top: remainingKm >= 1
+                            ? remainingKm.toStringAsFixed(1)
+                            : (remainingKm * 1000).toInt().toString(),
+                        bottom: remainingKm >= 1 ? 'km' : 'm',
+                        icon: Icons.route,
+                      ),
+                      _InfoPill(
+                        top: etaStr,
+                        bottom: 'tahmini',
+                        icon: Icons.schedule,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Alt satır: butonlar sağa yaslanmış
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      _MenuButton(),
+                      const SizedBox(width: 10),
+                      Builder(
+                        builder: (context) {
+                          final isDark =
+                              Theme.of(context).brightness == Brightness.dark;
+                          return SizedBox(
+                            height: 44,
+                            child: TextButton.icon(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                context.read<MapBloc>().add(
+                                  MapStopNavigationPressed(),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.stop_circle_rounded,
+                                size: 19,
+                              ),
+                              label: Text(
+                                l10n.map_stop_navigation,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              style: TextButton.styleFrom(
+                                backgroundColor: isDark
+                                    ? AppColors.darkDangerSoftFill
+                                    : AppColors.lightDangerSoftFill,
+                                foregroundColor: isDark
+                                    ? AppColors.darkDangerSoftText
+                                    : AppColors.lightDangerSoftText,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? AppColors.darkDangerSoftBorder
+                                        : AppColors.lightDangerSoftBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ),
-          );
+        );
       },
     );
   }
@@ -515,8 +539,11 @@ class _InfoPill extends StatelessWidget {
   final String bottom;
   final IconData icon;
 
-  const _InfoPill(
-      {required this.top, required this.bottom, required this.icon});
+  const _InfoPill({
+    required this.top,
+    required this.bottom,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -562,7 +589,11 @@ class _MenuButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
         ),
-        child: const Icon(Icons.grid_view_rounded, color: Colors.white, size: 20),
+        child: const Icon(
+          Icons.grid_view_rounded,
+          color: Colors.white,
+          size: 20,
+        ),
       ),
     );
   }
@@ -586,23 +617,20 @@ class _NavMenuSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface.withValues(alpha: 0.92),
-            border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.paddingOf(context).bottom + 16,
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.96),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.paddingOf(context).bottom + 16,
+      ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -643,8 +671,6 @@ class _NavMenuSheet extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
     );
   }
 }
@@ -654,7 +680,11 @@ class _NavTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _NavTile({required this.icon, required this.label, required this.onTap});
+  const _NavTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -703,12 +733,7 @@ class _ManeuverIcon extends StatelessWidget {
   final double size;
   final Color? color;
 
-  const _ManeuverIcon({
-    this.type,
-    this.modifier,
-    this.size = 40,
-    this.color,
-  });
+  const _ManeuverIcon({this.type, this.modifier, this.size = 40, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -728,14 +753,20 @@ class _ManeuverIcon extends StatelessWidget {
     if (t == 'arrive') return Icons.location_on;
     if (t == 'depart') return Icons.navigation;
     if (t == 'roundabout' || t == 'rotary') {
-      return m.contains('left') ? Icons.roundabout_left : Icons.roundabout_right;
+      return m.contains('left')
+          ? Icons.roundabout_left
+          : Icons.roundabout_right;
     }
     if (t == 'turn' || t == 'on ramp' || t == 'off ramp' || t == 'fork') {
       if (m.contains('uturn')) {
         return m.contains('left') ? Icons.u_turn_left : Icons.u_turn_right;
       }
-      if (m.contains('sharp left') || m.contains('left')) return Icons.turn_left;
-      if (m.contains('sharp right') || m.contains('right')) return Icons.turn_right;
+      if (m.contains('sharp left') || m.contains('left')) {
+        return Icons.turn_left;
+      }
+      if (m.contains('sharp right') || m.contains('right')) {
+        return Icons.turn_right;
+      }
       return Icons.straight;
     }
     if (t == 'continue' || t == 'new name' || t == 'merge') {

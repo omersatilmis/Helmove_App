@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/config/app_feature_flags.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import '../providers/map_bloc.dart';
 import '../providers/map_event.dart';
+import 'mock/poi_business_mock.dart';
 import 'poi_business_card.dart';
 import 'map_bottom_sheet.dart';
 import '../../../../core/widgets/app_frosted_button.dart';
@@ -75,20 +78,43 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
             ),
             InkWell(
               onTap: () {
+                HapticFeedback.selectionClick();
                 context.read<MapBloc>().add(MapToggleStopSelectionMode(true));
               },
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  l10n.map_select_on_map,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13,
-                  ),
-                ),
+              borderRadius: BorderRadius.circular(999),
+              child: Builder(
+                builder: (context) {
+                  final isDark =
+                      Theme.of(context).brightness == Brightness.dark;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkPrimarySoftFill
+                          : AppColors.lightPrimarySoftFill,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkPrimarySoftBorder
+                            : AppColors.lightPrimarySoftBorder,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      l10n.map_select_on_map,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: isDark
+                            ? AppColors.darkPrimarySoftText
+                            : AppColors.lightPrimarySoftText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -160,10 +186,14 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
                   ? Container(
                       key: const ValueKey('businesses_frame'),
                       decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        borderRadius: BorderRadius.circular(14),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkSurface
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.06),
                           width: 1,
                         ),
                       ),
@@ -330,7 +360,7 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
 
   Widget _buildBusinessList(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final items = _mockBusinessesForTab(_selectedPoiIndex);
+    final items = mockPoiBusinessesForTab(_selectedPoiIndex);
 
     return ListView.separated(
       shrinkWrap: true,
@@ -343,55 +373,17 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
           title: item.title,
           distance: item.distance,
           imageUrl: item.imageUrl,
-          duration: item.duration ?? '',
-          type: item.type ?? l10n.map_business_label,
-          rating: item.rating?.toString() ?? '0.0',
-          reviewCount: item.reviewCount?.toString() ?? '0',
-          isOpen: (item.isOpen ?? true)
+          duration: item.duration,
+          type: item.type,
+          rating: item.rating,
+          reviewCount: item.reviewCount,
+          isOpen: item.isOpen
               ? l10n.map_business_open
               : l10n.map_business_closed,
-          address: item.address ?? '',
+          address: item.address,
         );
       },
     );
-  }
-
-  List<_PoiBusinessMock> _mockBusinessesForTab(int index) {
-    switch (index) {
-      case 0:
-        return const [
-          _PoiBusinessMock(
-            'Shell',
-            '7/24 - 0.8 km',
-            '0.8 km',
-            duration: '2 dk',
-            type: 'Istasyon',
-            rating: 4.6,
-            reviewCount: 120,
-            isOpen: true,
-            imageUrl: '',
-          ),
-          _PoiBusinessMock('BP', 'Rota üzeri - 2.1 km', '2.1 km', duration: '4 dk'),
-          _PoiBusinessMock('Opet', 'İstasyon - 3.5 km', '3.5 km', duration: '6 dk'),
-        ];
-      case 1:
-        return const [
-          _PoiBusinessMock('Mola Noktası', 'Manzara - 1.4 km', '1.4 km', duration: '3 dk'),
-          _PoiBusinessMock('Kafe', 'Kahve + WC', '1.9 km', duration: '5 dk'),
-          _PoiBusinessMock('Park', 'Gölge alan', '2.6 km', duration: '7 dk'),
-        ];
-      case 2:
-        return const [
-          _PoiBusinessMock('Lastikçi', 'Acil servis', '1.2 km', duration: '4 dk'),
-          _PoiBusinessMock('Servis A', 'Bakım - 2.7 km', '2.7 km', duration: '6 dk'),
-          _PoiBusinessMock('Elektrik', 'Akü takviyesi', '3.8 km', duration: '8 dk'),
-        ];
-      default:
-        return const [
-          _PoiBusinessMock('Ekipman Dükkanı', 'Kask / Eldiven', '4.5 km', duration: '9 dk'),
-          _PoiBusinessMock('Outdoor', 'Mont / Yağmurluk', '6.2 km', duration: '12 dk'),
-        ];
-    }
   }
 
   Widget _buildSuggestionsList(BuildContext context, MapState state) {
@@ -472,29 +464,5 @@ class _MapBottomSheetAddStopState extends State<MapBottomSheetAddStop> {
       (icon: Icons.shopping_bag_rounded, label: l10n.map_poi_equipment),
     ];
   }
-}
-
-class _PoiBusinessMock {
-  final String title;
-  final String distance;
-  final String? imageUrl;
-  final String? duration;
-  final String? type;
-  final double? rating;
-  final int? reviewCount;
-  final bool? isOpen;
-  final String? address;
-
-  const _PoiBusinessMock(
-    this.title,
-    this.distance,
-    this.address, {
-    this.imageUrl,
-    this.duration,
-    this.type,
-    this.rating,
-    this.reviewCount,
-    this.isOpen,
-  });
 }
 

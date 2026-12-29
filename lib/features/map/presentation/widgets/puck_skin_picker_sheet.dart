@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/l10n/app_localizations.dart';
@@ -391,6 +392,11 @@ class _ColorDot extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final locked = !skin.isUnlocked;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final softBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -401,9 +407,9 @@ class _ColorDot extends StatelessWidget {
           color: _color,
           border: Border.all(
             color: isSelected
-                ? colorScheme.primary
+                ? softBorder
                 : colorScheme.onSurface.withValues(alpha: 0.15),
-            width: isSelected ? 3 : 1,
+            width: isSelected ? 2.5 : 1,
           ),
         ),
         child: locked
@@ -430,17 +436,17 @@ class _SkinBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 9,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w800,
           letterSpacing: 0.5,
         ),
       ),
@@ -470,20 +476,34 @@ class _PuckSkinTile extends StatelessWidget {
     final isSelected = card.containsKey(selectedKey);
     final locked = card.isFullyLocked;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected || isExpanded
-                ? colorScheme.primary
-                : colorScheme.onSurface.withValues(alpha: 0.1),
-            width: isSelected || isExpanded ? 2 : 1,
+            color: (isSelected || isExpanded) ? softBorder : hairline,
+            width: 1,
           ),
-          color: colorScheme.onSurface.withValues(alpha: 0.03),
+          color: (isSelected || isExpanded)
+              ? softFill
+              : (isDark ? AppColors.darkSurface : Colors.white),
         ),
         child: Column(
           children: [
@@ -510,21 +530,19 @@ class _PuckSkinTile extends StatelessWidget {
                     ),
                   ),
 
-                  // Sağ üst: gruptaki tüm varyantlar premium ise PLUS rozeti
                   if (card.variants.every((v) => v.isPremium))
                     const Align(
                       alignment: Alignment.topRight,
                       child: _SkinBadge(
                         label: 'PLUS',
-                        color: Color(0xFF2193b0),
+                        color: Color(0xFF0A84FF),
                       ),
                     ),
 
-                  // Sol üst: 3D modeli olan varyantlar işaretlenir
                   if (skin.has3DModel)
                     const Align(
                       alignment: Alignment.topLeft,
-                      child: _SkinBadge(label: '3D', color: Color(0xFF7B5CFF)),
+                      child: _SkinBadge(label: '3D', color: Color(0xFF8B5CF6)),
                     ),
 
                   if (isSelected)
@@ -533,7 +551,7 @@ class _PuckSkinTile extends StatelessWidget {
                       child: Icon(
                         Icons.check_circle_rounded,
                         size: 18,
-                        color: colorScheme.primary,
+                        color: softText,
                       ),
                     ),
                 ],
