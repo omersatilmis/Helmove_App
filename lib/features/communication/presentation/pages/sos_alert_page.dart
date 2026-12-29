@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:helmove/l10n/app_localizations.dart';
@@ -37,7 +38,9 @@ class _SosAlertPageState extends State<SosAlertPage> {
         }
         try {
           await HapticFeedback.vibrate();
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.warning('SosAlertPage vibrate failed: $e');
+        }
       }
       await Future<void>.delayed(const Duration(milliseconds: 1200));
     }
@@ -52,7 +55,9 @@ class _SosAlertPageState extends State<SosAlertPage> {
 
     try {
       await launchUrl(googleMapsUri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('SosAlertPage openInMaps failed: $e');
+    }
   }
 
   @override

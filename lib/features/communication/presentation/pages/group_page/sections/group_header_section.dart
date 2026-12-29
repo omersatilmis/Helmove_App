@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/widgets/app_frosted_button.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_entity.dart';
@@ -58,7 +60,9 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
         final currentDevices = await session.getDevices();
         _checkBluetooth(currentDevices);
       });
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('GroupHeaderSection audio session init failed: $e');
+    }
   }
 
   void _checkBluetooth(Iterable<AudioDevice> devices) {
@@ -110,7 +114,7 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
             Flexible(
               child: _buildMetaItem(
                 context,
-                Icons.map,
+                Icons.map_rounded,
                 l10n.routePrefix(widget.rideDetails?.endLocation ?? widget.data.destination ?? l10n.notAvailable),
                 flexible: true,
               ),
@@ -118,21 +122,21 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
             _buildDivider(context),
             _buildMetaItem(
               context,
-              Icons.bolt,
+              Icons.bolt_rounded,
               _getLocalizedOption(widget.rideDetails?.ridingStyle ?? widget.data.ridingStyle ?? 'Bilinmiyor', l10n),
             ),
             _buildDivider(context),
             _buildMetaItem(
               context,
-              Icons.bar_chart,
+              Icons.bar_chart_rounded,
               _getLocalizedOption(widget.rideDetails?.difficulty ?? 'Bilinmiyor', l10n),
             ),
             _buildDivider(context),
             _buildMetaItem(
               context,
               (widget.rideDetails?.isPrivate ?? (widget.data.privacy == "Private"))
-                  ? Icons.lock
-                  : Icons.public,
+                  ? Icons.lock_rounded
+                  : Icons.public_rounded,
               (widget.rideDetails?.isPrivate ?? (widget.data.privacy == "Private"))
                   ? l10n.private
                   : l10n.public,
@@ -149,46 +153,84 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
   }
 
   Widget _buildHeader(BuildContext context, ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final softAccent = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        AppFrostedButton(icon: Icons.arrow_back, size: 44, onTap: widget.onBack),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              widget.rideDetails?.title ?? widget.sessionDetails?.title ?? widget.data.groupName,
-              style: AppTextStyles.h2.copyWith(color: colorScheme.onSurface),
-              textAlign: TextAlign.right,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.data.sessionDuration ?? "00:00",
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+        AppFrostedButton(
+          icon: Icons.arrow_back_ios_new_rounded,
+          size: 44,
+          onTap: widget.onBack,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                widget.rideDetails?.title ?? widget.sessionDetails?.title ?? widget.data.groupName,
+                style: AppTextStyles.h2.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+              ),
+              const SizedBox(height: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.darkPrimarySoftFill
+                      : AppColors.lightPrimarySoftFill,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isDark
+                        ? AppColors.darkPrimarySoftBorder.withValues(alpha: 0.6)
+                        : AppColors.lightPrimarySoftBorder.withValues(alpha: 0.5),
+                    width: 1,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.circle,
-                  size: 4,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.data.sessionDuration ?? "00:00",
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: softAccent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Container(
+                      width: 3,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: softAccent.withValues(alpha: 0.55),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      "${widget.sessionDetails?.activeParticipantCount ?? (widget.data.currentParticipants ?? 0)} / ${widget.rideDetails?.maxParticipants ?? widget.data.maxParticipants ?? 0}",
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: softAccent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  "${widget.sessionDetails?.activeParticipantCount ?? (widget.data.currentParticipants ?? 0)} / ${widget.rideDetails?.maxParticipants ?? widget.data.maxParticipants ?? 0}",
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -196,13 +238,17 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
 
   Widget _buildIntercomBanner(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Bluetooth durumuna gore intercom aktiflik kartini ozellestir
-    final Color intercomColor = _isBluetoothConnected ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
+    final Color intercomColor = _isBluetoothConnected
+        ? const Color(0xFF34C759)
+        : (isDark ? AppColors.darkDangerSoftText : AppColors.lightDangerSoftText);
     final String intercomText = _isBluetoothConnected
         ? l10n.intercomActive
         : l10n.noIntercom;
-    final IconData intercomIcon = _isBluetoothConnected ? Icons.bluetooth : Icons.bluetooth_disabled;
+    final IconData intercomIcon = _isBluetoothConnected
+        ? Icons.bluetooth_rounded
+        : Icons.bluetooth_disabled_rounded;
 
     final isP2P =
         widget.rtcStatus == RtcConnectionStatus.p2pConnected ||
@@ -217,44 +263,50 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
     final IconData connectionIcon;
 
     if (isP2P) {
-      connectionColor = const Color(0xFF3B82F6);
+      connectionColor = const Color(0xFF0A84FF);
       connectionText = widget.rtcStatus == RtcConnectionStatus.p2pConnected
           ? l10n.p2pConnected
           : l10n.p2pConnecting;
-      connectionIcon = Icons.call;
+      connectionIcon = Icons.call_rounded;
     } else if (isSfu) {
-      connectionColor = const Color(0xFF8B5CF6);
+      connectionColor = const Color(0xFFBF5AF2);
       connectionText = widget.rtcStatus == RtcConnectionStatus.sfuConnected
           ? l10n.sfuConnected
           : l10n.sfuConnecting;
-      connectionIcon = Icons.hub;
+      connectionIcon = Icons.hub_rounded;
     } else if (isReconnecting) {
-      connectionColor = Colors.orange;
+      connectionColor = isDark
+          ? AppColors.darkPrimarySoftText
+          : AppColors.lightPrimarySoftText;
       connectionText = l10n.reconnectingStatus;
-      connectionIcon = Icons.sync;
+      connectionIcon = Icons.sync_rounded;
     } else {
-      connectionColor = Colors.grey;
+      connectionColor = isDark
+          ? AppColors.darkTextSecondary
+          : AppColors.lightTextSecondary;
       connectionText = l10n.waitingStatus;
-      connectionIcon = Icons.hourglass_empty;
+      connectionIcon = Icons.hourglass_empty_rounded;
     }
 
-    final intercomCard = _buildIntercomStatusCard(
-      color: intercomColor,
-      icon: intercomIcon,
-      title: intercomText,
-    );
-    final connectionCard = _buildIntercomStatusCard(
-      color: connectionColor,
-      icon: connectionIcon,
-      title: connectionText,
-    );
-
-    // Her zaman yatayda yan yana yerlestir
     return Row(
       children: [
-        Expanded(child: intercomCard),
-        const SizedBox(width: 12),
-        Expanded(child: connectionCard),
+        Expanded(
+          child: _buildIntercomStatusCard(
+            color: intercomColor,
+            icon: intercomIcon,
+            title: intercomText,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildIntercomStatusCard(
+            color: connectionColor,
+            icon: connectionIcon,
+            title: connectionText,
+            isDark: isDark,
+          ),
+        ),
       ],
     );
   }
@@ -263,26 +315,30 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
     required Color color,
     required IconData icon,
     required String title,
+    required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 13),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        color: color.withValues(alpha: isDark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.34 : 0.25),
+          width: 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
+          Icon(icon, color: color, size: 17),
+          const SizedBox(width: 7),
           Flexible(
             child: Text(
               title,
-              style: AppTextStyles.bodyMedium.copyWith(
+              style: AppTextStyles.bodySmall.copyWith(
                 color: color,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

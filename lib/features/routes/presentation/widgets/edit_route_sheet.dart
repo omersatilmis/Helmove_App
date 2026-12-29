@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
@@ -134,23 +136,17 @@ class _EditRouteFormState extends State<_EditRouteForm> {
             ],
           ),
           const SizedBox(height: 16),
-          TextField(
+          AppInputField(
             controller: _titleController,
-            maxLength: 60,
-            decoration: InputDecoration(
-              labelText: l10n.routeNameLabel,
-              border: const OutlineInputBorder(),
-            ),
+            label: l10n.routeNameLabel,
+            inputFormatters: [LengthLimitingTextInputFormatter(60)],
           ),
-          const SizedBox(height: 10),
-          TextField(
+          const SizedBox(height: 12),
+          AppInputField(
             controller: _descriptionController,
+            label: l10n.descriptionOptional,
             maxLines: 3,
-            maxLength: 280,
-            decoration: InputDecoration(
-              labelText: l10n.descriptionOptional,
-              border: const OutlineInputBorder(),
-            ),
+            inputFormatters: [LengthLimitingTextInputFormatter(280)],
           ),
           const SizedBox(height: 4),
           Text(

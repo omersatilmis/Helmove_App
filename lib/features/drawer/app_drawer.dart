@@ -143,7 +143,7 @@ class AppDrawer extends StatelessWidget {
               children: [
                 //Profilim Alanı
                 DrawerItem(
-                  iconPath: 'assets/icons/ic_profile.png',
+                  icon: Icons.person_outline_rounded,
                   title: AppLocalizations.of(context)!.myProfile,
                   onTap: () {
                     context.pop();
@@ -153,7 +153,7 @@ class AppDrawer extends StatelessWidget {
 
                 // Premium Alanı
                 DrawerItem(
-                  iconPath: 'assets/icons/ic_premium.png',
+                  icon: Icons.workspace_premium_rounded,
                   title: AppLocalizations.of(context)!.premiumPlans,
                   iconColor: const Color(0xFF9C27B0),
                   textColor: const Color(0xFF9C27B0),
@@ -169,7 +169,7 @@ class AppDrawer extends StatelessWidget {
                 // Topluluklar Alanı
                 if (AppFeatureFlags.showCommunityScreen)
                   DrawerItem(
-                    iconPath: 'assets/icons/ic_community.png',
+                    icon: Icons.groups_rounded,
                     title: AppLocalizations.of(context)!.communities,
                     onTap: () {
                       context.pop();
@@ -191,7 +191,7 @@ class AppDrawer extends StatelessWidget {
 
                 // Ayarlar Alanı
                 DrawerItem(
-                  iconPath: 'assets/icons/ic_settings.png',
+                  icon: Icons.settings_rounded,
                   title: AppLocalizations.of(context)!.settings,
                   onTap: () {
                     context.pop();
@@ -201,7 +201,7 @@ class AppDrawer extends StatelessWidget {
 
                 // Yardım Alanı
                 DrawerItem(
-                  iconPath: 'assets/icons/ic_help.png',
+                  icon: Icons.help_outline_rounded,
                   title: AppLocalizations.of(context)!.helpAndSupport,
                   onTap: () {
                     context.pop();
@@ -218,7 +218,7 @@ class AppDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
             child: DrawerItem(
-              iconPath: 'assets/icons/ic_logout.png',
+              icon: Icons.logout_rounded,
               title: AppLocalizations.of(context)!.logout,
               isDestructive: true,
               onTap: () {

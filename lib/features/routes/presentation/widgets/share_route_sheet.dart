@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/theme/text_styles.dart';
@@ -181,26 +183,20 @@ class _ShareRouteFormState extends State<_ShareRouteForm> {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
+          AppInputField(
             controller: _titleController,
-            maxLength: 60,
+            label: l10n.routeNameLabelRequired,
+            hint: l10n.routeNameHint,
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: l10n.routeNameLabelRequired,
-              hintText: l10n.routeNameHint,
-              border: const OutlineInputBorder(),
-            ),
+            inputFormatters: [LengthLimitingTextInputFormatter(60)],
           ),
-          const SizedBox(height: 10),
-          TextField(
+          const SizedBox(height: 12),
+          AppInputField(
             controller: _descriptionController,
+            label: l10n.descriptionOptional,
+            hint: l10n.routeDescriptionHint,
             maxLines: 3,
-            maxLength: 280,
-            decoration: InputDecoration(
-              labelText: l10n.descriptionOptional,
-              hintText: l10n.routeDescriptionHint,
-              border: const OutlineInputBorder(),
-            ),
+            inputFormatters: [LengthLimitingTextInputFormatter(280)],
           ),
           const SizedBox(height: 4),
           Text(

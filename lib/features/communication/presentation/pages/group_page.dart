@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart' as di;
 import '../../../group_ride/presentation/live_ride/live_ride_controller.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/widgets/app_background.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
@@ -71,11 +72,11 @@ class _GroupPageState extends State<GroupPage>
   bool _isLoadingRide = false;
 
   /// Rota planlayıcıdan dönen plan sunucuya yazılıyor mu.
-  bool _isSavingRoute = false;
+  final ValueNotifier<bool> _isSavingRoute = ValueNotifier<bool>(false);
   bool _isResolvingRideId = false;
   StreamSubscription<ConnectionStatus>? _connectivityWatcherSub;
   Timer? _refreshCooldownTimer;
-  bool _isRefreshDisabled = false;
+  final ValueNotifier<bool> _isRefreshDisabled = ValueNotifier<bool>(false);
   String? _lastVoiceErrorMessage;
   String? _lastVoiceInfoMessage;
   bool _didNavigateAway = false;
@@ -293,15 +294,15 @@ class _GroupPageState extends State<GroupPage>
   }
 
   void _handleRefresh() {
-    if (_isRefreshDisabled) {
+    if (_isRefreshDisabled.value) {
       return;
     }
 
-    setState(() => _isRefreshDisabled = true);
+    _isRefreshDisabled.value = true;
     _refreshCooldownTimer?.cancel();
     _refreshCooldownTimer = Timer(_refreshCooldown, () {
       if (mounted) {
-        setState(() => _isRefreshDisabled = false);
+        _isRefreshDisabled.value = false;
       }
     });
 
@@ -516,14 +517,14 @@ class _GroupPageState extends State<GroupPage>
   /// tarih gibi alanları ezdiği için oradan yapılmaz).
   Future<void> _createRouteForRide() async {
     final rideId = _effectiveRideId;
-    if (rideId <= 0 || _isSavingRoute) return;
+    if (rideId <= 0 || _isSavingRoute.value) return;
 
     final plan = await context.push<RoutePlanResult>(
       '/communication/route-planner',
     );
     if (plan == null || !mounted) return;
 
-    setState(() => _isSavingRoute = true);
+    _isSavingRoute.value = true;
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
 
@@ -553,7 +554,7 @@ class _GroupPageState extends State<GroupPage>
         ),
       );
     } finally {
-      if (mounted) setState(() => _isSavingRoute = false);
+      if (mounted) _isSavingRoute.value = false;
     }
   }
 
@@ -564,24 +565,37 @@ class _GroupPageState extends State<GroupPage>
   Widget _buildChatButton(ColorScheme colorScheme, AppLocalizations l10n) {
     final rideId = _effectiveRideId;
     if (rideId <= 0) return const SizedBox.shrink();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: SizedBox(
         width: double.infinity,
-        child: OutlinedButton.icon(
+        height: 48,
+        child: TextButton.icon(
           onPressed: () => context.push(
             '/communication/group-chat',
             extra: {'rideId': rideId, 'title': widget.data.groupName},
           ),
-          icon: const Icon(Icons.forum_outlined, size: 20),
-          label: Text(l10n.groupChatOpen),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: colorScheme.onSurface,
-            side: BorderSide(color: colorScheme.outlineVariant),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+          icon: const Icon(Icons.forum_rounded, size: 19),
+          label: Text(
+            l10n.groupChatOpen,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+          ),
+          style: TextButton.styleFrom(
+            backgroundColor: isDark
+                ? AppColors.darkNeutralSoftFill
+                : AppColors.lightNeutralSoftFill,
+            foregroundColor: isDark
+                ? AppColors.darkNeutralSoftText
+                : AppColors.lightNeutralSoftText,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: isDark
+                    ? AppColors.darkNeutralSoftBorder
+                    : AppColors.lightNeutralSoftBorder,
+                width: 1,
+              ),
             ),
           ),
         ),
@@ -590,29 +604,42 @@ class _GroupPageState extends State<GroupPage>
   }
 
   Widget _buildInviteBanner(ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
+    final primaryFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final primaryBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final primaryText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: primaryBorder.withValues(alpha: 0.65), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.mail_rounded,
-                color: colorScheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 8),
+              Icon(Icons.mail_rounded, color: primaryText, size: 20),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  AppLocalizations.of(context)!.invitedToGroupRide,
+                  l10n.invitedToGroupRide,
                   style: TextStyle(
-                    color: colorScheme.onPrimaryContainer,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                     fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
                   ),
                 ),
               ),
@@ -622,21 +649,52 @@ class _GroupPageState extends State<GroupPage>
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: _acceptInvite,
-                  icon: const Icon(Icons.check_rounded),
-                  label: Text(AppLocalizations.of(context)!.acceptAction),
+                child: SizedBox(
+                  height: 44,
+                  child: TextButton.icon(
+                    onPressed: _acceptInvite,
+                    icon: const Icon(Icons.check_rounded, size: 19),
+                    label: Text(
+                      l10n.acceptAction,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: primaryFill,
+                      foregroundColor: primaryText,
+                      shape: StadiumBorder(
+                        side: BorderSide(color: primaryBorder, width: 1),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _rejectInvite,
-                  icon: const Icon(Icons.close_rounded),
-                  label: Text(AppLocalizations.of(context)!.reject),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colorScheme.error,
-                    side: BorderSide(color: colorScheme.error),
+                child: SizedBox(
+                  height: 44,
+                  child: TextButton.icon(
+                    onPressed: _rejectInvite,
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                    label: Text(
+                      l10n.reject,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: isDark
+                          ? AppColors.darkDangerSoftFill
+                          : AppColors.lightDangerSoftFill,
+                      foregroundColor: isDark
+                          ? AppColors.darkDangerSoftText
+                          : AppColors.lightDangerSoftText,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: isDark
+                              ? AppColors.darkDangerSoftBorder
+                              : AppColors.lightDangerSoftBorder,
+                          width: 1,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -749,7 +807,11 @@ class _GroupPageState extends State<GroupPage>
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(infoMessage),
-                        backgroundColor: Colors.green,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        backgroundColor: const Color(0xFF1F3D2B),
                       ),
                     );
                   }
@@ -807,7 +869,7 @@ class _GroupPageState extends State<GroupPage>
                   );
                   _exitGroupPage(
                     message: l10n.groupRideTerminated,
-                    backgroundColor: Colors.green,
+                    backgroundColor: const Color(0xFF1F3D2B),
                   );
                 }
               } else if (state is GroupRideTerminated) {
@@ -846,7 +908,11 @@ class _GroupPageState extends State<GroupPage>
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(message),
-                      backgroundColor: Colors.green,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      backgroundColor: const Color(0xFF1F3D2B),
                     ),
                   );
                 }
@@ -918,52 +984,65 @@ class _GroupPageState extends State<GroupPage>
                                       previous.isMicOn != current.isMicOn ||
                                       previous.isInVoiceChannel != current.isInVoiceChannel,
                                   builder: (context, voiceState) {
-                                    return GroupParticipantsSection(
-                                      data: widget.data,
-                                      sessionDetails: voiceState.session,
-                                      isLoadingSession: _isLoadingSession,
-                                      currentUserId: currentUserId,
-                                      showSettingsButton: showSettingsButton,
-                                      activeSpeakers: voiceState.activeSpeakers.toSet(),
-                                      participantQualities: voiceState.participantQualities,
-                                      isCurrentUserMicOn: voiceState.isMicOn,
-                                      isInVoice: voiceState.isInVoiceChannel,
-                                      onToggleMic: _handleToggleMic,
-                                      onRefresh: _isRefreshDisabled
-                                          ? null
-                                          : _handleRefresh,
-                                      onInvite: _handleInvite,
-                                      onSettings: _handleOpenSettings,
-                                      onKickUser: _kickUser,
-                                      onMuteUser: _muteUser,
-                                      onTransferHost: _transferHost,
-                                      onPromote: _promoteUser,
-                                      onDemote: _demoteUser,
-                                      joinRequestsButton: _isRideOrganizer(
-                                        currentUserId,
-                                      )
-                                          ? JoinRequestsBadge(
-                                              key: ValueKey(
-                                                'join-requests-$_effectiveRideId',
-                                              ),
-                                              rideId: _effectiveRideId,
-                                            )
-                                          : null,
+                                    return ValueListenableBuilder<bool>(
+                                      valueListenable: _isRefreshDisabled,
+                                      builder: (context, isRefreshDisabled, _) {
+                                        return GroupParticipantsSection(
+                                          data: widget.data,
+                                          sessionDetails: voiceState.session,
+                                          isLoadingSession: _isLoadingSession,
+                                          currentUserId: currentUserId,
+                                          showSettingsButton: showSettingsButton,
+                                          activeSpeakers:
+                                              voiceState.activeSpeakers.toSet(),
+                                          participantQualities:
+                                              voiceState.participantQualities,
+                                          isCurrentUserMicOn: voiceState.isMicOn,
+                                          isInVoice: voiceState.isInVoiceChannel,
+                                          onToggleMic: _handleToggleMic,
+                                          onRefresh: isRefreshDisabled
+                                              ? null
+                                              : _handleRefresh,
+                                          onInvite: _handleInvite,
+                                          onSettings: _handleOpenSettings,
+                                          onKickUser: _kickUser,
+                                          onMuteUser: _muteUser,
+                                          onTransferHost: _transferHost,
+                                          onPromote: _promoteUser,
+                                          onDemote: _demoteUser,
+                                          joinRequestsButton: _isRideOrganizer(
+                                            currentUserId,
+                                          )
+                                              ? JoinRequestsBadge(
+                                                  key: ValueKey(
+                                                    'join-requests-$_effectiveRideId',
+                                                  ),
+                                                  rideId: _effectiveRideId,
+                                                )
+                                              : null,
+                                        );
+                                      },
                                     );
                                   },
                                 ),
                                 if (_effectiveRideId > 0)
-                                  GroupRouteSection(
-                                    rideDetails: _rideDetails,
-                                    onPreview: _openRoutePreview,
-                                    onNavigate: _startRouteNavigation,
-                                    // Rota ekleme yalnızca organizatörde;
-                                    // rotasız oluşturulan turun rotayı
-                                    // ekleyebileceği tek yer burası.
-                                    onCreateRoute: _isRideOrganizer(currentUserId)
-                                        ? _createRouteForRide
-                                        : null,
-                                    isSavingRoute: _isSavingRoute,
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: _isSavingRoute,
+                                    builder: (context, isSavingRoute, _) {
+                                      return GroupRouteSection(
+                                        rideDetails: _rideDetails,
+                                        onPreview: _openRoutePreview,
+                                        onNavigate: _startRouteNavigation,
+                                        // Rota ekleme yalnızca organizatörde;
+                                        // rotasız oluşturulan turun rotayı
+                                        // ekleyebileceği tek yer burası.
+                                        onCreateRoute:
+                                            _isRideOrganizer(currentUserId)
+                                                ? _createRouteForRide
+                                                : null,
+                                        isSavingRoute: isSavingRoute,
+                                      );
+                                    },
                                   ),
                               ],
                             ),
@@ -1032,6 +1111,8 @@ class _GroupPageState extends State<GroupPage>
   void dispose() {
     _connectivityWatcherSub?.cancel();
     _refreshCooldownTimer?.cancel();
+    _isSavingRoute.dispose();
+    _isRefreshDisabled.dispose();
     super.dispose();
   }
 }

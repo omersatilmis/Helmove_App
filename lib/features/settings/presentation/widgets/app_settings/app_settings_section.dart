@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:helmove/core/config/app_feature_flags.dart';
-import 'package:helmove/l10n/app_localizations.dart';
 import 'package:helmove/core/services/audio_orchestrator_service.dart';
+import 'package:helmove/core/theme/app_colors.dart';
+import 'package:helmove/core/theme/text_styles.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:helmove/features/settings/data/models/audio_settings_model.dart';
 import 'package:helmove/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:helmove/features/settings/presentation/bloc/settings_event.dart';
 import 'package:helmove/features/settings/presentation/bloc/settings_state.dart';
 import 'package:helmove/features/settings/presentation/pages/bluetooth_devices_page.dart';
-import 'package:helmove/features/settings/presentation/widgets/structure/settings_section_header.dart';
 import 'package:helmove/features/settings/presentation/widgets/structure/helper_widgets.dart';
-
+import 'package:helmove/features/settings/presentation/widgets/structure/settings_section_header.dart';
+import 'package:helmove/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppSettingsSection extends StatefulWidget {
   const AppSettingsSection({super.key});
@@ -77,7 +80,9 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
           if (savedVoiceNav != null) _voiceNavigation = savedVoiceNav;
         });
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('AppSettingsSection: failed loading audio prefs: $e');
+    }
   }
 
   void _applyAudioSettingsFromBloc(AudioSettingsModel settings) {
@@ -93,6 +98,7 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
   }
 
   Future<void> _updateMusicMode(AudioMixingMode mode) async {
+    HapticFeedback.selectionClick();
     setState(() => _musicMode = mode);
     if (GetIt.I.isRegistered<AudioOrchestratorService>()) {
       await GetIt.I<AudioOrchestratorService>().setAudioMixingMode(mode);
@@ -102,26 +108,30 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
   void _onNoiseChanged(bool val) {
     setState(() => _noiseCancellation = val);
     context.read<SettingsBloc>().add(
-      UpdateAudioEvent(
-        AudioSettingsModel(noiseCancellationEnabled: val),
-      ),
+      UpdateAudioEvent(AudioSettingsModel(noiseCancellationEnabled: val)),
     );
   }
 
   void _onVoiceNavChanged(bool val) {
     setState(() => _voiceNavigation = val);
     context.read<SettingsBloc>().add(
-      UpdateAudioEvent(
-        AudioSettingsModel(voiceNavigationEnabled: val),
-      ),
+      UpdateAudioEvent(AudioSettingsModel(voiceNavigationEnabled: val)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return const SizedBox.shrink();
+
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return BlocListener<SettingsBloc, SettingsState>(
       listenWhen: (prev, curr) => curr.audioSettings != prev.audioSettings,
@@ -150,7 +160,9 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
                     [l10n.kilometer, l10n.mile],
                     (val) {
                       setState(() => _distanceUnit = val);
-                      context.read<SettingsBloc>().add(const UpdateUnitsEvent());
+                      context.read<SettingsBloc>().add(
+                        const UpdateUnitsEvent(),
+                      );
                     },
                   ),
                 ),
@@ -164,7 +176,9 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
                     [l10n.celsius, l10n.fahrenheit],
                     (val) {
                       setState(() => _tempUnit = val);
-                      context.read<SettingsBloc>().add(const UpdateUnitsEvent());
+                      context.read<SettingsBloc>().add(
+                        const UpdateUnitsEvent(),
+                      );
                     },
                   ),
                 ),
@@ -202,61 +216,64 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
               ],
             ),
 
+          // SES & MEDYA — Apple / Swiss revizyon
           SettingsExpansionTile(
             icon: Icons.volume_up_rounded,
             title: l10n.audioMedia,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l10n.backgroundMusic,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        l10n.backgroundMusic.toUpperCase(),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: secondaryText,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    RadioGroup<AudioMixingMode>(
-                      groupValue: _musicMode,
-                      onChanged: (val) {
-                        if (val != null) _updateMusicMode(val);
-                      },
-                      child: Column(
-                        children: [
-                          _buildMusicOption(
-                            title: l10n.automatic,
-                            subtitle: l10n.dimWhileTalking,
-                            value: AudioMixingMode.auto,
-                            groupValue: _musicMode,
-                            onChanged: _updateMusicMode,
-                          ),
-                          _buildMusicOption(
-                            title: l10n.on,
-                            subtitle: l10n.musicAlwaysDimmed,
-                            value: AudioMixingMode.always,
-                            groupValue: _musicMode,
-                            onChanged: _updateMusicMode,
-                          ),
-                          _buildMusicOption(
-                            title: l10n.off,
-                            subtitle: l10n.noChangeInMusic,
-                            value: AudioMixingMode.off,
-                            groupValue: _musicMode,
-                            onChanged: _updateMusicMode,
-                          ),
-                        ],
-                      ),
+                    _MusicModeOption(
+                      isDark: isDark,
+                      icon: Icons.auto_awesome_rounded,
+                      title: l10n.automatic,
+                      subtitle: l10n.dimWhileTalking,
+                      isSelected: _musicMode == AudioMixingMode.auto,
+                      onTap: () => _updateMusicMode(AudioMixingMode.auto),
+                    ),
+                    const SizedBox(height: 6),
+                    _MusicModeOption(
+                      isDark: isDark,
+                      icon: Icons.graphic_eq_rounded,
+                      title: l10n.on,
+                      subtitle: l10n.musicAlwaysDimmed,
+                      isSelected: _musicMode == AudioMixingMode.always,
+                      onTap: () => _updateMusicMode(AudioMixingMode.always),
+                    ),
+                    const SizedBox(height: 6),
+                    _MusicModeOption(
+                      isDark: isDark,
+                      icon: Icons.music_off_rounded,
+                      title: l10n.off,
+                      subtitle: l10n.noChangeInMusic,
+                      isSelected: _musicMode == AudioMixingMode.off,
+                      onTap: () => _updateMusicMode(AudioMixingMode.off),
                     ),
                   ],
                 ),
               ),
-
-              const Divider(height: 16, indent: 16, endIndent: 16),
-
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Divider(height: 1, thickness: 1, color: hairline),
+              ),
               SettingsSwitchTile(
                 title: l10n.noiseCancellation,
                 subtitle: l10n.reduceWindNoise,
@@ -272,31 +289,54 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
             ],
           ),
 
+          // BAĞLANTI — Bluetooth Cihazları satırı
           SettingsExpansionTile(
             icon: Icons.sensors_rounded,
             title: l10n.connectionSettings,
             children: [
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                title: Text(
-                  l10n.bluetoothDevices,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                trailing: const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: Colors.grey,
-                ),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
                 onTap: () {
+                  HapticFeedback.selectionClick();
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const BluetoothDevicesPage(),
                     ),
                   );
                 },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.bluetooth_rounded,
+                        size: 20,
+                        color: isDark
+                            ? AppColors.darkPrimarySoftText
+                            : AppColors.lightPrimarySoftText,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.bluetoothDevices,
+                          style: AppTextStyles.medium.copyWith(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: primaryText,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 19,
+                        color: secondaryText.withValues(alpha: 0.55),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -304,43 +344,103 @@ class _AppSettingsSectionState extends State<AppSettingsSection> {
       ),
     );
   }
+}
 
-  Widget _buildMusicOption({
-    required String title,
-    required String subtitle,
-    required AudioMixingMode value,
-    required AudioMixingMode groupValue,
-    required Function(AudioMixingMode) onChanged,
-  }) {
-    final isSelected = value == groupValue;
-    return InkWell(
-      onTap: () => onChanged(value),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6.0),
+class _MusicModeOption extends StatelessWidget {
+  final bool isDark;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _MusicModeOption({
+    required this.isDark,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final idleBg = isDark
+        ? AppColors.darkSurfaceContainer.withValues(alpha: 0.65)
+        : const Color(0xFFF5F5F8);
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? softFill : idleBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected ? softBorder : hairline,
+            width: 1,
+          ),
+        ),
         child: Row(
           children: [
-            Radio<AudioMixingMode>(
-              value: value,
-              visualDensity: VisualDensity.compact,
+            Icon(
+              icon,
+              size: 19,
+              color: isSelected ? softText : secondaryText,
             ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
+                    style: AppTextStyles.medium.copyWith(
+                      fontSize: 14,
                       fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: isSelected ? softText : primaryText,
                     ),
                   ),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontSize: 11.5,
+                      color: secondaryText,
+                    ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedOpacity(
+              opacity: isSelected ? 1 : 0,
+              duration: const Duration(milliseconds: 160),
+              child: Icon(
+                Icons.check_rounded,
+                size: 19,
+                color: softText,
               ),
             ),
           ],

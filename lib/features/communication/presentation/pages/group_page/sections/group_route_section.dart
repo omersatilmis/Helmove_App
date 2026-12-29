@@ -1,26 +1,19 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_entity.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
-/// [Rota] Turun güzergâhının grup sayfasındaki evi.
-///
-/// Rota eskiden tek bir "Haritada Göster" butonuyla doğrudan harita sekmesine
-/// yazılıyordu ve orada asılı kalıyordu — sürüş 10 gün sonra olsa bile harita
-/// sekmesi o rotayı çiziyordu. Artık rota burada özetlenir:
-/// - backend'in ürettiği statik harita görseli (`routeImageUrl`),
-/// - başlangıç → bitiş ve mesafe/süre,
-/// - [onPreview]: salt-okunur tam ekran önizleme (harita sekmesine dokunmaz),
-/// - [onNavigate]: rotayı harita sekmesine geçici olarak taşır.
+/// [Rota] Turun güzergâhının grup sayfasındaki evi (Apple / Swiss minimal).
 class GroupRouteSection extends StatelessWidget {
   final GroupRideEntity? rideDetails;
   final VoidCallback onPreview;
   final VoidCallback onNavigate;
 
-  /// Rotasız tura rota eklemek için. Yalnızca organizatöre gösterilir —
-  /// tur oluşturulurken rota seçilmediyse rotayı ekleyecek başka bir yer yok.
+  /// Rotasız tura rota eklemek için. Yalnızca organizatöre gösterilir.
   final VoidCallback? onCreateRoute;
 
   /// Rota kaydediliyor mu (buton bekleme durumu).
@@ -35,7 +28,6 @@ class GroupRouteSection extends StatelessWidget {
     this.isSavingRoute = false,
   });
 
-  /// Turun çizilebilir bir rotası var mı.
   bool get _hasRoute {
     final geometry = rideDetails?.routeGeometry;
     return geometry != null && geometry.isNotEmpty;
@@ -62,7 +54,34 @@ class GroupRouteSection extends StatelessWidget {
     final ride = rideDetails;
     if (ride == null) return const SizedBox.shrink();
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final softAccentFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softAccentBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final softAccentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
+
     final imageUrl = ride.routeImageUrl;
     final hasStats =
         (ride.routeDistanceMeters ?? 0) > 0 ||
@@ -71,36 +90,45 @@ class GroupRouteSection extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 16),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: hairline, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (imageUrl != null && imageUrl.isNotEmpty)
-            GestureDetector(
-              onTap: onPreview,
-              child: AspectRatio(
-                aspectRatio: 16 / 7,
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
-                    color: colorScheme.surfaceContainerHigh,
-                    child: const Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onPreview();
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 7,
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (_, _) => Container(
+                        color: isDark
+                            ? AppColors.darkSurfaceContainer
+                            : const Color(0xFFF0F0F3),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        ),
                       ),
+                      errorWidget: (_, _, _) => _ImageFallback(isDark: isDark),
                     ),
-                  ),
-                  errorWidget: (context, url, error) => _ImageFallback(
-                    colorScheme: colorScheme,
                   ),
                 ),
               ),
@@ -115,67 +143,123 @@ class GroupRouteSection extends StatelessWidget {
                     Icon(
                       Icons.route_rounded,
                       size: 18,
-                      color: colorScheme.primary,
+                      color: softAccentText,
                     ),
                     const SizedBox(width: 8),
                     Text(
                       'Rota',
                       style: AppTextStyles.bodyMedium.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.bold,
+                        color: primaryText,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (hasStats) ...[
                       const Spacer(),
-                      Text(
-                        '$_distanceLabel · $_durationLabel',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: neutralFill,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: hairline, width: 1),
+                        ),
+                        child: Text(
+                          '$_distanceLabel · $_durationLabel',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: secondaryText,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 11),
                 _endpointRow(
-                  colorScheme,
-                  color: const Color(0xFF3DDC84),
+                  color: const Color(0xFF34C759),
                   label: ride.startLocation,
+                  textColor: primaryText,
                 ),
                 const SizedBox(height: 6),
                 _endpointRow(
-                  colorScheme,
-                  color: const Color(0xFFFF5252),
+                  color: const Color(0xFFFF453A),
                   label: ride.endLocation,
+                  textColor: primaryText,
                 ),
                 const SizedBox(height: 14),
                 if (!_hasRoute)
-                  _buildNoRouteActions(context, colorScheme)
+                  _buildNoRouteActions(
+                    context,
+                    secondaryText: secondaryText,
+                    softAccentFill: softAccentFill,
+                    softAccentBorder: softAccentBorder,
+                    softAccentText: softAccentText,
+                  )
                 else
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: onPreview,
-                          icon: const Icon(Icons.map_rounded, size: 18),
-                          label: Text(
-                            AppLocalizations.of(context)!.inspectRoute,
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: SizedBox(
+                          height: 44,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              onPreview();
+                            },
+                            icon: const Icon(Icons.map_rounded, size: 17),
+                            label: Text(
+                              AppLocalizations.of(context)!.inspectRoute,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor: neutralFill,
+                              foregroundColor: neutralText,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: neutralBorder,
+                                  width: 1,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: onNavigate,
-                          icon: const Icon(Icons.navigation_rounded, size: 18),
-                          label: Text(
-                            AppLocalizations.of(context)!.navigationLabel,
-                          ),
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: SizedBox(
+                          height: 44,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              onNavigate();
+                            },
+                            icon: const Icon(
+                              Icons.navigation_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              AppLocalizations.of(context)!.navigationLabel,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor: softAccentFill,
+                              foregroundColor: softAccentText,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: softAccentBorder,
+                                  width: 1,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -189,28 +273,24 @@ class GroupRouteSection extends StatelessWidget {
     );
   }
 
-  /// Rota yokken gösterilen alan.
-  ///
-  /// Organizatöre "Rota Oluştur", diğer katılımcılara yalnızca bilgi metni —
-  /// onların yapabileceği bir şey yok, buton göstermek yanıltıcı olur.
-  Widget _buildNoRouteActions(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildNoRouteActions(
+    BuildContext context, {
+    required Color secondaryText,
+    required Color softAccentFill,
+    required Color softAccentBorder,
+    required Color softAccentText,
+  }) {
     final l10n = AppLocalizations.of(context)!;
 
     if (onCreateRoute == null) {
       return Row(
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 16,
-            color: colorScheme.onSurfaceVariant,
-          ),
+          Icon(Icons.info_outline_rounded, size: 16, color: secondaryText),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               l10n.noRouteYet,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: AppTextStyles.bodySmall.copyWith(color: secondaryText),
             ),
           ),
         ],
@@ -222,28 +302,36 @@ class GroupRouteSection extends StatelessWidget {
       children: [
         Text(
           l10n.noRouteYetOrganizer,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
+          style: AppTextStyles.bodySmall.copyWith(color: secondaryText),
         ),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: isSavingRoute ? null : onCreateRoute,
+          height: 46,
+          child: TextButton.icon(
+            onPressed: isSavingRoute
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onCreateRoute!();
+                  },
             icon: isSavingRoute
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(Colors.white),
-                    ),
+                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   )
                 : const Icon(Icons.add_road_rounded, size: 18),
-            label: Text(l10n.createRoute),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+            label: Text(
+              l10n.createRoute,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            style: TextButton.styleFrom(
+              backgroundColor: softAccentFill,
+              foregroundColor: softAccentText,
+              shape: StadiumBorder(
+                side: BorderSide(color: softAccentBorder, width: 1),
+              ),
             ),
           ),
         ),
@@ -251,10 +339,10 @@ class GroupRouteSection extends StatelessWidget {
     );
   }
 
-  Widget _endpointRow(
-    ColorScheme colorScheme, {
+  Widget _endpointRow({
     required Color color,
     required String label,
+    required Color textColor,
   }) {
     return Row(
       children: [
@@ -270,7 +358,9 @@ class GroupRouteSection extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
-              color: colorScheme.onSurface,
+              color: textColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
@@ -280,18 +370,21 @@ class GroupRouteSection extends StatelessWidget {
 }
 
 class _ImageFallback extends StatelessWidget {
-  final ColorScheme colorScheme;
-  const _ImageFallback({required this.colorScheme});
+  final bool isDark;
+  const _ImageFallback({required this.isDark});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: colorScheme.surfaceContainerHigh,
+      color: isDark ? AppColors.darkSurfaceContainer : const Color(0xFFF0F0F3),
       alignment: Alignment.center,
       child: Icon(
-        Icons.map_outlined,
-        size: 36,
-        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        Icons.map_rounded,
+        size: 34,
+        color: (isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary)
+            .withValues(alpha: 0.45),
       ),
     );
   }

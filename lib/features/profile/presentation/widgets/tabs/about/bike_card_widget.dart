@@ -1,18 +1,19 @@
-// motor ekleme alanı için düzenlenmiş widget
+// Motor kartı — Apple / Swiss minimal hairline tasarım
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
-import 'package:helmove/features/profile/domain/entities/motorcycle_entity.dart';
-import 'package:provider/provider.dart';
-import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
 import 'package:helmove/core/widgets/app_input_field.dart';
+import 'package:helmove/features/profile/domain/entities/motorcycle_entity.dart';
+import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
 import 'package:helmove/l10n/app_localizations.dart';
+import 'package:provider/provider.dart';
 
 class BikeCardWidget extends StatefulWidget {
   final MotorcycleEntity bike;
-  final VoidCallback?
-  onDelete; // Opsiyonel yaptık, provider üzerinden de silinebilir
-  final VoidCallback? onSave; // 🔥 Kayıt başarılı olduğunda çağrılır
+  final VoidCallback? onDelete;
+  final VoidCallback? onSave;
   final bool initialEdit;
   final bool readOnly;
 
@@ -32,7 +33,6 @@ class BikeCardWidget extends StatefulWidget {
 class _BikeCardWidgetState extends State<BikeCardWidget> {
   late bool _isEditing;
 
-  // Form alanları için controllerlar
   late TextEditingController _makeModelCtrl;
   late TextEditingController _ccCtrl;
   late TextEditingController _yearCtrl;
@@ -69,6 +69,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
   }
 
   Future<void> _save() async {
+    HapticFeedback.selectionClick();
     final provider = context.read<ProfileProvider>();
     final parts = _makeModelCtrl.text.trim().split(' ');
     final brand = parts.isNotEmpty ? parts[0] : "";
@@ -80,7 +81,6 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
     bool success = false;
 
     if (widget.bike.id != null) {
-      // Güncelleme
       success = await provider.updateMotorcycle(
         motorcycleId: widget.bike.id!,
         brand: brand,
@@ -93,12 +93,6 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
         isPrimary: widget.bike.isPrimary,
       );
     } else {
-      // Yeni Ekleme (ID yoksa)
-      // Ancak buradaki widget genellikle listede gösterilir.
-      // Eğer "yeni ekle" butonu boş bir kart açıyorsa burası çalışır.
-      // Fakat genelde Add butonu direkt provider.addMotorcycle ile ekleyip
-      // sonra listeyi yenileyeceği için buraya gerek kalmayabilir.
-      // Yine de mantığı kuralım:
       success = await provider.addMotorcycle(
         brand: brand,
         model: model,
@@ -115,17 +109,21 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
       setState(() {
         _isEditing = false;
       });
-      widget.onSave?.call(); // 🔥 Kayıt başarılı callback
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.bikeSaved)));
+      widget.onSave?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.bikeSaved),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      );
     }
   }
 
   void _cancel() {
-    // Eğer yeni eklenmeye çalışılan (ID'si olmayan) bir motorsa ve iptal edildiyse
-    // listeden kaldırılmalı (parent widget bunu yönetmeli veya providerdan silinmeli).
-    // Burada basitçe edit modundan çıkıyoruz.
+    HapticFeedback.selectionClick();
     if (widget.bike.id == null) {
       widget.onDelete?.call();
       return;
@@ -144,71 +142,95 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final borderColor = theme.dividerColor.withValues(alpha:0.1);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha:0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline, width: 1),
       ),
       child: Column(
         children: [
           if (!widget.readOnly) ...[
-            // --- ÜST PANEL (İkonlar) ---
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // FAVORİ BUTONU
-                  IconButton(
-                    onPressed: () async {
-                      // Favori (Primary) yapma işlemi
-                      if (widget.bike.id != null) {
-                        await context
-                            .read<ProfileProvider>()
-                            .setPrimaryMotorcycle(widget.bike.id!);
-                      }
-                    },
-                    icon: Icon(
-                      widget.bike.isPrimary
-                          ? Icons
-                                .star_rounded // Favori için yıldız daha uygun
-                          : Icons.star_border_rounded,
-                      color: widget.bike.isPrimary
-                          ? Colors
-                                .amber // Favori rengi
-                          : theme.colorScheme.onSurface.withValues(alpha:0.3),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () async {
+                          HapticFeedback.selectionClick();
+                          if (widget.bike.id != null) {
+                            await context
+                                .read<ProfileProvider>()
+                                .setPrimaryMotorcycle(widget.bike.id!);
+                          }
+                        },
+                        icon: Icon(
+                          widget.bike.isPrimary
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 22,
+                          color: widget.bike.isPrimary
+                              ? const Color(0xFFFFB020)
+                              : (isDark
+                                    ? AppColors.darkTextSecondary.withValues(
+                                        alpha: 0.55,
+                                      )
+                                    : AppColors.lightTextSecondary.withValues(
+                                        alpha: 0.55,
+                                      )),
+                        ),
+                      ),
+                      if (widget.bike.isPrimary)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0x26FFB020),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0x66FFB020),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Text(
+                            'Ana Motor',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFFFC145),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  // AKSİYON BUTONLARI
                   _isEditing
-                      ? _buildEditActions(theme)
-                      : _buildViewActions(theme),
+                      ? _buildEditActions(isDark)
+                      : _buildViewActions(isDark),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, thickness: 1, color: hairline),
           ],
-
-          // --- İÇERİK ALANI ---
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
+              duration: const Duration(milliseconds: 220),
               child: _isEditing && !widget.readOnly
-                  ? _buildEditForm(theme)
-                  : _buildViewInfo(theme),
+                  ? _buildEditForm()
+                  : _buildViewInfo(isDark),
             ),
           ),
         ],
@@ -216,21 +238,27 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
     );
   }
 
-  // --- YARDIMCI WIDGETLAR ---
+  Widget _buildViewActions(bool isDark) {
+    final accent = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
 
-  Widget _buildViewActions(ThemeData theme) {
     return IconButton(
-      onPressed: () => setState(() => _isEditing = true),
-      icon: Icon(Icons.edit_note_rounded, color: theme.colorScheme.primary),
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        setState(() => _isEditing = true);
+      },
+      icon: Icon(Icons.edit_rounded, color: accent, size: 19),
     );
   }
 
-  Widget _buildEditActions(ThemeData theme) {
+  Widget _buildEditActions(bool isDark) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           onPressed: () async {
+            HapticFeedback.selectionClick();
             if (widget.bike.id != null) {
               await context.read<ProfileProvider>().deleteMotorcycle(
                 widget.bike.id!,
@@ -239,43 +267,69 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
               widget.onDelete?.call();
             }
           },
-          icon: const Icon(
+          icon: Icon(
             Icons.delete_outline_rounded,
-            color: Colors.redAccent,
+            size: 20,
+            color: isDark
+                ? AppColors.darkDangerSoftText
+                : AppColors.lightDangerSoftText,
           ),
         ),
         IconButton(
           onPressed: _cancel,
-          icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface),
+          icon: Icon(
+            Icons.close_rounded,
+            size: 20,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
+          ),
         ),
         IconButton(
           onPressed: _save,
-          icon: const Icon(Icons.check_rounded, color: Colors.green),
+          icon: const Icon(
+            Icons.check_rounded,
+            size: 22,
+            color: Color(0xFF34C759),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildViewInfo(ThemeData theme) {
+  Widget _buildViewInfo(bool isDark) {
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
     final labelStyle = AppTextStyles.bodySmall.copyWith(
-      color: theme.colorScheme.onSurface.withValues(alpha:0.5),
-      fontSize: 12,
+      color: secondaryText,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.5,
     );
     final valueStyle = AppTextStyles.medium.copyWith(
-      color: theme.colorScheme.onSurface,
+      color: primaryText,
       fontSize: 15,
+      fontWeight: FontWeight.w600,
     );
+    final l10n = AppLocalizations.of(context)!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _infoRow(
-          AppLocalizations.of(context)!.brandAndModel,
+          l10n.brandAndModel.toUpperCase(),
           widget.bike.fullName,
           labelStyle,
-          valueStyle.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+          valueStyle.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -288,7 +342,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
             ),
             Expanded(
               child: _infoRow(
-                AppLocalizations.of(context)!.yearLabel,
+                l10n.yearLabel.toUpperCase(),
                 widget.bike.year?.toString() ?? "-",
                 labelStyle,
                 valueStyle,
@@ -301,16 +355,20 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
           children: [
             Expanded(
               child: _infoRow(
-                "Renk",
-                widget.bike.color ?? "-",
+                "RENK",
+                (widget.bike.color?.isNotEmpty ?? false)
+                    ? widget.bike.color!
+                    : "-",
                 labelStyle,
                 valueStyle,
               ),
             ),
             Expanded(
               child: _infoRow(
-                "Plaka",
-                widget.bike.licensePlate ?? "-",
+                "PLAKA",
+                (widget.bike.licensePlate?.isNotEmpty ?? false)
+                    ? widget.bike.licensePlate!
+                    : "-",
                 labelStyle,
                 valueStyle,
               ),
@@ -319,12 +377,16 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
         ),
         if (widget.bike.description != null &&
             widget.bike.description!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(AppLocalizations.of(context)!.description, style: labelStyle),
+          const SizedBox(height: 14),
+          Text(l10n.description.toUpperCase(), style: labelStyle),
           const SizedBox(height: 4),
           Text(
             widget.bike.description!,
-            style: AppTextStyles.thin.copyWith(fontSize: 14),
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontSize: 14,
+              height: 1.45,
+              color: primaryText.withValues(alpha: 0.85),
+            ),
           ),
         ],
       ],
@@ -341,21 +403,22 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: lStyle),
+        const SizedBox(height: 2),
         Text(value.isEmpty ? "-" : value, style: vStyle),
       ],
     );
   }
 
-  Widget _buildEditForm(ThemeData theme) {
+  Widget _buildEditForm() {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
-        _editField(theme, AppLocalizations.of(context)!.brandAndModel, _makeModelCtrl),
+        _editField(l10n.brandAndModel, _makeModelCtrl),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: _editField(
-                theme,
                 "CC",
                 _ccCtrl,
                 isNumber: true,
@@ -365,8 +428,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
             const SizedBox(width: 10),
             Expanded(
               child: _editField(
-                theme,
-                AppLocalizations.of(context)!.yearLabel,
+                l10n.yearLabel,
                 _yearCtrl,
                 isNumber: true,
                 hint: "xxxx",
@@ -377,19 +439,18 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _editField(theme, "Renk", _colorCtrl)),
+            Expanded(child: _editField("Renk", _colorCtrl)),
             const SizedBox(width: 10),
-            Expanded(child: _editField(theme, "Plaka", _plateCtrl)),
+            Expanded(child: _editField("Plaka", _plateCtrl)),
           ],
         ),
         const SizedBox(height: 10),
-        _editField(theme, AppLocalizations.of(context)!.description, _descCtrl, maxLines: 3),
+        _editField(l10n.description, _descCtrl, maxLines: 3),
       ],
     );
   }
 
   Widget _editField(
-    ThemeData theme,
     String label,
     TextEditingController ctrl, {
     bool isNumber = false,
@@ -401,9 +462,7 @@ class _BikeCardWidgetState extends State<BikeCardWidget> {
       label: label,
       hint: hint,
       maxLines: maxLines,
-      type: isNumber
-          ? AppInputType.phone
-          : AppInputType.standard, // phone klavyesi sayısal için iş görür
+      type: isNumber ? AppInputType.phone : AppInputType.standard,
     );
   }
 }

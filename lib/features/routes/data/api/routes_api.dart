@@ -27,9 +27,9 @@ class RoutesApi {
           'limit': limit,
           'sort': sort,
           if (query != null && query.isNotEmpty) 'q': query,
-          if (minKm != null) 'minKm': minKm,
-          if (maxKm != null) 'maxKm': maxKm,
-          if (scope != null) 'scope': scope,
+          'minKm': ?minKm,
+          'maxKm': ?maxKm,
+          'scope': ?scope,
         },
       );
       return _parsePage(response.data);
@@ -51,7 +51,7 @@ class RoutesApi {
           'lat': lat,
           'lng': lng,
           'radiusKm': radiusKm,
-          if (scope != null) 'scope': scope,
+          'scope': ?scope,
         },
       );
       return _parsePage(response.data).items;
@@ -118,12 +118,12 @@ class RoutesApi {
       final response = await _dio.patch(
         '/api/routes/$id',
         data: {
-          if (title != null) 'title': title,
-          if (description != null) 'description': description,
-          if (photos != null) 'photos': photos,
-          if (routeTypes != null) 'routeTypes': routeTypes,
-          if (isPublic != null) 'isPublic': isPublic,
-          if (showStats != null) 'showStats': showStats,
+          'title': ?title,
+          'description': ?description,
+          'photos': ?photos,
+          'routeTypes': ?routeTypes,
+          'isPublic': ?isPublic,
+          'showStats': ?showStats,
         },
       );
       return SharedRouteModel.fromJson(_unwrapData(response.data));
@@ -247,7 +247,9 @@ class RoutesApi {
 
   /// `{success, data: {total, items[]}}` veya `{success, data: [...]}`.
   ({List<SharedRouteModel> items, int total}) _parsePage(dynamic body) {
-    if (body is! Map<String, dynamic>) return (items: <SharedRouteModel>[], total: 0);
+    if (body is! Map<String, dynamic>) {
+      return (items: <SharedRouteModel>[], total: 0);
+    }
     if (body['success'] == false) {
       throw Exception(body['message'] ?? 'Rotalar yüklenemedi');
     }

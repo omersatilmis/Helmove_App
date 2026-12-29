@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_entity.dart';
 import 'package:helmove/features/group_ride/domain/entities/group_ride_status.dart';
 import '../dialogs/group_page_actions.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
-/// [Yaşam döngüsü] Grup sürüşü durum rozeti + organizatör kontrolleri.
-///
-/// - Tüm kullanıcılar: durum rozeti (Planlanıyor/Hazır/Canlı/Tamamlandı/...).
-/// - Terminal durumlarda (Tamamlandı/İptal): bilgilendirici banner.
-/// - Yalnızca organizatör (`ride.adminId == currentUserId`) ve terminal değilse:
-///   duruma göre Başlat / Ertele / İptal / Bitir aksiyonları.
+/// [Yaşam döngüsü] Grup sürüşü durum kapsülü + organizatör kontrolleri
+/// (Apple / Swiss minimal, Soft Tinted `999px`).
 class GroupLifecycleSection extends StatelessWidget {
   final GroupRideEntity? rideDetails;
   final int? currentUserId;
@@ -27,25 +25,25 @@ class GroupLifecycleSection extends StatelessWidget {
     final ride = rideDetails;
     if (ride == null) return const SizedBox.shrink();
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
     final status = parseGroupRideStatus(ride.status);
     final isOrganizer = currentUserId != null && ride.adminId == currentUserId;
-    final visual = _statusVisual(status, colorScheme, l10n);
+    final visual = _statusVisual(status, isDark, l10n);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildStatusBadge(visual, ride, status),
+        _buildStatusBadge(visual, ride, status, isDark),
         if (status.isTerminal) ...[
           const SizedBox(height: 12),
-          _buildTerminalBanner(visual, status, l10n),
+          _buildTerminalBanner(visual, status, isDark, l10n),
         ],
         if (isOrganizer && !status.isTerminal) ...[
           const SizedBox(height: 12),
-          _buildOrganizerControls(context, ride, status, colorScheme),
+          _buildOrganizerControls(context, ride, status, isDark),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
       ],
     );
   }
@@ -54,24 +52,29 @@ class GroupLifecycleSection extends StatelessWidget {
     _StatusVisual visual,
     GroupRideEntity ride,
     GroupRideStatus status,
+    bool isDark,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: visual.color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: visual.color.withValues(alpha: 0.3)),
+        color: visual.color.withValues(alpha: isDark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: visual.color.withValues(alpha: isDark ? 0.34 : 0.26),
+          width: 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(visual.icon, color: visual.color, size: 18),
-          const SizedBox(width: 8),
+          Icon(visual.icon, color: visual.color, size: 16),
+          const SizedBox(width: 7),
           Text(
             visual.label,
-            style: AppTextStyles.bodyMedium.copyWith(
+            style: AppTextStyles.bodySmall.copyWith(
               color: visual.color,
               fontWeight: FontWeight.w700,
+              fontSize: 12.5,
             ),
           ),
           if (status.isStartable) ...[
@@ -79,7 +82,9 @@ class GroupLifecycleSection extends StatelessWidget {
             Text(
               _formatDateTime(ride.startDateTime),
               style: AppTextStyles.bodySmall.copyWith(
-                color: visual.color.withValues(alpha: 0.8),
+                color: visual.color.withValues(alpha: 0.78),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -91,6 +96,7 @@ class GroupLifecycleSection extends StatelessWidget {
   Widget _buildTerminalBanner(
     _StatusVisual visual,
     GroupRideStatus status,
+    bool isDark,
     AppLocalizations l10n,
   ) {
     final message = status == GroupRideStatus.completed
@@ -98,11 +104,14 @@ class GroupLifecycleSection extends StatelessWidget {
         : l10n.rideCancelledNotice;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: visual.color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: visual.color.withValues(alpha: 0.25)),
+        color: visual.color.withValues(alpha: isDark ? 0.10 : 0.07),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: visual.color.withValues(alpha: isDark ? 0.26 : 0.20),
+          width: 1,
+        ),
       ),
       child: Row(
         children: [
@@ -111,7 +120,10 @@ class GroupLifecycleSection extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: AppTextStyles.bodyMedium.copyWith(color: visual.color),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: visual.color,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -123,51 +135,87 @@ class GroupLifecycleSection extends StatelessWidget {
     BuildContext context,
     GroupRideEntity ride,
     GroupRideStatus status,
-    ColorScheme colorScheme,
+    bool isDark,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    final primaryFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final primaryBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final primaryText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
+
+    final dangerFill = isDark
+        ? AppColors.darkDangerSoftFill
+        : AppColors.lightDangerSoftFill;
+    final dangerBorder = isDark
+        ? AppColors.darkDangerSoftBorder
+        : AppColors.lightDangerSoftBorder;
+    final dangerText = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+
     if (status.isLive) {
-      // InProgress → Turu Bitir
       return SizedBox(
         width: double.infinity,
         height: 52,
-        child: FilledButton.icon(
-          onPressed: () =>
-              GroupPageActions.completeRide(context: context, rideId: ride.id),
-          icon: const Icon(Icons.flag_rounded, size: 22),
+        child: TextButton.icon(
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            GroupPageActions.completeRide(context: context, rideId: ride.id);
+          },
+          icon: const Icon(Icons.flag_rounded, size: 20),
           label: Text(
-            AppLocalizations.of(context)!.endRideTitle,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            l10n.endRideTitle,
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
           ),
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+          style: TextButton.styleFrom(
+            backgroundColor: primaryFill,
+            foregroundColor: primaryText,
+            shape: StadiumBorder(
+              side: BorderSide(color: primaryBorder, width: 1),
             ),
           ),
         ),
       );
     }
 
-    // Planning / Active / Postponed → Başlat + Ertele + İptal
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           height: 52,
-          child: FilledButton.icon(
-            onPressed: () =>
-                GroupPageActions.startRide(context: context, rideId: ride.id),
-            icon: const Icon(Icons.play_arrow_rounded, size: 24),
+          child: TextButton.icon(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              GroupPageActions.startRide(context: context, rideId: ride.id);
+            },
+            icon: const Icon(Icons.play_arrow_rounded, size: 22),
             label: Text(
-              AppLocalizations.of(context)!.startRideTitle,
+              l10n.startRideTitle,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+            style: TextButton.styleFrom(
+              backgroundColor: primaryFill,
+              foregroundColor: primaryText,
+              shape: StadiumBorder(
+                side: BorderSide(color: primaryBorder, width: 1),
               ),
             ),
           ),
@@ -177,19 +225,28 @@ class GroupLifecycleSection extends StatelessWidget {
           children: [
             Expanded(
               child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: () => GroupPageActions.postponeRide(
-                    context: context,
-                    rideId: ride.id,
+                height: 46,
+                child: TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    GroupPageActions.postponeRide(
+                      context: context,
+                      rideId: ride.id,
+                    );
+                  },
+                  icon: const Icon(Icons.schedule_rounded, size: 18),
+                  label: Text(
+                    l10n.postponeAction,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  icon: const Icon(Icons.schedule_rounded, size: 20),
-                  label: Text(l10n.postponeAction),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colorScheme.onSurface,
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                  style: TextButton.styleFrom(
+                    backgroundColor: neutralFill,
+                    foregroundColor: neutralText,
+                    shape: StadiumBorder(
+                      side: BorderSide(color: neutralBorder, width: 1),
                     ),
                   ),
                 ),
@@ -198,21 +255,28 @@ class GroupLifecycleSection extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: () => GroupPageActions.cancelRide(
-                    context: context,
-                    rideId: ride.id,
-                  ),
-                  icon: const Icon(Icons.cancel_outlined, size: 20),
-                  label: Text(AppLocalizations.of(context)!.cancelAction),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colorScheme.error,
-                    side: BorderSide(
-                      color: colorScheme.error.withValues(alpha: 0.5),
+                height: 46,
+                child: TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    GroupPageActions.cancelRide(
+                      context: context,
+                      rideId: ride.id,
+                    );
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: Text(
+                    l10n.cancelAction,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                  ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: dangerFill,
+                    foregroundColor: dangerText,
+                    shape: StadiumBorder(
+                      side: BorderSide(color: dangerBorder, width: 1),
                     ),
                   ),
                 ),
@@ -226,46 +290,59 @@ class GroupLifecycleSection extends StatelessWidget {
 
   _StatusVisual _statusVisual(
     GroupRideStatus status,
-    ColorScheme colorScheme,
+    bool isDark,
     AppLocalizations l10n,
   ) {
+    final neutral =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final softOrange = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final softRed = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+
     switch (status) {
       case GroupRideStatus.planning:
         return _StatusVisual(
           l10n.rideStatusPlanning,
-          colorScheme.onSurfaceVariant,
+          neutral,
           Icons.event_note_rounded,
         );
       case GroupRideStatus.active:
-        return _StatusVisual(l10n.rideStatusReady, Colors.blue, Icons.check_circle_outline);
+        return _StatusVisual(
+          l10n.rideStatusReady,
+          const Color(0xFF0A84FF), // iOS System Blue
+          Icons.check_circle_outline_rounded,
+        );
       case GroupRideStatus.inProgress:
         return _StatusVisual(
           l10n.rideStatusLive,
-          Colors.green,
+          const Color(0xFF34C759), // iOS System Green
           Icons.sensors_rounded,
         );
       case GroupRideStatus.completed:
         return _StatusVisual(
           l10n.rideStatusCompleted,
-          colorScheme.onSurfaceVariant,
+          neutral,
           Icons.flag_rounded,
         );
       case GroupRideStatus.cancelled:
         return _StatusVisual(
           l10n.rideStatusCancelled,
-          colorScheme.error,
+          softRed,
           Icons.cancel_rounded,
         );
       case GroupRideStatus.postponed:
         return _StatusVisual(
           'Ertelendi',
-          Colors.orange,
+          softOrange,
           Icons.schedule_rounded,
         );
       case GroupRideStatus.unknown:
         return _StatusVisual(
           'Bilinmiyor',
-          colorScheme.onSurfaceVariant,
+          neutral,
           Icons.help_outline_rounded,
         );
     }

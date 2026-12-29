@@ -1,4 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/features/profile/presentation/widgets/tabs/about/about_section.dart';
 import 'package:helmove/features/profile/presentation/widgets/tabs/about/bike_card_widget.dart';
@@ -23,17 +27,14 @@ class ProfileAboutTab extends StatefulWidget {
 
 class _ProfileAboutTabState extends State<ProfileAboutTab>
     with AutomaticKeepAliveClientMixin {
-  // 🔥 MIXIN EKLENDİ
-  // Yeni motor ekleniyor mu? (Boş kart göstermek için)
   bool _isAddingNew = false;
 
   @override
-  bool get wantKeepAlive => true; // 🔥 SAYFAYI CANLI TUT
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    // Sadece kendi profilimde /me/motorcycles endpoint'ini çağır.
     if (widget.isOwnProfile) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         context.read<ProfileProvider>().loadMotorcycles();
@@ -56,15 +57,14 @@ class _ProfileAboutTabState extends State<ProfileAboutTab>
     }
   }
 
-  // Yeni motor ekleme fonksiyonu
   void _addNewBike() {
     if (!widget.isOwnProfile) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _isAddingNew = true;
     });
   }
 
-  // Yeni ekleme iptal edilirse
   void _cancelAddNew() {
     setState(() {
       _isAddingNew = false;
@@ -73,41 +73,52 @@ class _ProfileAboutTabState extends State<ProfileAboutTab>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // 🔥 ŞART!
-    final theme = Theme.of(context);
+    super.build(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return CustomScrollView(
       key: const PageStorageKey('about_tab'),
       slivers: [
-        // Header çakışmasını önleyen zımbırtı
         SliverOverlapInjector(
           handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
         ),
-
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              // 1. BÖLÜM: Hakkında Yazısı
+              // 1. BÖLÜM: Hakkımda
               AboutSection(isOwnProfile: widget.isOwnProfile),
 
-              const SizedBox(height: 40),
-              Divider(color: theme.dividerColor.withValues(alpha:0.5)),
-              const SizedBox(height: 20),
+              const SizedBox(height: 26),
 
-              // 2. BÖLÜM: Garaj Başlığı
-              Center(
-                child: Text(
-                  l10n.myGarage,
-                  style: AppTextStyles.h3.copyWith(
-                    color: theme.colorScheme.onSurface,
+              // 2. BÖLÜM: Garajım (sola hizalı ikonlu başlık)
+              Row(
+                children: [
+                  Icon(
+                    Icons.two_wheeler_rounded,
+                    size: 20,
+                    color: secondaryText,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    l10n.myGarage,
+                    style: AppTextStyles.h3.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.25,
+                      color: primaryText,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              // 3. BÖLÜM: Motor Kartları Listesi
+              // 3. BÖLÜM: Motor Kartları veya Boş Kesik Çizgili Kart
               Consumer<ProfileProvider>(
                 builder: (context, provider, child) {
                   final bikes = widget.isOwnProfile
@@ -118,78 +129,57 @@ class _ProfileAboutTabState extends State<ProfileAboutTab>
                   if (provider.isLoading &&
                       widget.isOwnProfile &&
                       bikes.isEmpty) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: CircularProgressIndicator.adaptive()),
+                    );
+                  }
+
+                  if (bikes.isEmpty && !_isAddingNew) {
+                    return _EmptyGarageCard(
+                      isDark: isDark,
+                      isOwnProfile: widget.isOwnProfile,
+                      message: widget.isOwnProfile
+                          ? l10n.noBikesYet
+                          : l10n.userGarageEmpty,
+                      buttonLabel: l10n.addBike,
+                      onAddTap: _addNewBike,
+                    );
                   }
 
                   return Column(
                     children: [
-                      // Varsa Listelenen Motorlar
                       ...bikes.map((bike) {
                         return BikeCardWidget(
                           key: ValueKey(bike.id ?? bike.hashCode),
                           bike: bike,
                           readOnly: !widget.isOwnProfile,
-                          // Var olan motor silinince provider'dan sil
-                          onDelete: () {}, // BikeCard içinde yönetiliyor
+                          onDelete: () {},
                         );
                       }),
-
-                      // Yeni Eklenen (Henüz kaydedilmemiş) Boş Kart
                       if (_isAddingNew && widget.isOwnProfile)
                         BikeCardWidget(
-                          key: const ValueKey("new_bike"),
-                          bike: const MotorcycleEntity(brand: "", model: ""),
+                          key: const ValueKey('new_bike'),
+                          bike: const MotorcycleEntity(brand: '', model: ''),
                           initialEdit: true,
                           onDelete: _cancelAddNew,
-                          onSave:
-                              _cancelAddNew, // 🔥 Kayıt başarılı olunca da kapat (çünkü liste yenilendi)
+                          onSave: _cancelAddNew,
                         ),
-
-                      if (bikes.isEmpty && !_isAddingNew)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(
-                            widget.isOwnProfile
-                                ? l10n.noBikesYet
-                                : l10n.userGarageEmpty,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.65,
-                              ),
-                            ),
-                            textAlign: TextAlign.center,
+                      if (widget.isOwnProfile && !_isAddingNew) ...[
+                        const SizedBox(height: 14),
+                        Center(
+                          child: _AddBikePillButton(
+                            isDark: isDark,
+                            label: l10n.addBike,
+                            onTap: _addNewBike,
                           ),
                         ),
+                      ],
                     ],
                   );
                 },
               ),
 
-              const SizedBox(height: 20),
-
-              // 4. BÖLÜM: Motor Ekleme Butonu (sadece kendi profilimde)
-              if (widget.isOwnProfile)
-                Center(
-                  child: SizedBox(
-                    width: 160,
-                    child: ElevatedButton.icon(
-                      onPressed: _addNewBike,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(l10n.addBike),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.primaryContainer,
-                        foregroundColor: theme.colorScheme.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Alt boşluk (Navigasyon barın altında kalmasın diye)
               const SizedBox(height: 100),
             ]),
           ),
@@ -197,4 +187,164 @@ class _ProfileAboutTabState extends State<ProfileAboutTab>
       ],
     );
   }
+}
+
+class _EmptyGarageCard extends StatelessWidget {
+  final bool isDark;
+  final bool isOwnProfile;
+  final String message;
+  final String buttonLabel;
+  final VoidCallback onAddTap;
+
+  const _EmptyGarageCard({
+    required this.isDark,
+    required this.isOwnProfile,
+    required this.message,
+    required this.buttonLabel,
+    required this.onAddTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final dashColor = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.14);
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return CustomPaint(
+      painter: _DashedRoundedRectPainter(
+        color: dashColor,
+        radius: 20,
+        strokeWidth: 1.1,
+        dashLength: 5,
+        gapLength: 4,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+        decoration: BoxDecoration(
+          color: cardBg.withValues(alpha: isDark ? 0.65 : 0.9),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.two_wheeler_outlined,
+              size: 42,
+              color: secondaryText.withValues(alpha: 0.72),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontSize: 14,
+                color: secondaryText,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (isOwnProfile) ...[
+              const SizedBox(height: 16),
+              _AddBikePillButton(
+                isDark: isDark,
+                label: buttonLabel,
+                onTap: onAddTap,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddBikePillButton extends StatelessWidget {
+  final bool isDark;
+  final String label;
+  final VoidCallback onTap;
+
+  const _AddBikePillButton({
+    required this.isDark,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final border = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final text = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.add_rounded, size: 17),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+      ),
+      style: TextButton.styleFrom(
+        backgroundColor: fill,
+        foregroundColor: text,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        shape: StadiumBorder(
+          side: BorderSide(color: border, width: 1),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRoundedRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+  final double dashLength;
+  final double gapLength;
+
+  const _DashedRoundedRectPainter({
+    required this.color,
+    required this.radius,
+    required this.strokeWidth,
+    required this.dashLength,
+    required this.gapLength,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+
+    for (final PathMetric metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final next = (distance + dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedRectPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth ||
+      old.dashLength != dashLength ||
+      old.gapLength != gapLength;
 }

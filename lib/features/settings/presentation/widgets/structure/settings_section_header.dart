@@ -1,5 +1,4 @@
-// Turuncu renkli, küçük puntolu, solunda biraz boşluğu olan bir başlık basmak. "Hesap", "Genel", "Destek" yazıları.
-
+// Apple / Swiss minimal bölüm başlığı: küçük, uppercase, nötr ikincil renk.
 
 import 'package:flutter/material.dart';
 import 'package:helmove/core/theme/app_colors.dart';
@@ -11,14 +10,18 @@ class SettingsSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4, top: 16),
+      padding: const EdgeInsets.only(bottom: 10, left: 8, top: 18),
       child: Text(
-        title,
+        title.toUpperCase(),
         style: AppTextStyles.bodySmall.copyWith(
-          fontWeight: FontWeight.bold,
-          color: AppColors.primary, // Başlıklar Turuncu
-          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.7,
+          color: isDark
+              ? AppColors.darkTextSecondary
+              : AppColors.lightTextSecondary,
+          fontSize: 11.5,
         ),
       ),
     );

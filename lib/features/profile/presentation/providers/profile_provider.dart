@@ -119,7 +119,9 @@ class ProfileProvider extends ChangeNotifier {
             );
             notifyListeners();
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.warning('ProfileProvider cache read failed: $e');
+        }
       }
 
       // 3. Sunucudan veriyi çek
@@ -139,8 +141,8 @@ class ProfileProvider extends ChangeNotifier {
           await localAuth.saveFollowingCount(_profile!.followingCount);
           await localAuth.saveFriendsCount(_profile!.friendsCount);
         }
-      } catch (_) {
-        // Cache yazma hatalarını göz ardı et
+      } catch (e) {
+        AppLogger.warning('ProfileProvider cache write failed: $e');
       }
 
       notifyListeners();
@@ -221,7 +223,9 @@ class ProfileProvider extends ChangeNotifier {
       try {
         final localAuth = GetIt.I<AuthLocalDataSource>();
         localAuth.saveFollowingCount(newFollowing);
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('ProfileProvider following cache save failed: $e');
+      }
 
       notifyListeners();
     }
@@ -235,7 +239,9 @@ class ProfileProvider extends ChangeNotifier {
       try {
         final localAuth = GetIt.I<AuthLocalDataSource>();
         localAuth.saveFriendsCount(count);
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('ProfileProvider friends cache save failed: $e');
+      }
 
       notifyListeners();
     }
@@ -269,6 +275,7 @@ class ProfileProvider extends ChangeNotifier {
     // 3. Optimistic Update: UI'yı hemen güncelle
     if (_profile != null) {
       _profile = _profile!.copyWith(
+        username: username ?? _profile!.username,
         firstName: firstName ?? _profile!.firstName,
         lastName: lastName ?? _profile!.lastName,
         bio: bio ?? _profile!.bio,
@@ -312,8 +319,8 @@ class ProfileProvider extends ChangeNotifier {
           await localAuth.saveLastName(_profile!.lastName);
           await localAuth.saveUsername(_profile!.username);
         }
-      } catch (_) {
-        // Cache hatalarını yoksay
+      } catch (e) {
+        AppLogger.warning('ProfileProvider profile cache update failed: $e');
       }
 
       notifyListeners();
@@ -347,7 +354,7 @@ class ProfileProvider extends ChangeNotifier {
 
       // 3. Yükle
       await _profileRepository.updateProfilePicture(compressedPath);
-      await loadProfile(); // Profili yenile
+      await loadProfile(forceRefresh: true); // Profili sunucudan yenile
       _setLoading(false);
       return true;
     } catch (e) {

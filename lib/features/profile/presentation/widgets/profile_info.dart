@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/core/theme/text_styles.dart';
@@ -191,6 +192,7 @@ class _ProfileHeaderSection extends StatelessWidget {
                   ? CachedNetworkImage(
                       imageUrl: coverImageUrl!.toAbsoluteImageUrl(),
                       fit: BoxFit.cover,
+                      memCacheWidth: 1080,
                       errorWidget: (ctx, url, err) => Image.asset(
                         'assets/images/background_placeholder.png',
                         fit: BoxFit.cover,
@@ -210,16 +212,45 @@ class _ProfileHeaderSection extends StatelessWidget {
                 color: theme.scaffoldBackgroundColor,
                 shape: BoxShape.circle,
               ),
-              child: CircleAvatar(
-                radius: 52,
-                backgroundImage: () {
-                  final url = profileImageUrl?.toAbsoluteImageUrl();
-                  if (url != null && url.isNotEmpty) {
-                    return CachedNetworkImageProvider(url) as ImageProvider;
-                  }
-                  return const AssetImage('assets/icons/ic_profile.png')
-                      as ImageProvider;
-                }(),
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: theme.brightness == Brightness.dark
+                        ? AppColors.darkPrimarySoftBorder
+                        : AppColors.lightPrimarySoftBorder,
+                    width: 1.5,
+                  ),
+                ),
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 98,
+                    height: 98,
+                    child: () {
+                      final url = profileImageUrl?.toAbsoluteImageUrl();
+                      final fallback = ColoredBox(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 46,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                      if (url != null && url.isNotEmpty) {
+                        return CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 312,
+                          memCacheHeight: 312,
+                          placeholder: (_, _) => fallback,
+                          errorWidget: (_, _, _) => fallback,
+                        );
+                      }
+                      return fallback;
+                    }(),
+                  ),
+                ),
               ),
             ),
           ),
@@ -261,22 +292,52 @@ class _LocationSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final parts = [if (city != null && city!.isNotEmpty) city!, if (region != null && region!.isNotEmpty) region!];
+    final isDark = theme.brightness == Brightness.dark;
+    final parts = [
+      if (city != null && city!.isNotEmpty) city!,
+      if (region != null && region!.isNotEmpty) region!,
+    ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.location_on_outlined, size: 14, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-          const SizedBox(width: 4),
-          Text(
-            parts.join(', '),
-            style: AppTextStyles.bodySmall.copyWith(
-              fontSize: 13,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkNeutralSoftFill
+                : AppColors.lightNeutralSoftFill,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.darkNeutralSoftBorder
+                  : AppColors.lightNeutralSoftBorder,
+              width: 1,
             ),
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.location_on_rounded,
+                size: 13,
+                color: isDark
+                    ? AppColors.darkPrimarySoftText
+                    : AppColors.lightPrimarySoftText,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                parts.join(', '),
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -444,17 +505,45 @@ class _StatsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final l10n = AppLocalizations.of(context)!;
+
+    final items = <Widget>[
+      if (AppFeatureFlags.showRatingsSection)
+        Expanded(
+          child: _StatItem(ratingPoints, l10n.rating, onTap: onRatingTap),
+        ),
+      Expanded(
+        child: _StatItem(friendCount, l10n.friends, onTap: onFriendsTap),
+      ),
+      Expanded(
+        child: _StatItem(followerCount, l10n.followers, onTap: onFollowersTap),
+      ),
+      Expanded(
+        child: _StatItem(followingCount, l10n.following, onTap: onFollowingTap),
+      ),
+    ];
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          if (AppFeatureFlags.showRatingsSection)
-            _StatItem(ratingPoints, AppLocalizations.of(context)!.rating, onTap: onRatingTap),
-          _StatItem(friendCount, AppLocalizations.of(context)!.friends, onTap: onFriendsTap),
-          _StatItem(followerCount, AppLocalizations.of(context)!.followers, onTap: onFollowersTap),
-          _StatItem(followingCount, AppLocalizations.of(context)!.following, onTap: onFollowingTap),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              items[i],
+              if (i < items.length - 1)
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: hairline,
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -471,26 +560,36 @@ class _StatItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      onTap: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+      borderRadius: BorderRadius.circular(14),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               count,
               style: AppTextStyles.h3.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
                 color: theme.colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.bodySmall.copyWith(
-                fontSize: 13,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
               ),
             ),
           ],
@@ -570,49 +669,70 @@ class _ActionButtonsSection extends StatelessWidget {
   }
 
   List<Widget> _buildOwnProfileButtons(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final primaryBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final primaryText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
 
     return [
       Expanded(
-        child: ElevatedButton.icon(
+        child: TextButton.icon(
           onPressed: () {
+            HapticFeedback.selectionClick();
             Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const EditProfilePage()));
           },
-          icon: const Icon(Icons.edit_outlined, size: 20),
+          icon: const Icon(Icons.edit_rounded, size: 18),
           label: Text(
             AppLocalizations.of(context)!.edit,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: theme.colorScheme.onPrimary,
+          style: TextButton.styleFrom(
+            backgroundColor: primaryFill,
+            foregroundColor: primaryText,
             padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+            shape: StadiumBorder(
+              side: BorderSide(color: primaryBorder, width: 1),
             ),
           ),
         ),
       ),
-      const SizedBox(width: 12),
+      const SizedBox(width: 10),
       Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () => AddContentBottomSheet.show(context),
-          icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+        child: TextButton.icon(
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            AddContentBottomSheet.show(context);
+          },
+          icon: const Icon(Icons.add_rounded, size: 20),
           label: Text(
             AppLocalizations.of(context)!.addContent,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.primary,
+          style: TextButton.styleFrom(
+            backgroundColor: neutralFill,
+            foregroundColor: neutralText,
             padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+            shape: StadiumBorder(
+              side: BorderSide(color: neutralBorder, width: 1),
             ),
-            side: const BorderSide(color: AppColors.primary, width: 1.5),
-            overlayColor: AppColors.primary.withValues(alpha: 0.1),
           ),
         ),
       ),
@@ -620,27 +740,58 @@ class _ActionButtonsSection extends StatelessWidget {
   }
 
   List<Widget> _buildOtherProfileButtons(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final primaryBorder = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final primaryText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    final neutralFill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final neutralBorder = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final neutralText = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
+
+    final dangerFill = isDark
+        ? AppColors.darkDangerSoftFill
+        : AppColors.lightDangerSoftFill;
+    final dangerBorder = isDark
+        ? AppColors.darkDangerSoftBorder
+        : AppColors.lightDangerSoftBorder;
+    final dangerText = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+
     if (isLoadingStatus) {
       return [
         Expanded(
-          child: ElevatedButton(
+          child: TextButton(
             onPressed: null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.grey[300],
+            style: TextButton.styleFrom(
+              backgroundColor: neutralFill,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+              shape: StadiumBorder(
+                side: BorderSide(color: neutralBorder, width: 1),
               ),
             ),
             child: const SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              height: 18,
+              width: 18,
+              child: CircularProgressIndicator.adaptive(strokeWidth: 2),
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        const SizedBox(width: 44), // Mesaj butonu alanı kadar boşluk
+        const SizedBox(width: 10),
+        const SizedBox(width: 44),
       ];
     }
 
@@ -648,194 +799,168 @@ class _ActionButtonsSection extends StatelessWidget {
     final status = friendshipStatus ?? FriendshipStatus.none;
 
     if (status == FriendshipStatus.accepted) {
-      // Arkadaşsınız (Turuncu Outlined)
-      mainActionBtn = OutlinedButton.icon(
-        onPressed: () => _showRemoveFriendAction(context),
-        icon: const Icon(
-          Icons.person_outline_rounded,
-          size: 18,
-          color: AppColors.primary,
-        ),
+      mainActionBtn = TextButton.icon(
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          _showRemoveFriendAction(context);
+        },
+        icon: const Icon(Icons.person_rounded, size: 17),
         label: Text(
           AppLocalizations.of(context)!.youAreFriends,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: AppColors.primary,
-          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
         ),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+        style: TextButton.styleFrom(
+          backgroundColor: neutralFill,
+          foregroundColor: neutralText,
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+          shape: StadiumBorder(
+            side: BorderSide(color: neutralBorder, width: 1),
           ),
-          overlayColor: AppColors.primary.withValues(alpha: 0.1),
         ),
       );
     } else if (status == FriendshipStatus.pending) {
       if (friendRequestType == FriendRequestType.received) {
-        // Gelen İstek: Onayla ve Reddet
         return [
           Expanded(
-            child: ElevatedButton.icon(
+            child: TextButton.icon(
               onPressed: onAcceptRequest,
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+              icon: const Icon(Icons.check_rounded, size: 18),
               label: Text(
                 AppLocalizations.of(context)!.confirm,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+              style: TextButton.styleFrom(
+                backgroundColor: primaryFill,
+                foregroundColor: primaryText,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: StadiumBorder(
+                  side: BorderSide(color: primaryBorder, width: 1),
                 ),
               ),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
+            child: TextButton.icon(
               onPressed: onRejectRequest,
-              icon: const Icon(Icons.cancel_outlined, size: 18),
+              icon: const Icon(Icons.close_rounded, size: 18),
               label: Text(
                 AppLocalizations.of(context)!.reject,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                ),
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red,
-                side: const BorderSide(color: Colors.red, width: 1.5),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+              style: TextButton.styleFrom(
+                backgroundColor: dangerFill,
+                foregroundColor: dangerText,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: StadiumBorder(
+                  side: BorderSide(color: dangerBorder, width: 1),
                 ),
               ),
             ),
           ),
           const SizedBox(width: 8),
-          _buildMessageIconButton(),
+          _buildMessageIconButton(isDark),
         ];
       } else {
-        // Giden İstek: Gönderildi (İptal edilebilir)
-        mainActionBtn = OutlinedButton.icon(
+        mainActionBtn = TextButton.icon(
           onPressed: onCancelRequest,
-          icon: const Icon(
-            Icons.access_time_rounded,
-            size: 18,
-            color: Colors.grey,
-          ),
+          icon: const Icon(Icons.schedule_rounded, size: 17),
           label: Text(
             AppLocalizations.of(context)!.sentStatus,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-              color: Colors.grey,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
           ),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            side: const BorderSide(color: Colors.grey, width: 1.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
+          style: TextButton.styleFrom(
+            backgroundColor: neutralFill,
+            foregroundColor: neutralText,
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+            shape: StadiumBorder(
+              side: BorderSide(color: neutralBorder, width: 1),
             ),
           ),
         );
       }
     } else {
-      // Arkadaş Ekle (Turuncu Dolu)
-      mainActionBtn = ElevatedButton.icon(
+      mainActionBtn = TextButton.icon(
         onPressed: onSendRequest,
-        icon: const Icon(
-          Icons.person_add_alt_1_rounded,
-          size: 18,
-          color: Colors.white,
-        ),
+        icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
         label: Text(
           AppLocalizations.of(context)!.addFriend,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: Colors.white,
-          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+        style: TextButton.styleFrom(
+          backgroundColor: primaryFill,
+          foregroundColor: primaryText,
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+          shape: StadiumBorder(
+            side: BorderSide(color: primaryBorder, width: 1),
           ),
         ),
       );
     }
 
-    // TAKİP ET BUTONU (Outlined Turuncu)
     final followBtn = isFollowing
-        ? OutlinedButton(
+        ? TextButton(
             onPressed: isFollowActionLoading ? null : onUnfollowTap,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              side: BorderSide(color: isFollowActionLoading ? Colors.grey : AppColors.primary, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
+            style: TextButton.styleFrom(
+              backgroundColor: neutralFill,
+              foregroundColor: neutralText,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: StadiumBorder(
+                side: BorderSide(color: neutralBorder, width: 1),
               ),
-              foregroundColor: isFollowActionLoading ? Colors.grey : AppColors.primary,
-              overlayColor: AppColors.primary.withValues(alpha: 0.1),
             ),
             child: isFollowActionLoading
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(
-                        height: 14,
-                        width: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppLocalizations.of(context)!.followingStatus,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey),
-                      ),
-                    ],
+                ? const SizedBox(
+                    height: 15,
+                    width: 15,
+                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   )
                 : Text(
                     AppLocalizations.of(context)!.followingStatus,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
                   ),
           )
-        : ElevatedButton(
+        : TextButton(
             onPressed: isFollowActionLoading ? null : onFollowTap,
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
+            style: TextButton.styleFrom(
+              backgroundColor: primaryFill,
+              foregroundColor: primaryText,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: StadiumBorder(
+                side: BorderSide(color: primaryBorder, width: 1),
               ),
-              backgroundColor: isFollowActionLoading ? Colors.grey.shade400 : AppColors.primary,
-              foregroundColor: Colors.white,
-              elevation: 0,
             ),
             child: isFollowActionLoading
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(
-                        height: 14,
-                        width: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppLocalizations.of(context)!.follow,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
-                      ),
-                    ],
+                ? const SizedBox(
+                    height: 15,
+                    width: 15,
+                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   )
                 : Text(
                     AppLocalizations.of(context)!.follow,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                    ),
                   ),
           );
 
@@ -844,80 +969,105 @@ class _ActionButtonsSection extends StatelessWidget {
       const SizedBox(width: 8),
       Expanded(flex: 3, child: followBtn),
       const SizedBox(width: 8),
-      _buildMessageIconButton(),
+      _buildMessageIconButton(isDark),
     ];
   }
 
-  Widget _buildMessageIconButton() {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.green,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.green.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+  Widget _buildMessageIconButton(bool isDark) {
+    final fill = isDark
+        ? AppColors.darkNeutralSoftFill
+        : AppColors.lightNeutralSoftFill;
+    final border = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
+    final fg = isDark
+        ? AppColors.darkNeutralSoftText
+        : AppColors.lightNeutralSoftText;
+
+    return Material(
+      color: fill,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onMessageTap?.call();
+        },
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: border, width: 1),
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onMessageTap,
-          borderRadius: BorderRadius.circular(12),
-          child: const Icon(
-            Icons.mail_outline_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
+          child: Icon(Icons.chat_bubble_outline_rounded, color: fg, size: 19),
         ),
       ),
     );
   }
 
   void _showRemoveFriendAction(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
+      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (c) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(
-                  Icons.person_remove_rounded,
-                  color: AppColors.error,
-                ),
-                title: Text(
-                  AppLocalizations.of(context)!.removeFriend,
-                  style: const TextStyle(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : Colors.black.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                onTap: () {
-                  Navigator.pop(c);
-                  if (onRemoveFriend != null) onRemoveFriend!();
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(c);
+                      if (onRemoveFriend != null) onRemoveFriend!();
+                    },
+                    icon: const Icon(Icons.person_remove_rounded, size: 20),
+                    label: Text(
+                      AppLocalizations.of(context)!.removeFriend,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: isDark
+                          ? AppColors.darkDangerSoftFill
+                          : AppColors.lightDangerSoftFill,
+                      foregroundColor: isDark
+                          ? AppColors.darkDangerSoftText
+                          : AppColors.lightDangerSoftText,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: isDark
+                              ? AppColors.darkDangerSoftBorder
+                              : AppColors.lightDangerSoftBorder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

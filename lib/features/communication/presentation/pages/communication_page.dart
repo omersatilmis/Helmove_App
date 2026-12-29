@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:helmove/core/utils/app_logger.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:helmove/l10n/app_localizations.dart';
-import 'package:provider/provider.dart';
 
 import '../../../../core/config/app_feature_flags.dart';
 import '../../../../core/di/injection_container.dart' as di;
@@ -53,8 +53,11 @@ class _CommunicationPageState extends State<CommunicationPage> {
     _runtimeBootstrapTriggered = true;
     try {
       await di.ensureCommunicationRuntimeStarted();
-    } catch (_) {
+    } catch (e) {
       // Keep UI usable if runtime bootstrap fails.
+      AppLogger.warning(
+        'CommunicationPage runtime bootstrap failed: $e',
+      );
     }
   }
 
@@ -211,8 +214,7 @@ class _CommunicationPageState extends State<CommunicationPage> {
         context,
         requiredTier: UserTier.plus,
         featureTitle: AppLocalizations.of(context)!.sosPlusOnlyTitle,
-        featureDescription:
-            AppLocalizations.of(context)!.sosPlusOnlyMessage,
+        featureDescription: AppLocalizations.of(context)!.sosPlusOnlyMessage,
         icon: Icons.sos_rounded,
       );
       return;
@@ -356,9 +358,7 @@ class _CommunicationPageState extends State<CommunicationPage> {
       } else if (hasSessions && state.session?.participants.isEmpty == true) {
         // Session var ama detaylar (katılımcılar) henüz yüklenmemiş
         final sessionId = state.session!.id;
-        voiceBloc.add(
-          GetVoiceSessionDetailsEvent(sessionId, immediate: true),
-        );
+        voiceBloc.add(GetVoiceSessionDetailsEvent(sessionId, immediate: true));
       }
 
       if (activeSessionId != null &&
@@ -508,7 +508,8 @@ class _CommunicationPageState extends State<CommunicationPage> {
                                     return;
                                   }
 
-                                  final tier = context
+                                  final tier =
+                                      context
                                           .read<AuthProvider>()
                                           .currentUser
                                           ?.tier ??
@@ -517,8 +518,9 @@ class _CommunicationPageState extends State<CommunicationPage> {
                                     await TierUpsellSheet.show(
                                       context,
                                       requiredTier: UserTier.plus,
-                                      featureTitle:
-                                          AppLocalizations.of(context)!.createRidePlusOnlyTitle,
+                                      featureTitle: AppLocalizations.of(
+                                        context,
+                                      )!.createRidePlusOnlyTitle,
                                       featureDescription: AppLocalizations.of(
                                         context,
                                       )!.createRidePlusOnlyMessage,

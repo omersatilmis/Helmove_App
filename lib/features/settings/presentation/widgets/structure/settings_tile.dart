@@ -1,6 +1,7 @@
-// Soluna ikon koyar, ortasına yazı yazar, sağına ok işareti (>) koyar.
+// Soluna sade ikon (çembersel dolgu yok), ortasına yazı, sağına ince ok koyar.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 
@@ -11,7 +12,7 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing; // Switch veya özel yazı koymak için
   final Color? iconColor;
-  final bool isDestructive; // Çıkış yap butonu için
+  final bool isDestructive; // Çıkış yap / Hesabı sil için
 
   const SettingsTile({
     super.key,
@@ -27,65 +28,94 @@ class SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    // Yıkıcı (Destructive) ise Kırmızı, değilse varsayılan renkler
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final dangerColor = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+    final defaultIconColor = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
     final effectiveIconColor = isDestructive
-        ? AppColors.error
-        : (iconColor ?? AppColors.primary);
+        ? dangerColor
+        : (iconColor ?? defaultIconColor);
     final effectiveTextColor = isDestructive
-        ? AppColors.error
-        : theme.colorScheme.onSurface;
+        ? dangerColor
+        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow, // Hafif gri/koyu zemin
-        borderRadius: BorderRadius.circular(16),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline, width: 1),
       ),
-      child: ListTile(
-        onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-
-        // Sol İkon (Yuvarlak kutu içinde)
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: effectiveIconColor.withValues(alpha:
-              0.1,
-            ), // Hafif transparan zemin
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: effectiveIconColor, size: 22),
-        ),
-
-        // Başlık
-        title: Text(
-          title,
-          style: AppTextStyles.medium.copyWith(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: effectiveTextColor,
-          ),
-        ),
-
-        // Alt Başlık (Varsa)
-        subtitle: subtitle != null
-            ? Text(
-                subtitle!,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.lightTextSecondary,
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap!();
+                },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                // Apple / Swiss minimal: ikonun arkasında çembersel dolgu yok
+                SizedBox(
+                  width: 28,
+                  child: Icon(icon, color: effectiveIconColor, size: 22),
                 ),
-              )
-            : null,
-
-        // Sağ Taraf (Ok işareti veya Switch)
-        trailing:
-            trailing ??
-            Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.lightTextSecondary,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTextStyles.medium.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15.5,
+                          letterSpacing: -0.15,
+                          color: effectiveTextColor,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            fontSize: 12.5,
+                            color: secondaryText,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                trailing ??
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: secondaryText.withValues(alpha: 0.55),
+                    ),
+              ],
             ),
+          ),
+        ),
       ),
     );
   }

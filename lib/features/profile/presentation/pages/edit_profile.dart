@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/widgets/app_input_field.dart';
 import 'package:helmove/features/profile/presentation/providers/profile_provider.dart';
@@ -114,36 +116,81 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
+    final isDark = theme.brightness == Brightness.dark;
+    final saveBg = _isChanged
+        ? (isDark
+              ? AppColors.darkPrimarySoftFill
+              : AppColors.lightPrimarySoftFill)
+        : Colors.transparent;
+    final saveBorder = _isChanged
+        ? (isDark
+              ? AppColors.darkPrimarySoftBorder
+              : AppColors.lightPrimarySoftBorder)
+        : Colors.transparent;
+    final saveFg = _isChanged
+        ? (isDark
+              ? AppColors.darkPrimarySoftText
+              : AppColors.lightPrimarySoftText)
+        : (isDark
+              ? AppColors.darkTextSecondary.withValues(alpha: 0.45)
+              : AppColors.lightTextSecondary.withValues(alpha: 0.5));
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        // 🔥 Custom Frosted Button (Geri Tuşu)
+        backgroundColor: theme.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         leading: Padding(
-          padding: const EdgeInsets.all(8.0), // Kenarlardan nefes payı
+          padding: const EdgeInsets.all(8.0),
           child: AppFrostedButton(
             icon: Icons.arrow_back_ios_new_rounded,
             onTap: () => Navigator.pop(context),
           ),
         ),
 
-        title: Text(l10n.edit_profile, style: AppTextStyles.h3),
+        title: Text(
+          l10n.edit_profile,
+          style: AppTextStyles.h3.copyWith(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
         centerTitle: true,
 
         actions: [
-          TextButton(
-            // Değişiklik varsa fonksiyon çalışır, yoksa null (tıklanmaz)
-            onPressed: _isChanged ? () => _saveProfile() : null,
-            child: Text(
-              l10n.save,
-              style: TextStyle(
-                color: _isChanged
-                    ? theme.colorScheme.primary
-                    : theme.disabledColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton(
+                onPressed: _isChanged ? () => _saveProfile() : null,
+                style: TextButton.styleFrom(
+                  backgroundColor: saveBg,
+                  disabledBackgroundColor: Colors.transparent,
+                  foregroundColor: saveFg,
+                  disabledForegroundColor: saveFg,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: StadiumBorder(
+                    side: BorderSide(color: saveBorder, width: 1),
+                  ),
+                ),
+                child: Text(
+                  l10n.save,
+                  style: TextStyle(
+                    color: saveFg,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
 
@@ -406,18 +453,33 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         ),
                       ],
                     ),
-                    child: CircleAvatar(
-                      radius: 60,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                      backgroundImage: () {
-                        final url = profileUrl?.toAbsoluteImageUrl();
-                        if (url != null && url.isNotEmpty) {
-                          return CachedNetworkImageProvider(url) as ImageProvider;
-                        }
-                        return const AssetImage('assets/icons/ic_profile.png')
-                            as ImageProvider;
-                      }(),
+                    child: ClipOval(
+                      child: SizedBox(
+                        width: 120,
+                        height: 120,
+                        child: () {
+                          final url = profileUrl?.toAbsoluteImageUrl();
+                          final fallback = ColoredBox(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.person_rounded,
+                              size: 54,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                          if (url != null && url.isNotEmpty) {
+                            return CachedNetworkImage(
+                              imageUrl: url,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 360,
+                              memCacheHeight: 360,
+                              placeholder: (_, _) => fallback,
+                              errorWidget: (_, _, _) => fallback,
+                            );
+                          }
+                          return fallback;
+                        }(),
+                      ),
                     ),
                   ),
                   // Profile Edit Badge
@@ -617,7 +679,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           if (city.isNotEmpty) _cityController.text = city;
           if (region.isNotEmpty) _regionController.text = region;
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('EditProfile reverse geocode lookup failed: $e');
+      }
 
       if (!mounted) return;
       final success = await context
@@ -653,7 +717,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     // 2. Provider'a update isteği at
     final provider = context.read<ProfileProvider>();
+    final username = _usernameController.text.trim();
     final success = await provider.updateProfile(
+      username: username.isNotEmpty ? username : null,
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       bio: _bioController.text.trim(),

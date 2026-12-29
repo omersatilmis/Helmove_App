@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:go_router/go_router.dart';
@@ -51,9 +51,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final GlobalKey _optionsButtonKey = GlobalKey();
 
   double _dynamicHeight = 450;
-  double _headerOpacity = 1.0;
-  double _statsOpacity = 1.0;
-  bool _showPinnedTitle = false;
+  final ValueNotifier<double> _headerOpacity = ValueNotifier(1.0);
+  final ValueNotifier<double> _statsOpacity = ValueNotifier(1.0);
+  final ValueNotifier<bool> _showPinnedTitle = ValueNotifier(false);
 
   FriendshipStatusBloc? _statusBloc;
 
@@ -66,24 +66,23 @@ class _ProfilePageState extends State<ProfilePage> {
     final myId = profileProvider.currentUserId;
     final bool isMe = profileProvider.isOwnProfileTarget(widget.userId);
 
-    if (!isMe) {
-      final userIdInt = int.tryParse(widget.userId!);
-      if (userIdInt != null) {
-        _statusBloc = sl<FriendshipStatusBloc>()..add(CheckFriendshipStatusEvent(targetUserId: userIdInt));
-      }
+    final rawUserId = widget.userId;
+    final userIdInt = rawUserId == null ? null : int.tryParse(rawUserId);
+
+    if (!isMe && userIdInt != null) {
+      _statusBloc = sl<FriendshipStatusBloc>()
+        ..add(CheckFriendshipStatusEvent(targetUserId: userIdInt));
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       if (isMe && myId != null) {
         context.read<ProfileProvider>().loadProfile(forceRefresh: true);
-      } else {
-        final userIdInt = int.tryParse(widget.userId!);
-        if (userIdInt != null) {
-          context.read<ProfileProvider>().loadUserProfile(
-            userIdInt,
-            forceRefresh: true,
-          );
-        }
+      } else if (userIdInt != null) {
+        context.read<ProfileProvider>().loadUserProfile(
+          userIdInt,
+          forceRefresh: true,
+        );
       }
       _calculateHeight();
     });
@@ -96,7 +95,8 @@ class _ProfilePageState extends State<ProfilePage> {
     if (isMe) {
       await profileProvider.loadProfile(forceRefresh: true);
     } else {
-      final userIdInt = int.tryParse(widget.userId!);
+      final rawUserId = widget.userId;
+      final userIdInt = rawUserId == null ? null : int.tryParse(rawUserId);
       if (userIdInt != null) {
         await profileProvider.loadUserProfile(userIdInt, forceRefresh: true);
         _statusBloc?.add(CheckFriendshipStatusEvent(targetUserId: userIdInt));
@@ -119,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!_scrollController.hasClients) return;
 
     final offset = _scrollController.offset;
-    final topSafe = MediaQuery.of(context).padding.top;
+    final topSafe = MediaQuery.paddingOf(context).top;
     final totalHeight = _dynamicHeight > 0 ? _dynamicHeight : 300.0;
 
     final headerFade = (1 - (offset / (totalHeight * 0.75))).clamp(0.0, 1.0);
@@ -129,20 +129,19 @@ class _ProfilePageState extends State<ProfilePage> {
     final statsFade = (1 - ((offset - statsStart) / range)).clamp(0.0, 1.0);
     final showTitle = offset > (totalHeight - kToolbarHeight - topSafe - 20);
 
-    if (headerFade != _headerOpacity ||
-        statsFade != _statsOpacity ||
-        showTitle != _showPinnedTitle) {
-      setState(() {
-        _headerOpacity = headerFade;
-        _statsOpacity = statsFade;
-        _showPinnedTitle = showTitle;
-      });
-    }
+    // ValueNotifier sayesinde kaydırmada tüm ProfilePage yeniden build edilmez.
+    if (_headerOpacity.value != headerFade) _headerOpacity.value = headerFade;
+    if (_statsOpacity.value != statsFade) _statsOpacity.value = statsFade;
+    if (_showPinnedTitle.value != showTitle) _showPinnedTitle.value = showTitle;
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
+    _headerOpacity.dispose();
+    _statsOpacity.dispose();
+    _showPinnedTitle.dispose();
     _statusBloc?.close();
     super.dispose();
   }
@@ -151,7 +150,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final topSafe = MediaQuery.of(context).padding.top;
+    final topSafe = MediaQuery.paddingOf(context).top;
 
     final profileProvider = context.watch<ProfileProvider>();
     final isOwnProfile = profileProvider.isOwnProfileTarget(widget.userId);
@@ -218,7 +217,7 @@ class _ProfilePageState extends State<ProfilePage> {
               length: tabCount,
               child: Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
-          body: RefreshIndicator(
+          body: RefreshIndicator.adaptive(
             onRefresh: _handleRefresh,
             displacement: topSafe + 60,
             edgeOffset: topSafe,
@@ -244,9 +243,14 @@ class _ProfilePageState extends State<ProfilePage> {
                             scrolledUnderElevation: 0,
                             backgroundColor: theme.scaffoldBackgroundColor,
                             centerTitle: true,
-                            title: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 180),
-                              opacity: _showPinnedTitle ? 1 : 0,
+                            title: ValueListenableBuilder<bool>(
+                              valueListenable: _showPinnedTitle,
+                              builder: (context, showTitle, child) =>
+                                  AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 180),
+                                    opacity: showTitle ? 1 : 0,
+                                    child: child,
+                                  ),
                               child: Padding(
                                 padding: EdgeInsets.only(top: topSafe / 1.5),
                                 child: Column(
@@ -309,19 +313,39 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   IgnorePointer(
-                                    child: AnimatedOpacity(
-                                      duration: const Duration(milliseconds: 120),
-                                      opacity: 1 - _headerOpacity,
-                                      child: Container(color: theme.scaffoldBackgroundColor),
+                                    child: ValueListenableBuilder<double>(
+                                      valueListenable: _headerOpacity,
+                                      builder: (context, opacity, _) =>
+                                          ColoredBox(
+                                            color: theme.scaffoldBackgroundColor
+                                                .withValues(
+                                                  alpha: (1 - opacity).clamp(
+                                                    0.0,
+                                                    1.0,
+                                                  ),
+                                                ),
+                                          ),
                                     ),
                                   ),
                                   Positioned(
-                                    bottom: 0, left: 0, right: 0, height: 160,
+                                    bottom: 0,
+                                    left: 0,
+                                    right: 0,
+                                    height: 160,
                                     child: IgnorePointer(
-                                      child: AnimatedOpacity(
-                                        duration: const Duration(milliseconds: 120),
-                                        opacity: 1 - _statsOpacity,
-                                        child: Container(color: theme.scaffoldBackgroundColor),
+                                      child: ValueListenableBuilder<double>(
+                                        valueListenable: _statsOpacity,
+                                        builder: (context, opacity, _) =>
+                                            ColoredBox(
+                                              color: theme
+                                                  .scaffoldBackgroundColor
+                                                  .withValues(
+                                                    alpha: (1 - opacity).clamp(
+                                                      0.0,
+                                                      1.0,
+                                                    ),
+                                                  ),
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -393,27 +417,34 @@ class _ProfilePageState extends State<ProfilePage> {
         offset.dx - 150 + size.width, offset.dy + size.height + 10,
         offset.dx + size.width, offset.dy + size.height + 200,
       ),
-      elevation: 8,
+      elevation: 10,
       color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: theme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
       items: <PopupMenuEntry<String>>[
         PopupMenuItem<String>(
           value: 'share',
           child: Row(
             children: [
-              Icon(Icons.share_outlined, color: theme.colorScheme.onSurface),
+              Icon(Icons.ios_share_rounded, size: 20, color: theme.colorScheme.onSurface),
               const SizedBox(width: 12),
               Text(l10n.share_profile, style: AppTextStyles.medium.copyWith(color: theme.colorScheme.onSurface)),
             ],
           ),
         ),
         if (isOwnProfile) ...[
-          const PopupMenuDivider(),
+          const PopupMenuDivider(height: 1),
           PopupMenuItem<String>(
             value: 'settings',
             child: Row(
               children: [
-                Icon(Icons.settings_outlined, color: theme.colorScheme.onSurface),
+                Icon(Icons.settings_rounded, size: 20, color: theme.colorScheme.onSurface),
                 const SizedBox(width: 12),
                 Text(l10n.settings, style: AppTextStyles.medium.copyWith(color: theme.colorScheme.onSurface)),
               ],
@@ -421,14 +452,14 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ],
         if (!isOwnProfile) ...[
-          const PopupMenuDivider(),
+          const PopupMenuDivider(height: 1),
           PopupMenuItem<String>(
             value: 'block',
             child: Row(
               children: [
-                const Icon(Icons.block_outlined, color: Colors.red),
+                const Icon(Icons.block_rounded, size: 20, color: Colors.redAccent),
                 const SizedBox(width: 12),
-                Text(l10n.block_user, style: AppTextStyles.medium.copyWith(color: Colors.red)),
+                Text(l10n.block_user, style: AppTextStyles.medium.copyWith(color: Colors.redAccent)),
               ],
             ),
           ),
@@ -436,7 +467,7 @@ class _ProfilePageState extends State<ProfilePage> {
             value: 'report',
             child: Row(
               children: [
-                Icon(Icons.report_problem_outlined, color: theme.colorScheme.onSurface),
+                Icon(Icons.report_problem_rounded, size: 20, color: theme.colorScheme.onSurface),
                 const SizedBox(width: 12),
                 Text(l10n.report, style: AppTextStyles.medium.copyWith(color: theme.colorScheme.onSurface)),
               ],
@@ -449,13 +480,13 @@ class _ProfilePageState extends State<ProfilePage> {
     if (value == 'share') {
       if (!context.mounted) return;
       final profileProvider = context.read<ProfileProvider>();
-      final String profileUrl = "https://motocomm.app/profile/${userId ?? profileProvider.currentUserId}";
+      final String profileUrl = "https://helmove.app/profile/${userId ?? profileProvider.currentUserId}";
       final String shareText = l10n.share_profile_text(profileUrl);
       
       await share_plus.SharePlus.instance.share(
         share_plus.ShareParams(
           text: shareText,
-          subject: 'MotoComm Profil PaylaÅŸÄ±mÄ±',
+          subject: l10n.share_profile,
         ),
       );
     } else if (value == 'settings') {

@@ -13,6 +13,7 @@ import 'routes_feed_state.dart';
 /// sonsuz kaydırma, nearby konumu UI'dan gelir (bloc Geolocator'a bağlı değil).
 class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
   final RoutesRepository _repository;
+  final Set<int> _likeInFlightRouteIds = <int>{};
 
   /// "Yakındakiler" için yarıçap. Motosikletle günübirlik gidilebilir mesafe
   /// esas alındı; 100 km büyük şehirlerin hemen dışını bile eliyordu.
@@ -195,35 +196,56 @@ class RoutesFeedBloc extends Bloc<RoutesFeedEvent, RoutesFeedState> {
     );
   }
 
-  /// Optimistic beğeni: önce UI'ı çevir, istek başarısızsa geri al.
+  /// Optimistic beğeni: uçuş kilidi ile çift tıklama yarışını engelle,
+  /// başarısız olursa kesin snapshot değerine geri dön.
   Future<void> _onToggleLike(
     RoutesToggleLike event,
     Emitter<RoutesFeedState> emit,
   ) async {
+    if (_likeInFlightRouteIds.contains(event.routeId)) return;
+
     final index = state.routes.indexWhere((r) => r.id == event.routeId);
     if (index < 0) return;
-    final route = state.routes[index];
-    final liked = !route.likedByMe;
 
-    emit(state.copyWith(routes: _withRoute(index, route.copyWith(
-      likedByMe: liked,
-      likeCount: route.likeCount + (liked ? 1 : -1),
-    ))));
+    _likeInFlightRouteIds.add(event.routeId);
+    try {
+      final originalRoute = state.routes[index];
+      final liked = !originalRoute.likedByMe;
+      final nextCount = liked
+          ? originalRoute.likeCount + 1
+          : (originalRoute.likeCount > 0 ? originalRoute.likeCount - 1 : 0);
 
-    final result = await _repository.setLike(event.routeId, liked);
-    result.fold(
-      (_) {
-        // Geri al — güncel index'i yeniden bul (liste değişmiş olabilir).
-        final i = state.routes.indexWhere((r) => r.id == event.routeId);
-        if (i < 0) return;
-        final current = state.routes[i];
-        emit(state.copyWith(routes: _withRoute(i, current.copyWith(
-          likedByMe: !liked,
-          likeCount: current.likeCount + (liked ? -1 : 1),
-        ))));
-      },
-      (_) {},
-    );
+      emit(
+        state.copyWith(
+          routes: _withRoute(
+            index,
+            originalRoute.copyWith(likedByMe: liked, likeCount: nextCount),
+          ),
+        ),
+      );
+
+      final result = await _repository.setLike(event.routeId, liked);
+      result.fold(
+        (_) {
+          final i = state.routes.indexWhere((r) => r.id == event.routeId);
+          if (i < 0) return;
+          emit(
+            state.copyWith(
+              routes: _withRoute(
+                i,
+                state.routes[i].copyWith(
+                  likedByMe: originalRoute.likedByMe,
+                  likeCount: originalRoute.likeCount,
+                ),
+              ),
+            ),
+          );
+        },
+        (_) {},
+      );
+    } finally {
+      _likeInFlightRouteIds.remove(event.routeId);
+    }
   }
 
   void _onLocalRouteUpdated(

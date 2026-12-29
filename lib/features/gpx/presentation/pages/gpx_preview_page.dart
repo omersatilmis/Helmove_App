@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:provider/provider.dart';
@@ -126,15 +128,11 @@ class _GpxPreviewPageState extends State<GpxPreviewPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextField(
+                    AppInputField(
                       controller: _nameController,
-                      textCapitalization: TextCapitalization.sentences,
-                      maxLength: 120,
-                      decoration: InputDecoration(
-                        labelText: l10n.routeNameLabel,
-                        hintText: l10n.gpxRouteNameHint,
-                        counterText: '',
-                      ),
+                      label: l10n.routeNameLabel,
+                      hint: l10n.gpxRouteNameHint,
+                      inputFormatters: [LengthLimitingTextInputFormatter(120)],
                     ),
                     const SizedBox(height: 14),
                     _buildSummary(theme),

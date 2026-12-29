@@ -1,4 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
@@ -362,28 +364,15 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: AppInputField(
               controller: _controller,
+              size: AppInputSize.small,
+              hint: AppLocalizations.of(context)!.writeCommentHint,
               minLines: 1,
               maxLines: 4,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.writeCommentHint,
-                counterText: '',
-                isDense: true,
-                filled: true,
-                fillColor: colorScheme.onSurface.withValues(alpha: 0.05),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              onSubmitted: (_) => _send(),
+              inputFormatters: [LengthLimitingTextInputFormatter(500)],
+              onFieldSubmitted: (_) => _send(),
+              verticalPadding: 10,
             ),
           ),
           const SizedBox(width: 8),
@@ -429,15 +418,42 @@ class _CommentTile extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
-          backgroundImage: hasAvatar
-              ? CachedNetworkImageProvider(avatar.toAbsoluteImageUrl())
-              : null,
-          child: hasAvatar
-              ? null
-              : Icon(Icons.person_rounded, size: 20, color: colorScheme.primary),
+        ClipOval(
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: hasAvatar
+                ? CachedNetworkImage(
+                    imageUrl: avatar.toAbsoluteImageUrl(),
+                    fit: BoxFit.cover,
+                    memCacheWidth: 108,
+                    memCacheHeight: 108,
+                    placeholder: (_, _) => ColoredBox(
+                      color: colorScheme.primary.withValues(alpha: 0.15),
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 20,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    errorWidget: (_, _, _) => ColoredBox(
+                      color: colorScheme.primary.withValues(alpha: 0.15),
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 20,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  )
+                : ColoredBox(
+                    color: colorScheme.primary.withValues(alpha: 0.15),
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 20,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(

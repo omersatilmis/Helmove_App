@@ -1,8 +1,6 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import '../../../../core/enums/app_feature.dart';
 import '../../../../core/enums/user_tier.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -26,67 +24,57 @@ class ActiveSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.select<VoiceSessionBloc, int?>(
-      (bloc) => bloc.state.currentUserId,
-    );
-    final isMicOn = context.select<VoiceSessionBloc, bool>(
-      (bloc) => bloc.state.isMicOn,
-    );
-    // Tek gerçeklik kaynağı: Detaylı oturum verisi
-    final detailedSession = context
-        .select<VoiceSessionBloc, VoiceSessionEntity?>(
-          (bloc) => bloc.state.session,
+    final vm = context.select<
+      VoiceSessionBloc,
+      ({
+        int? currentUserId,
+        bool isMicOn,
+        VoiceSessionEntity? detailedSession,
+        bool isInitialLoading,
+        bool isDetailsLoading,
+      })
+    >(
+      (bloc) {
+        final s = bloc.state;
+        return (
+          currentUserId: s.currentUserId,
+          isMicOn: s.isMicOn,
+          detailedSession: s.session,
+          isInitialLoading:
+              s.mySessions == null && s.status == VoiceSessionStatus.loading,
+          isDetailsLoading:
+              s.session != null && s.session!.participants.isEmpty,
         );
-
-    // İlk yükleme: mySessions henüz null ise ve status loading ise spinner göster
-    final isInitialLoading = context.select<VoiceSessionBloc, bool>(
-      (bloc) =>
-          bloc.state.mySessions == null &&
-          bloc.state.status == VoiceSessionStatus.loading,
+      },
     );
 
-    // Detay yükleme: session var ama katılımcılar henüz gelmedi (detay bekleniyor)
-    final isDetailsLoading = context.select<VoiceSessionBloc, bool>(
-      (bloc) =>
-          bloc.state.session != null &&
-          bloc.state.session!.participants.isEmpty,
-    );
-
-    if (isInitialLoading || isDetailsLoading) {
+    if (vm.isInitialLoading || vm.isDetailsLoading) {
       return const _ActiveGroupLoadingCard();
     }
 
-    if (detailedSession == null) {
+    final displaySession = vm.detailedSession;
+    if (displaySession == null) {
       return const _ActiveGroupEmptyCard();
     }
 
-    // ── AKILLI VERİ SEÇİMİ (Single Source) ──
-    final displaySession = detailedSession;
+    final currentUserId = vm.currentUserId;
+    final isMicOn = vm.isMicOn;
 
     final isCurrentUserActiveMember =
         currentUserId != null &&
         displaySession.participants.any(
           (p) =>
               p.userId == currentUserId &&
-              (p.status == 'Joined' ||
-                  p.status == 'Accepted' ||
-                  p.status == 'Disconnected' ||
-                  p.status ==
-                      'Invited'), // Invitee just accepted, UI optimistic state might still say Invited before api completes
+              (p.status == 'Joined' || p.status == 'Accepted'),
         );
 
     if (!isCurrentUserActiveMember) {
       return const _ActiveGroupEmptyCard();
     }
 
-    // 4. Katılımcı listesini seçilen doğru oturum (displaySession) üzerinden al
-    final participants = displaySession.participants.where((p) {
-      return p.status == 'Joined' ||
-          p.status == 'Accepted' ||
-          p.status == 'Disconnected' ||
-          p.status ==
-              'Invited'; // Optimistik kısımlarda yükleme esnasında ekranda görünmesini sağla
-    }).toList();
+    final participants = displaySession.participants
+        .where((p) => p.status == 'Joined' || p.status == 'Accepted')
+        .toList();
 
     return ActiveGroupCard(
       groupName: displaySession.title,
@@ -109,22 +97,17 @@ class ActiveSessionCard extends StatelessWidget {
           extra: args,
         );
 
-        if (context.mounted) {
-          if (result == true) {
-            await Future.delayed(const Duration(milliseconds: 1500));
-          }
-          if (context.mounted) {
-            // Self-healing: If navigation results in a refresh and we still see a zombie,
-            // we should have a more aggressive clear here if needed, but for now, 
-            // the Bloc status left/ended handles it.
-            context.read<VoiceSessionBloc>().add(
-              const GetMyVoiceSessionsEvent(force: true),
-            );
-            context.read<GroupRideBloc>().add(
-              const LoadActiveGroupRidesEvent(force: true),
-            );
-          }
+        if (!context.mounted) return;
+        // Optimistic left state + recentlyLeft filtresi zaten kartı anında temizler;
+        // sabit 1500ms beklemeye gerek yok.
+        if (result != true) {
+          context.read<VoiceSessionBloc>().add(
+            const GetMyVoiceSessionsEvent(force: true),
+          );
         }
+        context.read<GroupRideBloc>().add(
+          const LoadActiveGroupRidesEvent(force: true),
+        );
       },
       riderCards: participants.map((p) {
         final isConnected = p.status == 'Joined' || p.status == 'Accepted';
@@ -260,49 +243,43 @@ class _ActiveGroupEmptyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerLow.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: colorScheme.outline.withValues(alpha: 0.2),
-              width: 1,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: colorScheme.outline.withValues(alpha: 0.18),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.groups_outlined,
+            size: 48,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.noActiveGroup,
+            style: AppTextStyles.bodyLarge.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
-          child: Column(
-            children: [
-              Icon(
-                Icons.groups_outlined,
-                size: 48,
-                color: colorScheme.onSurfaceVariant,
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Text(
+              l10n.noActiveRoomSubtitle,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.noActiveGroup,
-                style: AppTextStyles.bodyLarge.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(
-                  l10n.noActiveRoomSubtitle,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

@@ -100,18 +100,24 @@ class _StartLocationPickerPageState extends State<StartLocationPickerPage> {
           textInputAction: TextInputAction.search,
           style: theme.textTheme.bodyLarge,
           decoration: InputDecoration(
+            filled: false,
             hintText: AppLocalizations.of(context)!.typeStartPointHint,
             hintStyle: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
           ),
           onChanged: _onChanged,
         ),
         actions: [
           if (hasText)
             IconButton(
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.close_rounded),
               onPressed: () {
                 _controller.clear();
                 _onChanged('');
@@ -120,10 +126,6 @@ class _StartLocationPickerPageState extends State<StartLocationPickerPage> {
             ),
           const SizedBox(width: 4),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: theme.colorScheme.outlineVariant),
-        ),
       ),
       body: Column(
         children: [

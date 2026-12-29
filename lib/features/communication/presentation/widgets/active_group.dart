@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/text_styles.dart';
 // 🔥 Merkezi butonu import ediyoruz
@@ -35,113 +34,104 @@ class ActiveGroupCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          decoration: BoxDecoration(
-            // Arka plan: Dropdown ve Inputlar ile uyumlu cam efekti
-            color: colorScheme.surfaceContainerLow.withValues(alpha:0.15),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: colorScheme.outline.withValues(alpha:0.1),
-              width: 1,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // --- GRUP ÜST BİLGİSİ ---
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            groupName,
-                            style: AppTextStyles.h3.copyWith(
-                              color: colorScheme.onSurface,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            "$currentParticipants / $maxParticipants ${l10n.participants}",
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          if (destination != null ||
-                              ridingStyle != null ||
-                              difficulty != null) ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                if (destination != null)
-                                  _buildSmallBadge(
-                                    context,
-                                    Icons.map,
-                                    destination!,
-                                  ),
-                                if (ridingStyle != null)
-                                  _buildSmallBadge(
-                                    context,
-                                    Icons.bolt,
-                                    ridingStyle!,
-                                  ),
-                                if (difficulty != null)
-                                  _buildSmallBadge(
-                                    context,
-                                    Icons.bar_chart,
-                                    difficulty!,
-                                  ),
-                              ],
-                            ),
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: colorScheme.outline.withValues(alpha: 0.12),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // --- GRUP ÜST BİLGİSİ ---
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        groupName,
+                        style: AppTextStyles.h3.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        "$currentParticipants / $maxParticipants ${l10n.participants}",
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (destination != null ||
+                          ridingStyle != null ||
+                          difficulty != null) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            if (destination != null)
+                              _buildSmallBadge(
+                                context,
+                                Icons.map,
+                                destination!,
+                              ),
+                            if (ridingStyle != null)
+                              _buildSmallBadge(
+                                context,
+                                Icons.bolt,
+                                ridingStyle!,
+                              ),
+                            if (difficulty != null)
+                              _buildSmallBadge(
+                                context,
+                                Icons.bar_chart,
+                                difficulty!,
+                              ),
                           ],
-                        ],
-                      ),
-                    ),
-
-                    AppFrostedTextButton(
-                      text: l10n.open,
-                      height: 36,
-                      width: 80,
-                      fontSize: 16,
-                      padding: EdgeInsets.zero,
-                      borderRadius: 12,
-                      onPressed: onOpenPressed,
-                      backgroundColor: colorScheme.primary.withValues(
-                        alpha: 0.1,
-                      ),
-                      textColor: colorScheme.primary,
-                    ),
-                  ],
-                ),
-              ),
-
-              // --- SÜRÜCÜ KARTLARI LİSTESİ ---
-              if (riderCards.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: riderCards.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, index) => riderCards[index],
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-            ],
+
+                AppFrostedTextButton(
+                  text: l10n.open,
+                  height: 36,
+                  width: 80,
+                  fontSize: 16,
+                  padding: EdgeInsets.zero,
+                  borderRadius: 12,
+                  onPressed: onOpenPressed,
+                  backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
+                  textColor: colorScheme.primary,
+                ),
+              ],
+            ),
           ),
-        ),
+
+          // --- SÜRÜCÜ KARTLARI LİSTESİ ---
+          if (riderCards.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: riderCards.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, index) => riderCards[index],
+              ),
+            ),
+        ],
       ),
     );
   }

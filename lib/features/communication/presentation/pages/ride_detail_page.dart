@@ -1,4 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +39,7 @@ class GroupRideDetailPage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: BlocConsumer<RideDetailBloc, RideDetailState>(
-          listenWhen: (p, c) =>
-              c.hasFeedback && p.feedbackSeq != c.feedbackSeq,
+          listenWhen: (p, c) => c.hasFeedback && p.feedbackSeq != c.feedbackSeq,
           listener: (context, state) {
             final text = state.feedbackText(AppLocalizations.of(context)!);
             if (text == null) return;
@@ -55,10 +56,13 @@ class GroupRideDetailPage extends StatelessWidget {
           },
           builder: (context, state) {
             // Tam ekran hata (detay hiç yüklenemedi).
-            if (state.status == RideDetailStatus.failure && state.ride == null) {
+            if (state.status == RideDetailStatus.failure &&
+                state.ride == null) {
               return _ErrorView(
-                message:
-                    errorTextOr(state.error, AppLocalizations.of(context)!.rideDetailLoadFailed),
+                message: errorTextOr(
+                  state.error,
+                  AppLocalizations.of(context)!.rideDetailLoadFailed,
+                ),
                 onRetry: () => context.read<RideDetailBloc>().add(
                   RideDetailRequested(rideId),
                 ),
@@ -79,7 +83,8 @@ class GroupRideDetailPage extends StatelessWidget {
                   _CoverAppBar(
                     // Öncelik: detay rota görüntüsü → detay cover → özet rota
                     // görüntüsü → özet cover. (Header summary varken anında çizilir.)
-                    imageUrl: ride?.routeImageUrl ??
+                    imageUrl:
+                        ride?.routeImageUrl ??
                         ride?.coverImageUrl ??
                         summary?.routeImageUrl ??
                         summary?.coverImageUrl,
@@ -134,9 +139,7 @@ class GroupRideDetailPage extends StatelessWidget {
     );
     if (shared == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.rideSharedOnFeed),
-        ),
+        SnackBar(content: Text(AppLocalizations.of(context)!.rideSharedOnFeed)),
       );
     }
   }
@@ -159,12 +162,12 @@ class _CoverAppBar extends StatelessWidget {
 
     final background = hasImage
         ? GestureDetector(
-            onTap: () => _openFullScreen(context, url!),
+            onTap: () => _openFullScreen(context, url),
             child: Stack(
               fit: StackFit.expand,
               children: [
                 CachedNetworkImage(
-                  imageUrl: url!
+                  imageUrl: url
                       .toMapboxStaticSize(width: 800, height: 420)
                       .toAbsoluteImageUrl(),
                   fit: BoxFit.cover,
@@ -175,7 +178,9 @@ class _CoverAppBar extends StatelessWidget {
                     child: Icon(
                       Icons.motorcycle_rounded,
                       size: 64,
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.4,
+                      ),
                     ),
                   ),
                 ),
@@ -223,7 +228,7 @@ class _CoverAppBar extends StatelessWidget {
         opaque: false,
         barrierColor: Colors.black,
         transitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, animation, __) => FadeTransition(
+        pageBuilder: (_, animation, _) => FadeTransition(
           opacity: animation,
           child: _FullScreenRouteMap(imageUrl: url),
         ),
@@ -602,7 +607,9 @@ class _ParticipantsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Section(
-      title: AppLocalizations.of(context)!.participantsWithCount(participants.length),
+      title: AppLocalizations.of(
+        context,
+      )!.participantsWithCount(participants.length),
       child: Column(
         children: participants
             .map(
@@ -674,7 +681,9 @@ class _PendingRequestsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return _Section(
-      title: AppLocalizations.of(context)!.pendingRequestsWithCount(participants.length),
+      title: AppLocalizations.of(
+        context,
+      )!.pendingRequestsWithCount(participants.length),
       child: Column(
         children: participants.map((p) {
           final name = _participantName(p);
@@ -731,10 +740,7 @@ class _PendingRequestsSection extends StatelessWidget {
                       : () => context.read<RideDetailBloc>().add(
                           ParticipantRejected(p.userId),
                         ),
-                  icon: Icon(
-                    Icons.cancel_outlined,
-                    color: colorScheme.error,
-                  ),
+                  icon: Icon(Icons.cancel_outlined, color: colorScheme.error),
                 ),
               ],
             ),
@@ -777,9 +783,7 @@ class _ActionBar extends StatelessWidget {
         onPressed: () => _openManage(context),
         icon: const Icon(Icons.settings_rounded),
         label: Text(l10n.manageRide),
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(50),
-        ),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
       );
     }
 
@@ -826,9 +830,7 @@ class _ActionBar extends StatelessWidget {
                 : () => context.read<RideDetailBloc>().add(
                     const LeaveRequested(),
                   ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 50),
-            ),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
             child: Text(l10n.withdrawRequest),
           ),
         ],
@@ -847,7 +849,8 @@ class _ActionBar extends StatelessWidget {
 
     // canJoin — henüz katılmamış kullanıcı.
     final ride = state.ride!;
-    final isFull = ride.maxParticipants > 0 &&
+    final isFull =
+        ride.maxParticipants > 0 &&
         state.approvedParticipants.length >= ride.maxParticipants;
     if (isFull) {
       return _statusPill(
@@ -870,12 +873,8 @@ class _ActionBar extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : Icon(rejoining ? Icons.refresh_rounded : Icons.add_rounded),
-      label: Text(
-        busy ? l10n.sending : (rejoining ? l10n.rejoin : l10n.join),
-      ),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(50),
-      ),
+      label: Text(busy ? l10n.sending : (rejoining ? l10n.rejoin : l10n.join)),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
     );
   }
 
@@ -1013,14 +1012,11 @@ class _JoinMessageDialogState extends State<_JoinMessageDialog> {
         children: [
           Text(l10n.joinRideMessagePrompt),
           const SizedBox(height: 12),
-          TextField(
+          AppInputField(
             controller: _controller,
+            hint: l10n.messageOptional,
             maxLines: 2,
-            maxLength: 200,
-            decoration: InputDecoration(
-              hintText: l10n.messageOptional,
-              border: const OutlineInputBorder(),
-            ),
+            inputFormatters: [LengthLimitingTextInputFormatter(200)],
           ),
         ],
       ),
@@ -1055,7 +1051,10 @@ class _DifficultyBadge extends StatelessWidget {
       'Intermediate' => (label: l10n.intermediate, color: Colors.orange),
       'Advanced' => (label: l10n.advanced, color: Colors.deepOrange),
       'Expert' => (label: l10n.expert, color: Colors.red),
-      _ => (label: d.isEmpty ? '—' : d, color: Theme.of(context).colorScheme.outline),
+      _ => (
+        label: d.isEmpty ? '—' : d,
+        color: Theme.of(context).colorScheme.outline,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

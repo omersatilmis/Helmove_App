@@ -30,7 +30,6 @@ import '../../../voice_session/presentation/bloc/voice_session_bloc.dart';
 import '../../../voice_session/presentation/bloc/voice_session_event.dart';
 import '../../../voice_session/presentation/bloc/voice_session_state.dart';
 import '../../../voice_session/domain/entities/voice_session_entity.dart';
-import '../../../voice_session/domain/entities/voice_session_participant_entity.dart';
 import '../../../group_ride/presentation/bloc/group_ride_bloc.dart';
 import '../../../group_ride/presentation/bloc/group_ride_event.dart';
 import '../../../group_ride/presentation/bloc/group_ride_state.dart';
@@ -145,13 +144,23 @@ class _InviteViewState extends State<_InviteView> {
           listener: (context, state) {
             if (state.status == VoiceSessionStatus.created) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(l10n.voiceSessionCreated)),
+                SnackBar(
+                  content: Text(l10n.voiceSessionCreated),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
               );
             } else if (state.status == VoiceSessionStatus.inviteSent) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(l10n.invitesSentSuccess),
-                  backgroundColor: Colors.green,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: const Color(0xFF1F3D2B),
                 ),
               );
               context.pop();
@@ -165,7 +174,11 @@ class _InviteViewState extends State<_InviteView> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(mappedMessage),
-                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: const Color(0xFF472020),
                 ),
               );
             }
@@ -183,14 +196,22 @@ class _InviteViewState extends State<_InviteView> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(l10n.errorWithPrefix(mappedMessage)),
-                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: const Color(0xFF472020),
                 ),
               );
             } else if (state is GroupRideCreatedSync) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(l10n.groupAndVoiceCreated),
-                  backgroundColor: Colors.green,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: const Color(0xFF1F3D2B),
                 ),
               );
               // Navigate to Group Page with the new data
@@ -212,7 +233,11 @@ class _InviteViewState extends State<_InviteView> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(resolveErrorText(state.message, AppLocalizations.of(context)!)),
-                  backgroundColor: Colors.orange,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: const Color(0xFF452E1A),
                 ),
               );
               context.go(
@@ -701,6 +726,10 @@ class _InviteViewState extends State<_InviteView> {
     required bool isFriendshipFixed,
     required VoiceSessionEntity? session,
   }) {
+    final statusByUserId = <int, String>{
+      for (final p in session?.participants ?? const []) p.userId: p.status,
+    };
+
     // Liste scroll edilebilir, footer sabit olduğu için bottom padding'e gerek yok (Container padding'i var)
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -709,7 +738,7 @@ class _InviteViewState extends State<_InviteView> {
       itemBuilder: (context, index) {
         final rider = riders[index];
         final isSelected = _selectedRiders.any((r) => r.userId == rider.userId);
-        final inviteStatus = _resolveInviteStatus(rider.userId, session);
+        final inviteStatus = _mapInviteStatus(statusByUserId[rider.userId]);
 
         return InviteRiderCard(
           firstName: rider.firstName ?? "",
@@ -726,17 +755,8 @@ class _InviteViewState extends State<_InviteView> {
     );
   }
 
-  InviteStatus _resolveInviteStatus(int userId, VoiceSessionEntity? session) {
-    final participants = session?.participants ?? const [];
-    VoiceSessionParticipantEntity? matched;
-    for (final participant in participants) {
-      if (participant.userId == userId) {
-        matched = participant;
-        break;
-      }
-    }
-
-    switch (matched?.status) {
+  InviteStatus _mapInviteStatus(String? status) {
+    switch (status) {
       case 'Invited':
         return InviteStatus.pending;
       case 'Accepted':

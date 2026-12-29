@@ -1,6 +1,8 @@
-// expansion, switch, bottom sheet gibi yardımcı widgetlar
+// expansion, switch, bottom sheet gibi yardımcı widgetlar (Apple / Swiss minimal)
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 
@@ -23,46 +25,63 @@ class SettingsExpansionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline, width: 1),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: AppColors.primary, size: 22),
+          iconColor: secondaryText,
+          collapsedIconColor: secondaryText.withValues(alpha: 0.6),
+          // Apple / Swiss minimal: ikonun arkasında çembersel dolgu yok
+          leading: SizedBox(
+            width: 28,
+            child: Icon(icon, color: accentText, size: 22),
           ),
           title: Text(
             title,
             style: AppTextStyles.medium.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+              fontSize: 15.5,
+              letterSpacing: -0.15,
+              color: primaryText,
             ),
           ),
           subtitle: subtitle != null
               ? Text(
                   subtitle!,
-                  // Alt başlık rengini temaya göre şeffaflaştırdık
                   style: AppTextStyles.bodySmall.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    fontSize: 12.5,
+                    color: secondaryText,
                   ),
                 )
               : null,
           children: children,
+          ),
         ),
       ),
     );
@@ -90,7 +109,15 @@ class SettingsSelectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
     return SettingsExpansionTile(
       icon: icon,
@@ -98,35 +125,32 @@ class SettingsSelectionTile extends StatelessWidget {
       subtitle: currentValue,
       children: options.map((option) {
         final isSelected = option == currentValue;
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.05)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: ListTile(
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Material(
+            color: isSelected ? softFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
             dense: true,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             title: Text(
               option,
               style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                // Seçiliyse Turuncu, değilse Temanın Yazı Rengi
-                color: isSelected
-                    ? AppColors.primary
-                    : theme.colorScheme.onSurface,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? softText : primaryText,
                 fontSize: 14,
               ),
             ),
             trailing: isSelected
-                ? const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  )
+                ? Icon(Icons.check_rounded, color: softText, size: 19)
                 : null,
-            onTap: () => onSelect(option),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelect(option);
+            },
+            ),
           ),
         );
       }).toList(),
@@ -135,7 +159,7 @@ class SettingsSelectionTile extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// 3. SWITCH TILE
+// 3. SWITCH TILE (Apple CupertinoSwitch)
 // -----------------------------------------------------------------------------
 class SettingsSwitchTile extends StatelessWidget {
   final String title;
@@ -153,28 +177,57 @@ class SettingsSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    return SwitchListTile.adaptive(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      activeThumbColor: AppColors.primary,
-      title: Text(
-        title,
-        style: AppTextStyles.medium.copyWith(
-          color: theme.colorScheme.onSurface,
-          fontSize: 14,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: AppTextStyles.medium.copyWith(
+                    color: primaryText,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: secondaryText,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          CupertinoSwitch(
+            value: value,
+            activeTrackColor: AppColors.primary,
+            inactiveTrackColor: isDark
+                ? Colors.white.withValues(alpha: 0.16)
+                : const Color(0xFFE5E5EA),
+            thumbColor: Colors.white,
+            onChanged: (next) {
+              HapticFeedback.selectionClick();
+              onChanged(next);
+            },
+          ),
+        ],
       ),
-      subtitle: Text(
-        subtitle,
-        // Alt başlık rengini temaya göre ayarladık
-        style: AppTextStyles.bodySmall.copyWith(
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-        ),
-      ),
-      value: value,
-      onChanged: onChanged,
     );
   }
 }
@@ -198,18 +251,25 @@ class SettingsActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final secondaryColor = theme.colorScheme.onSurface.withValues(alpha: 0.5);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
 
     return ListTile(
       dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-      // İkon rengini temaya bağladık
-      leading: Icon(icon, size: 20, color: secondaryColor),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+      leading: Icon(icon, size: 20, color: secondaryText),
       title: Text(
         title,
         style: AppTextStyles.medium.copyWith(
-          color: theme.colorScheme.onSurface,
+          color: primaryText,
+          fontWeight: FontWeight.w500,
           fontSize: 14,
         ),
       ),
@@ -219,15 +279,23 @@ class SettingsActionTile extends StatelessWidget {
           Text(
             value,
             style: AppTextStyles.medium.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.bold,
+              color: accentText,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
           ),
-          Icon(Icons.chevron_right_rounded, size: 18, color: secondaryColor),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: secondaryText.withValues(alpha: 0.55),
+          ),
         ],
       ),
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
     );
   }
 }
@@ -241,63 +309,97 @@ void showSettingsBottomSheet(
   List<String> options,
   Function(String) onSelect,
 ) {
-  final theme = Theme.of(context);
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final sheetBg = isDark ? AppColors.darkSurface : const Color(0xFFF6F6F8);
+  final cardBg = isDark ? AppColors.darkSurfaceContainer : Colors.white;
+  final hairline = isDark
+      ? Colors.white.withValues(alpha: 0.08)
+      : Colors.black.withValues(alpha: 0.06);
+  final primaryText =
+      isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+  final secondaryText =
+      isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
   showModalBottomSheet(
     context: context,
-    // Arka plan rengini scaffold rengine eşitledik (Dark mode için kritik)
-    backgroundColor: theme.scaffoldBackgroundColor,
+    useRootNavigator: true,
+    backgroundColor: sheetBg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (context) {
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            // Tutamaç rengini tema divider rengine bağladık
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.dividerColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                title,
-                // Başlık rengi dinamik oldu
-                style: AppTextStyles.h3.copyWith(
-                  fontSize: 18,
-                  color: theme.colorScheme.onSurface,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : Colors.black.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-            ),
-            ...options.map(
-              (option) => ListTile(
-                title: Text(
-                  option,
-                  // Seçenek rengi dinamik oldu
-                  style: AppTextStyles.medium.copyWith(
-                    color: theme.colorScheme.onSurface,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  title,
+                  style: AppTextStyles.h3.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: primaryText,
                   ),
                 ),
-                onTap: () {
-                  onSelect(option);
-                  Navigator.pop(context);
-                },
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: hairline, width: 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  color: Colors.transparent,
+                  child: Column(
+                  children: [
+                    for (var i = 0; i < options.length; i++) ...[
+                      ListTile(
+                        title: Text(
+                          options[i],
+                          style: AppTextStyles.medium.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: primaryText,
+                          ),
+                        ),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onSelect(options[i]);
+                          Navigator.pop(context);
+                        },
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: secondaryText.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      if (i < options.length - 1)
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: hairline,
+                        ),
+                    ],
+                  ],
+                ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-          ],
+            ],
+          ),
         ),
       );
     },

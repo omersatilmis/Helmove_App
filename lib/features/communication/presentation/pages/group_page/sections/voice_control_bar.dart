@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/features/voice_session/domain/enums/rtc_state.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
-/// [ODA MODELİ] Grup sürüşü ekranının alt ses kontrol barı.
+/// [ODA MODELİ] Grup sürüşü ekranının alt ses kontrol barı (Apple / Swiss).
 ///
-/// Grup sürüşü bir "oda" gibidir; sese bağlanmak bilinçli bir aksiyondur.
-/// - Sese katılmadan önce: büyük "Sese Katıl" butonu.
-/// - Sesteyken: bağlantı durumu çipi + mikrofon toggle (mute başlar) +
-///   "Sesten Ayrıl" butonu.
+/// - Sese katılmadan önce: büyük Soft Tinted `999px` "Sese Katıl" kapsülü.
+/// - Sesteyken: hairline çerçeveli kapsül dock içinde durum göstergesi +
+///   dairesel mikrofon toggle + dairesel "Sesten Ayrıl" butonu.
 ///
-/// Motosiklet UX: büyük dokunma hedefleri, yüksek kontrast.
+/// Motosiklet UX: eldivenle rahat basılan büyük dokunma hedefleri.
 class VoiceControlBar extends StatelessWidget {
   final bool isInVoiceChannel;
   final bool isMicOn;
@@ -32,26 +33,40 @@ class VoiceControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    const padding = EdgeInsets.fromLTRB(20, 8, 20, 4);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
+    const padding = EdgeInsets.fromLTRB(20, 8, 20, 6);
 
     if (!isInVoiceChannel) {
-      // Sese katılmadan önce — Discord "Join Voice Channel" hissi.
       return Padding(
         padding: padding,
         child: SizedBox(
           width: double.infinity,
-          height: 56,
-          child: FilledButton.icon(
-            onPressed: onJoinVoice,
-            icon: const Icon(Icons.headset_mic_rounded, size: 24),
+          height: 54,
+          child: TextButton.icon(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              onJoinVoice();
+            },
+            icon: const Icon(Icons.headset_mic_rounded, size: 22),
             label: Text(
-              AppLocalizations.of(context)!.joinVoice,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              l10n.joinVoice,
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
             ),
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+            style: TextButton.styleFrom(
+              backgroundColor: isDark
+                  ? AppColors.darkPrimarySoftFill
+                  : AppColors.lightPrimarySoftFill,
+              foregroundColor: isDark
+                  ? AppColors.darkPrimarySoftText
+                  : AppColors.lightPrimarySoftText,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: isDark
+                      ? AppColors.darkPrimarySoftBorder
+                      : AppColors.lightPrimarySoftBorder,
+                  width: 1,
+                ),
               ),
             ),
           ),
@@ -59,77 +74,101 @@ class VoiceControlBar extends StatelessWidget {
       );
     }
 
-    // Sesteyken — durum + mikrofon + ayrıl
+    final dockBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Padding(
       padding: padding,
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildStatusChip(
-              colorScheme,
-              AppLocalizations.of(context)!,
+      child: Container(
+        height: 62,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: dockBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: hairline, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
-          ),
-          const SizedBox(width: 12),
-          _buildMicButton(colorScheme),
-          const SizedBox(width: 12),
-          _buildLeaveButton(colorScheme),
-        ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(child: _buildStatusPill(isDark, l10n)),
+            const SizedBox(width: 8),
+            _buildMicButton(isDark),
+            const SizedBox(width: 8),
+            _buildLeaveButton(isDark),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildStatusChip(ColorScheme colorScheme, AppLocalizations l10n) {
+  Widget _buildStatusPill(bool isDark, AppLocalizations l10n) {
+    const iosGreen = Color(0xFF34C759);
+    final softOrange = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final softRed = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+    final neutralText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
     final ({IconData icon, String label, Color color}) info = switch (rtcStatus) {
       RtcConnectionStatus.p2pConnected => (
         icon: Icons.wifi_tethering_rounded,
         label: activeSpeakerCount > 0
             ? l10n.speakingCount(activeSpeakerCount)
             : l10n.voiceConnected,
-        color: Colors.green,
+        color: iosGreen,
       ),
       RtcConnectionStatus.sfuConnected => (
         icon: Icons.cell_tower_rounded,
         label: activeSpeakerCount > 0
             ? l10n.speakingCount(activeSpeakerCount)
             : l10n.voiceConnected,
-        color: Colors.green,
+        color: iosGreen,
       ),
       RtcConnectionStatus.p2pConnecting ||
       RtcConnectionStatus.sfuConnecting => (
         icon: Icons.sync_rounded,
         label: l10n.connecting,
-        color: Colors.orange,
+        color: softOrange,
       ),
       RtcConnectionStatus.reconnecting => (
         icon: Icons.sync_problem_rounded,
         label: l10n.reconnecting,
-        color: Colors.orange,
+        color: softOrange,
       ),
       RtcConnectionStatus.failed => (
         icon: Icons.error_outline_rounded,
         label: l10n.connectionError,
-        color: colorScheme.error,
+        color: softRed,
       ),
       RtcConnectionStatus.disconnected => (
         icon: Icons.hourglass_empty_rounded,
         label: l10n.preparing,
-        color: colorScheme.onSurfaceVariant,
+        color: neutralText,
       ),
     };
 
     return Container(
-      height: 56,
+      height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: info.color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: info.color.withValues(alpha: 0.3)),
+        color: info.color.withValues(alpha: isDark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         children: [
-          Icon(info.icon, color: info.color, size: 22),
-          const SizedBox(width: 10),
+          Icon(info.icon, color: info.color, size: 19),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               info.label,
@@ -138,7 +177,7 @@ class VoiceControlBar extends StatelessWidget {
               style: TextStyle(
                 color: info.color,
                 fontWeight: FontWeight.w600,
-                fontSize: 14,
+                fontSize: 13.5,
               ),
             ),
           ),
@@ -147,41 +186,83 @@ class VoiceControlBar extends StatelessWidget {
     );
   }
 
-  Widget _buildMicButton(ColorScheme colorScheme) {
-    final activeColor = isMicOn ? Colors.green : colorScheme.error;
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Material(
-        color: activeColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onToggleMic,
+  Widget _buildMicButton(bool isDark) {
+    const iosGreen = Color(0xFF34C759);
+    final dangerFill = isDark
+        ? AppColors.darkDangerSoftFill
+        : AppColors.lightDangerSoftFill;
+    final dangerBorder = isDark
+        ? AppColors.darkDangerSoftBorder
+        : AppColors.lightDangerSoftBorder;
+    final dangerText = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+
+    final bg = isMicOn
+        ? iosGreen.withValues(alpha: isDark ? 0.18 : 0.12)
+        : dangerFill;
+    final border = isMicOn
+        ? iosGreen.withValues(alpha: 0.40)
+        : dangerBorder;
+    final fg = isMicOn ? iosGreen : dangerText;
+
+    return Material(
+      color: bg,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onToggleMic();
+        },
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: border, width: 1),
+          ),
           child: Icon(
             isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
-            color: activeColor,
-            size: 26,
+            color: fg,
+            size: 22,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildLeaveButton(ColorScheme colorScheme) {
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Material(
-        color: colorScheme.error.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onLeaveVoice,
+  Widget _buildLeaveButton(bool isDark) {
+    final dangerFill = isDark
+        ? AppColors.darkDangerSoftFill
+        : AppColors.lightDangerSoftFill;
+    final dangerBorder = isDark
+        ? AppColors.darkDangerSoftBorder
+        : AppColors.lightDangerSoftBorder;
+    final dangerText = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+
+    return Material(
+      color: dangerFill,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          onLeaveVoice();
+        },
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: dangerBorder, width: 1),
+          ),
           child: Icon(
             Icons.call_end_rounded,
-            color: colorScheme.error,
-            size: 24,
+            color: dangerText,
+            size: 21,
           ),
         ),
       ),

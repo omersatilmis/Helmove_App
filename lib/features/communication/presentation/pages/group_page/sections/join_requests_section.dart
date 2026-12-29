@@ -2,9 +2,11 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:helmove/core/di/injection_container.dart' as di;
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/features/attendance_management/domain/entities/participant_entity.dart';
@@ -46,8 +48,6 @@ class _BadgeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return BlocConsumer<RideDetailBloc, RideDetailState>(
       listenWhen: (p, c) => c.hasFeedback && p.feedbackSeq != c.feedbackSeq,
       listener: (context, state) {
@@ -58,8 +58,13 @@ class _BadgeButton extends StatelessWidget {
           ..showSnackBar(
             SnackBar(
               content: Text(text),
-              backgroundColor:
-                  state.feedbackIsError ? colorScheme.error : Colors.green,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              backgroundColor: state.feedbackIsError
+                  ? const Color(0xFF472020)
+                  : const Color(0xFF1F3D2B),
             ),
           );
       },
@@ -69,23 +74,25 @@ class _BadgeButton extends StatelessWidget {
           count: count,
           size: size,
           highlight: count > 0,
-          onTap: () => _openSheet(context, context.read<RideDetailBloc>()),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _openSheet(context, context.read<RideDetailBloc>());
+          },
         );
       },
     );
   }
 
   void _openSheet(BuildContext context, RideDetailBloc bloc) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: colorScheme.surface,
+      useRootNavigator: true,
+      backgroundColor: isDark ? AppColors.darkSurface : const Color(0xFFF6F6F8),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      // Scoped bloc sheet'in (overlay) context'inde bulunmaz → value ile taşı.
       builder: (_) => BlocProvider.value(
         value: bloc,
         child: const _JoinRequestsSheet(),
@@ -112,52 +119,53 @@ class _FrostedCountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
-    final baseColor = isDark
-        ? const Color(0xFF1E1E1E).withValues(alpha: 0.4)
-        : Colors.white.withValues(alpha: 0.3);
-    final borderColor = highlight
-        ? colorScheme.primary.withValues(alpha: 0.7)
+    final baseColor = highlight
+        ? (isDark
+              ? AppColors.darkPrimarySoftFill
+              : AppColors.lightPrimarySoftFill)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.15)
-            : Colors.white.withValues(alpha: 0.5));
+              ? AppColors.darkSurface.withValues(alpha: 0.72)
+              : Colors.white.withValues(alpha: 0.72));
+    final borderColor = highlight
+        ? (isDark
+              ? AppColors.darkPrimarySoftBorder
+              : AppColors.lightPrimarySoftBorder)
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.08));
     final textColor = highlight
-        ? colorScheme.primary
-        : (isDark ? Colors.white : const Color(0xFF1F1F1F));
+        ? (isDark
+              ? AppColors.darkPrimarySoftText
+              : AppColors.lightPrimarySoftText)
+        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
 
     return Tooltip(
       message: l10n.joinRequests,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+      child: ClipOval(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Material(
             color: Colors.transparent,
             child: Ink(
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: highlight
-                    ? colorScheme.primary.withValues(alpha: 0.12)
-                    : baseColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: borderColor,
-                  width: highlight ? 1.8 : 1.5,
-                ),
+                color: baseColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: borderColor, width: 1),
               ),
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(20),
+                customBorder: const CircleBorder(),
                 child: Center(
                   child: Text(
                     '$count',
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -176,8 +184,19 @@ class _JoinRequestsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
+    final cardBg = isDark ? AppColors.darkSurfaceContainer : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
 
     return BlocBuilder<RideDetailBloc, RideDetailState>(
       builder: (context, state) {
@@ -188,51 +207,75 @@ class _JoinRequestsSheet extends StatelessWidget {
         return SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.22)
+                          : Colors.black.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Icon(
-                      Icons.how_to_reg_outlined,
-                      size: 22,
-                      color: colorScheme.primary,
+                      Icons.how_to_reg_rounded,
+                      size: 21,
+                      color: accentText,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         l10n.joinRequestsWithCount(pending.length),
                         style: AppTextStyles.h3.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.bold,
+                          color: primaryText,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.25,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: CircularProgressIndicator.adaptive()),
                   )
                 else if (pending.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: hairline, width: 1),
+                    ),
                     child: Row(
                       children: [
                         Icon(
-                          Icons.inbox_outlined,
+                          Icons.inbox_rounded,
                           size: 20,
-                          color: colorScheme.onSurfaceVariant,
+                          color: secondaryText,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Text(
                           l10n.noJoinRequestsYet,
                           style: AppTextStyles.bodyMedium.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                            color: secondaryText,
                           ),
                         ),
                       ],
@@ -240,16 +283,32 @@ class _JoinRequestsSheet extends StatelessWidget {
                   )
                 else
                   Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: pending.length,
-                      separatorBuilder: (_, _) => Divider(
-                        height: 16,
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: hairline, width: 1),
                       ),
-                      itemBuilder: (_, i) => _RequestTile(
-                        participant: pending[i],
-                        busy: state.actionInProgress,
+                      clipBehavior: Clip.antiAlias,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        itemCount: pending.length,
+                        separatorBuilder: (_, _) => Divider(
+                          height: 1,
+                          indent: 48,
+                          color: hairline,
+                        ),
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: _RequestTile(
+                            participant: pending[i],
+                            busy: state.actionInProgress,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -270,34 +329,64 @@ class _RequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
     final name = _participantName(participant);
     final avatar = participant.profileImageUrl;
     final hasAvatar = avatar != null && avatar.isNotEmpty;
     final message = participant.joinMessage?.trim();
 
+    const iosGreen = Color(0xFF34C759);
+    final softOrangeFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softOrangeText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final dangerFill = isDark
+        ? AppColors.darkDangerSoftFill
+        : AppColors.lightDangerSoftFill;
+    final dangerText = isDark
+        ? AppColors.darkDangerSoftText
+        : AppColors.lightDangerSoftText;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    final initialsWidget = Container(
+      color: softOrangeFill,
+      alignment: Alignment.center,
+      child: Text(
+        _initials(name),
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: softOrangeText,
+        ),
+      ),
+    );
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
-          backgroundImage: hasAvatar
-              ? CachedNetworkImageProvider(avatar.toAbsoluteImageUrl())
-              : null,
-          child: hasAvatar
-              ? null
-              : Text(
-                  _initials(name),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.primary,
-                  ),
-                ),
+        ClipOval(
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: hasAvatar
+                ? CachedNetworkImage(
+                    imageUrl: avatar.toAbsoluteImageUrl(),
+                    fit: BoxFit.cover,
+                    memCacheWidth: 114,
+                    memCacheHeight: 114,
+                    placeholder: (_, _) => initialsWidget,
+                    errorWidget: (_, _, _) => initialsWidget,
+                  )
+                : initialsWidget,
+          ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,7 +396,7 @@ class _RequestTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: colorScheme.onSurface,
+                  color: primaryText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -317,34 +406,79 @@ class _RequestTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                    color: secondaryText,
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(width: 4),
-        IconButton(
+        const SizedBox(width: 8),
+        _RoundAction(
           tooltip: l10n.approveAction,
-          onPressed: busy
+          icon: Icons.check_rounded,
+          bg: iosGreen.withValues(alpha: isDark ? 0.18 : 0.12),
+          fg: iosGreen,
+          onTap: busy
               ? null
-              : () => context
-                  .read<RideDetailBloc>()
-                  .add(ParticipantApproved(participant.userId)),
-          icon: const Icon(Icons.check_circle_outline_rounded),
-          color: Colors.green,
+              : () {
+                  HapticFeedback.selectionClick();
+                  context
+                      .read<RideDetailBloc>()
+                      .add(ParticipantApproved(participant.userId));
+                },
         ),
-        IconButton(
+        const SizedBox(width: 8),
+        _RoundAction(
           tooltip: l10n.reject,
-          onPressed: busy
+          icon: Icons.close_rounded,
+          bg: dangerFill,
+          fg: dangerText,
+          onTap: busy
               ? null
-              : () => context
-                  .read<RideDetailBloc>()
-                  .add(ParticipantRejected(participant.userId)),
-          icon: const Icon(Icons.cancel_outlined),
-          color: colorScheme.error,
+              : () {
+                  HapticFeedback.lightImpact();
+                  context
+                      .read<RideDetailBloc>()
+                      .add(ParticipantRejected(participant.userId));
+                },
         ),
       ],
+    );
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final Color bg;
+  final Color fg;
+  final VoidCallback? onTap;
+
+  const _RoundAction({
+    required this.tooltip,
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: onTap == null ? bg.withValues(alpha: 0.4) : bg,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Icon(icon, size: 19, color: fg),
+          ),
+        ),
+      ),
     );
   }
 }

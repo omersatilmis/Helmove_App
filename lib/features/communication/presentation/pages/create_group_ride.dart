@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 
@@ -6,12 +7,12 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 import '../../../map/domain/entities/location_entity.dart';
 import '../../../map/presentation/models/route_planner_args.dart';
 import '../../../map/presentation/models/route_plan_result.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 // Merkezi Input
 import '../../../../core/widgets/app_input_field.dart';
-// Merkezi Butonlar (İkon ve Text için)
+// Merkezi Butonlar
 import '../../../../core/widgets/app_frosted_button.dart';
-import '../../../../core/widgets/app_background.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 // import '../../domain/entities/group_ride_data.dart';
@@ -26,7 +27,6 @@ class CreateGroupRide extends StatefulWidget {
 class _CreateGroupRideState extends State<CreateGroupRide> {
   // Kontrolcüler
   final TextEditingController _groupNameController = TextEditingController();
-  final TextEditingController _ridingStyleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
 
   // Durum değişkenleri
@@ -60,15 +60,19 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
   }
 
   late String selectedMaxParticipantsKey;
+  bool _initializedParticipants = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Varsayılan olarak 6 riders seçili gelsin
-    selectedMaxParticipantsKey = participantOptions.keys.firstWhere(
-      (k) => k.contains('6'),
-      orElse: () => participantOptions.keys.first,
-    );
+    if (!_initializedParticipants && participantOptions.isNotEmpty) {
+      // Varsayılan olarak 6 riders seçili gelsin (sonraki rebuild'lerde seçimi sıfırlama).
+      selectedMaxParticipantsKey = participantOptions.keys.firstWhere(
+        (k) => k.contains('6'),
+        orElse: () => participantOptions.keys.first,
+      );
+      _initializedParticipants = true;
+    }
   }
 
   AppLocalizations? get l10n => AppLocalizations.of(context);
@@ -76,7 +80,6 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
   @override
   void dispose() {
     _groupNameController.dispose();
-    _ridingStyleController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -208,264 +211,266 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (l10n == null) {
-      return const AppBackground(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Center(child: CircularProgressIndicator()),
-        ),
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator.adaptive()),
       );
     }
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFF6F6F8);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
-    // Klavye yüksekliğini al
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final topPadding = MediaQuery.of(context).padding.top;
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final padding = MediaQuery.paddingOf(context);
+    final topPadding = padding.top;
+    final bottomPadding = padding.bottom;
 
+    return GestureDetector(
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        backgroundColor: bgColor,
+        resizeToAvoidBottomInset: false,
+        body: Column(
+          children: [
+            // --- 1. Apple / Swiss Üst Bar ---
+            Padding(
+              padding: EdgeInsets.only(
+                top: topPadding + 8,
+                bottom: 10,
+                left: 20,
+                right: 20,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppFrostedButton(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    onTap: () => context.pop(),
+                  ),
+                  Text(
+                    l10n.createRideGroup,
+                    style: AppTextStyles.h3.copyWith(
+                      color: primaryText,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(width: 44),
+                ],
+              ),
+            ),
 
-    return AppBackground(
-      child: GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          // Konumlandırmayı biz Stack ile manuel yöneteceğiz
-          resizeToAvoidBottomInset: false,
-          body: Column(
-            children: [
-              // --- 1. HEADER (ŞEFFAF ÜST BAR) ---
-              Padding(
-                padding: EdgeInsets.only(
-                  top: topPadding + 6,
-                  bottom: 8,
-                  left: 16,
-                  right: 16,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () => context.pop(),
-                      child: Container(
-                        height: 42,
-                        width: 42,
-                        decoration: BoxDecoration(
-                          color: colorScheme.surface.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: colorScheme.outline.withValues(alpha: 0.1),
+            // --- 2. Scroll Content & Floating Action ---
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(
+                        top: 6.0,
+                        bottom: bottomInset > 0
+                            ? bottomInset + 100
+                            : bottomPadding + 104,
+                        left: 20.0,
+                        right: 20.0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 6),
+
+                          _buildFieldLabel(l10n.groupName),
+                          const SizedBox(height: 8),
+                          AppInputField(
+                            controller: _groupNameController,
+                            hint: l10n.groupNameHint,
+                            leadingIcon: Icons.group_rounded,
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          _buildFieldLabel(l10n.maxParticipants),
+                          const SizedBox(height: 8),
+                          _buildGlassDropdown(isDark),
+
+                          const SizedBox(height: 18),
+
+                          _buildFieldLabel(l10n.groupPrivacy),
+                          const SizedBox(height: 8),
+                          _buildAccordionSelector(
+                            context: context,
+                            isDark: isDark,
+                            title: selectedPrivacy == 'Public'
+                                ? l10n.pPublic
+                                : l10n.pPrivate,
+                            options: [l10n.pPublic, l10n.pPrivate],
+                            onSelected: (val) => setState(
+                              () => selectedPrivacy =
+                                  val == l10n.pPublic ? 'Public' : 'Private',
+                            ),
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          _buildFieldLabel(l10n.routeLabel),
+                          const SizedBox(height: 8),
+                          _buildRoutePlanCard(isDark),
+
+                          const SizedBox(height: 18),
+
+                          _buildFieldLabel(l10n.startDateAndTime),
+                          const SizedBox(height: 8),
+                          _buildDateTimeField(isDark),
+
+                          const SizedBox(height: 18),
+
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildFieldLabel(l10n.ridingStyle),
+                                    const SizedBox(height: 8),
+                                    _buildAccordionSelector(
+                                      context: context,
+                                      isDark: isDark,
+                                      title: selectedRidingStyle == 'Sakin'
+                                          ? l10n.chill
+                                          : selectedRidingStyle == 'Tour'
+                                              ? l10n.tour
+                                              : selectedRidingStyle == 'Viraj'
+                                                  ? l10n.fast
+                                                  : l10n.city,
+                                      options: [
+                                        l10n.chill,
+                                        l10n.tour,
+                                        l10n.fast,
+                                        l10n.city,
+                                      ],
+                                      onSelected: (val) => setState(
+                                        () => selectedRidingStyle = val ==
+                                                l10n.chill
+                                            ? 'Sakin'
+                                            : val == l10n.tour
+                                                ? 'Tour'
+                                                : val == l10n.fast
+                                                    ? 'Viraj'
+                                                    : 'Sehir',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildFieldLabel(l10n.difficulty),
+                                    const SizedBox(height: 8),
+                                    _buildAccordionSelector(
+                                      context: context,
+                                      isDark: isDark,
+                                      title: selectedDifficulty == 'Beginner'
+                                          ? l10n.beginner
+                                          : selectedDifficulty == 'Intermediate'
+                                              ? l10n.intermediate
+                                              : selectedDifficulty == 'Advanced'
+                                                  ? l10n.advanced
+                                                  : l10n.expert,
+                                      options: [
+                                        l10n.beginner,
+                                        l10n.intermediate,
+                                        l10n.advanced,
+                                        l10n.expert,
+                                      ],
+                                      onSelected: (val) => setState(
+                                        () => selectedDifficulty = val ==
+                                                l10n.beginner
+                                            ? 'Beginner'
+                                            : val == l10n.intermediate
+                                                ? 'Intermediate'
+                                                : val == l10n.advanced
+                                                    ? 'Advanced'
+                                                    : 'Expert',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          _buildFieldLabel(l10n.description),
+                          const SizedBox(height: 8),
+                          AppInputField(
+                            controller: _descriptionController,
+                            hint: l10n.descriptionHint,
+                            leadingIcon: Icons.description_rounded,
+                            maxLines: 4,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // --- 3. Floating Soft Tinted Capsule Button ---
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    bottom: bottomInset > 0
+                        ? bottomInset + 16
+                        : bottomPadding + 20,
+                    left: 20,
+                    right: 20,
+                    child: SizedBox(
+                      height: 54,
+                      child: TextButton(
+                        onPressed: _proceeding ? null : _onProceed,
+                        style: TextButton.styleFrom(
+                          backgroundColor: isDark
+                              ? AppColors.darkPrimarySoftFill
+                              : AppColors.lightPrimarySoftFill,
+                          foregroundColor: isDark
+                              ? AppColors.darkPrimarySoftText
+                              : AppColors.lightPrimarySoftText,
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: isDark
+                                  ? AppColors.darkPrimarySoftBorder
+                                  : AppColors.lightPrimarySoftBorder,
+                              width: 1,
+                            ),
                           ),
                         ),
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 20,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      l10n.createRideGroup,
-                      style: AppTextStyles.h3.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 42), // Balance the row
-                  ],
-                ),
-              ),
-
-              // --- 2. SCROLLABLE CONTENT & FAB ---
-              Expanded(
-                child: Stack(
-                  children: [
-                    // --- SCROLL CONTENT ---
-                    Positioned.fill(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.only(
-                          top: 8.0,
-                          bottom: bottomInset > 0
-                              ? bottomInset + 100
-                              : bottomPadding + 100,
-                          left: 20.0,
-                          right: 20.0,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 10),
-
-                            // Grup Adı
-                            _buildFieldLabel(l10n.groupName),
-                            const SizedBox(height: 8),
-                            AppInputField(
-                              controller: _groupNameController,
-                              hint: l10n.groupNameHint,
-                              leadingIcon: Icons.group,
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Maksimum Sürücü
-                            _buildFieldLabel(l10n.maxParticipants),
-                            const SizedBox(height: 8),
-                            _buildGlassDropdown(colorScheme),
-
-                            const SizedBox(height: 16),
-
-                            // Gizlilik
-                            _buildFieldLabel(l10n.groupPrivacy),
-                            const SizedBox(height: 8),
-                            _buildAccordionSelector(
-                              context: context,
-                              title: selectedPrivacy == 'Public'
-                                  ? l10n.pPublic
-                                  : l10n.pPrivate,
-                              options: [l10n.pPublic, l10n.pPrivate],
-                              onSelected: (val) => setState(
-                                () => selectedPrivacy =
-                                    val == l10n.pPublic ? 'Public' : 'Private',
+                        child: _proceeding
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator.adaptive(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                l10n.inviteUsers,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15.5,
+                                ),
                               ),
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Rota (başlangıç + hedef + duraklar) — zorunlu
-                            _buildFieldLabel(l10n.routeLabel),
-                            const SizedBox(height: 8),
-                            _buildRoutePlanCard(colorScheme),
-
-                            const SizedBox(height: 16),
-
-                            // Başlangıç Tarihi & Saati
-                            _buildFieldLabel(l10n.startDateAndTime),
-                            const SizedBox(height: 8),
-                            _buildDateTimeField(colorScheme),
-
-                            const SizedBox(height: 16),
-
-                            // Sürüş Tarzı ve Zorluk
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _buildFieldLabel(l10n.ridingStyle),
-                                      const SizedBox(height: 8),
-                                      _buildAccordionSelector(
-                                        context: context,
-                                        title: selectedRidingStyle == 'Sakin'
-                                            ? l10n.chill
-                                            : selectedRidingStyle == 'Tour'
-                                                ? l10n.tour
-                                                : selectedRidingStyle == 'Viraj'
-                                                    ? l10n.fast
-                                                    : l10n.city,
-                                        options: [
-                                          l10n.chill,
-                                          l10n.tour,
-                                          l10n.fast,
-                                          l10n.city
-                                        ],
-                                        onSelected: (val) => setState(
-                                          () => selectedRidingStyle = val ==
-                                                  l10n.chill
-                                              ? 'Sakin'
-                                              : val == l10n.tour
-                                                  ? 'Tour'
-                                                  : val == l10n.fast
-                                                      ? 'Viraj'
-                                                      : 'Sehir',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _buildFieldLabel(l10n.difficulty),
-                                      const SizedBox(height: 8),
-                                      _buildAccordionSelector(
-                                        context: context,
-                                        title: selectedDifficulty == 'Beginner'
-                                            ? l10n.beginner
-                                            : selectedDifficulty ==
-                                                    'Intermediate'
-                                                ? l10n.intermediate
-                                                : selectedDifficulty ==
-                                                        'Advanced'
-                                                    ? l10n.advanced
-                                                    : l10n.expert,
-                                        options: [
-                                          l10n.beginner,
-                                          l10n.intermediate,
-                                          l10n.advanced,
-                                          l10n.expert
-                                        ],
-                                        onSelected: (val) => setState(
-                                          () => selectedDifficulty = val ==
-                                                  l10n.beginner
-                                              ? 'Beginner'
-                                              : val == l10n.intermediate
-                                                  ? 'Intermediate'
-                                                  : val == l10n.advanced
-                                                      ? 'Advanced'
-                                                      : 'Expert',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Açıklama
-                            _buildFieldLabel(l10n.description),
-                            const SizedBox(height: 8),
-                            AppInputField(
-                              controller: _descriptionController,
-                              hint: l10n.descriptionHint,
-                              leadingIcon: Icons.description,
-                              maxLines: 4,
-                            ),
-                          ],
-                        ),
                       ),
                     ),
-
-                    // --- 3. FLOATING ACTION BUTTON (KLAVYEYE DUYARLI) ---
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutQuad,
-                      bottom: bottomInset > 0
-                          ? bottomInset + 16
-                          : bottomPadding + 20,
-                      left: 20,
-                      right: 20,
-                      child: AppFrostedTextButton(
-                        text: l10n.inviteUsers,
-                        height: 56,
-                        backgroundColor:
-                            colorScheme.primary, // Turuncu arka plan
-                        textColor: colorScheme.onPrimary, // Beyaz yazı
-                        onPressed: _onProceed,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -473,36 +478,44 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
 
   // --- HELPER WIDGETS ---
 
-  Widget _buildGlassDropdown(ColorScheme colorScheme) {
+  Widget _buildGlassDropdown(bool isDark) {
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
       decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colorScheme.outline.withValues(alpha: 0.15)),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: cardBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: hairline, width: 1),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: selectedMaxParticipantsKey,
-          dropdownColor: colorScheme.surfaceContainerHigh,
-          icon: Icon(Icons.expand_more_rounded, color: colorScheme.primary),
+          dropdownColor: cardBg,
+          borderRadius: BorderRadius.circular(20),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: secondaryText,
+          ),
           isExpanded: true,
           style: AppTextStyles.bodyLarge.copyWith(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w500,
+            color: primaryText,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
           ),
           items: participantOptions.keys.map((String key) {
             return DropdownMenuItem<String>(value: key, child: Text(key));
           }).toList(),
           onChanged: (newValue) {
             if (newValue != null) {
+              HapticFeedback.selectionClick();
               setState(() => selectedMaxParticipantsKey = newValue);
             }
           },
@@ -511,91 +524,133 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
     );
   }
 
-  Widget _buildRoutePlanCard(ColorScheme colorScheme) {
+  Widget _buildRoutePlanCard(bool isDark) {
     final plan = _routePlan;
-    return InkWell(
-      onTap: _planRoute,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          color: colorScheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: colorScheme.outline.withValues(alpha: 0.15)),
-        ),
-        child: plan == null
-            ? Row(
-                children: [
-                  Icon(Icons.route_rounded, size: 20, color: colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context)!.planRouteHint,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _routeEndpointRow(
-                    colorScheme,
-                    Icons.my_location_rounded,
-                    plan.startLabel,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Icon(
-                      Icons.more_vert_rounded,
-                      size: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _routeEndpointRow(
-                          colorScheme,
-                          Icons.place_rounded,
-                          plan.endLabel,
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _planRoute();
+        },
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: hairline, width: 1),
+          ),
+          child: plan == null
+              ? Row(
+                  children: [
+                    Icon(Icons.route_rounded, size: 20, color: accentText),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        AppLocalizations.of(context)!.planRouteHint,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: primaryText,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      TextButton(
-                        onPressed: _planRoute,
-                        child: Text(AppLocalizations.of(context)!.edit),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${plan.distanceKm.toStringAsFixed(1)} km · ${plan.durationMinutes} dk'
-                    '${plan.stops.isNotEmpty ? ' · ${plan.stops.length} durak' : ''}',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                ],
-              ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: secondaryText.withValues(alpha: 0.6),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _routeEndpointRow(
+                      const Color(0xFF34C759),
+                      plan.startLabel,
+                      primaryText,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _routeEndpointRow(
+                            const Color(0xFFFF453A),
+                            plan.endLabel,
+                            primaryText,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppColors.darkPrimarySoftFill
+                                : AppColors.lightPrimarySoftFill,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            AppLocalizations.of(context)!.edit,
+                            style: TextStyle(
+                              color: accentText,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkNeutralSoftFill
+                            : AppColors.lightNeutralSoftFill,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${plan.distanceKm.toStringAsFixed(1)} km · ${plan.durationMinutes} dk'
+                        '${plan.stops.isNotEmpty ? ' · ${plan.stops.length} durak' : ''}',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: secondaryText,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
 
-  Widget _routeEndpointRow(
-    ColorScheme colorScheme,
-    IconData icon,
-    String label,
-  ) {
+  Widget _routeEndpointRow(Color dotColor, String label, Color textColor) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: colorScheme.primary),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -603,7 +658,7 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodyMedium.copyWith(
-              color: colorScheme.onSurface,
+              color: textColor,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -612,104 +667,154 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
     );
   }
 
-  Widget _buildDateTimeField(ColorScheme colorScheme) {
-    return InkWell(
-      onTap: _pickStartDateTime,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          color: colorScheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: colorScheme.outline.withValues(alpha: 0.15)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.event_rounded, size: 20, color: colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                _formatStart(_selectedStart),
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
+  Widget _buildDateTimeField(bool isDark) {
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accentText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _pickStartDateTime();
+        },
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: hairline, width: 1),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.event_rounded, size: 19, color: accentText),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _formatStart(_selectedStart),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            Icon(
-              Icons.expand_more_rounded,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ],
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: secondaryText,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildFieldLabel(String text) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Text(
-      text,
-      style: AppTextStyles.inputLabel.copyWith(
-        color: colorScheme.onSurface,
-        fontWeight: FontWeight.w600,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Text(
+        text.toUpperCase(),
+        style: AppTextStyles.bodySmall.copyWith(
+          color: isDark
+              ? AppColors.darkTextSecondary
+              : AppColors.lightTextSecondary,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+          fontSize: 11.5,
+        ),
       ),
     );
   }
 
   Widget _buildAccordionSelector({
     required BuildContext context,
+    required bool isDark,
     required String title,
     required List<String> options,
     required Function(String) onSelected,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final softFill = isDark
+        ? AppColors.darkPrimarySoftFill
+        : AppColors.lightPrimarySoftFill;
+    final softText = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
 
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+      child: Container(
         decoration: BoxDecoration(
-          color: colorScheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: colorScheme.outline.withValues(alpha: 0.15),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          color: cardBg,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: hairline, width: 1),
         ),
+        clipBehavior: Clip.antiAlias,
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          shape: const Border(),
+          collapsedShape: const Border(),
           title: Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodyMedium.copyWith(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.w300,
+              color: primaryText,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          iconColor: colorScheme.primary,
-          collapsedIconColor: colorScheme.onSurfaceVariant,
+          iconColor: softText,
+          collapsedIconColor: secondaryText,
           children: options.map((opt) {
             final isOptSelected = opt == title;
-            return ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: Text(
-                opt,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: isOptSelected
-                      ? colorScheme.primary
-                      : colorScheme.onSurface,
-                  fontWeight: FontWeight.w300,
-                ),
+            return Container(
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              decoration: BoxDecoration(
+                color: isOptSelected ? softFill : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
               ),
-              onTap: () {
-                onSelected(opt);
-              },
+              child: ListTile(
+                dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                title: Text(
+                  opt,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isOptSelected ? softText : primaryText,
+                    fontWeight:
+                        isOptSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 13.5,
+                  ),
+                ),
+                trailing: isOptSelected
+                    ? Icon(Icons.check_rounded, size: 18, color: softText)
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onSelected(opt);
+                },
+              ),
             );
           }).toList(),
         ),

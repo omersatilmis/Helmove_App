@@ -4,11 +4,10 @@ import 'package:helmove/core/theme/text_styles.dart';
 class DrawerItem extends StatelessWidget {
   final String title;
   final VoidCallback onTap;
-  
-  // 🔥 DEĞİŞİKLİK: Sadece resim yolu alıyoruz
-  final String iconPath; 
+  final IconData? icon;
+  final String? iconPath;
 
-  final bool isDestructive; 
+  final bool isDestructive;
   final Color? iconColor;
   final Color? textColor;
   final Color? backgroundColor;
@@ -17,20 +16,20 @@ class DrawerItem extends StatelessWidget {
     super.key,
     required this.title,
     required this.onTap,
-    required this.iconPath, // Artık zorunlu!
+    this.icon,
+    this.iconPath,
     this.isDestructive = false,
     this.iconColor,
     this.textColor,
     this.backgroundColor,
-  });
+  }) : assert(icon != null || iconPath != null);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
-    // Renk Ayarları (Çıkış butonu kırmızı, diğerleri tema rengi)
-    final effectiveColor = isDestructive 
-        ? theme.colorScheme.error 
+
+    final effectiveColor = isDestructive
+        ? theme.colorScheme.error
         : (iconColor ?? theme.colorScheme.primary);
 
     final effectiveTextColor = isDestructive
@@ -41,30 +40,33 @@ class DrawerItem extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: backgroundColor ?? Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onTap: onTap,
-        
-        // 🔥 ARTIK KONTROL YOK, DİREKT RESİM VAR
-        leading: Image.asset(
-          iconPath,
-          width: 24, // Standart boyut
-          height: 24,
-          color: effectiveColor, // İkonu yazı rengine boyar (Modern görünüm)
-        ),
-            
+        leading: icon != null
+            ? Icon(icon, size: 24, color: effectiveColor)
+            : Image.asset(
+                iconPath!,
+                width: 24,
+                height: 24,
+                color: effectiveColor,
+              ),
         title: Text(
           title,
-          style: AppTextStyles.regular.copyWith( 
-            fontSize: 18,
-            fontWeight: FontWeight.w400,
+          style: AppTextStyles.regular.copyWith(
+            fontSize: 17,
+            fontWeight: FontWeight.w500,
             color: effectiveTextColor,
           ),
         ),
-        trailing: !isDestructive 
-            ? Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.outline) 
+        trailing: !isDestructive
+            ? Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: theme.colorScheme.outline,
+              )
             : null,
       ),
     );

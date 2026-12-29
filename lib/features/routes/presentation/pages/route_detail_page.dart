@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show Point, Position;
 import 'package:intl/intl.dart';
 
 import 'package:helmove/core/di/injection_container.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/core/theme/text_styles.dart';
 import 'package:helmove/core/utils/image_url_extensions.dart';
 import 'package:helmove/features/auth/data/datasources/auth_local_data_source.dart';
@@ -45,6 +47,11 @@ class RouteDetailPage extends StatefulWidget {
 
 class _RouteDetailPageState extends State<RouteDetailPage> {
   int? _myUserId;
+  bool _isSaving = false;
+
+  static final RegExp _rawCoordPattern = RegExp(
+    r'^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$',
+  );
 
   @override
   void initState() {
@@ -52,6 +59,100 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     sl<AuthLocalDataSource>().getUserId().then((id) {
       if (mounted) setState(() => _myUserId = id);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final savedProvider = context.read<SavedRouteProvider>();
+      if (savedProvider.routes.isEmpty && !savedProvider.isLoading) {
+        savedProvider.load();
+      }
+    });
+  }
+
+  SavedRouteEntity? _findSavedRoute(
+    List<SavedRouteEntity> savedRoutes,
+    SharedRouteEntity route,
+  ) {
+    for (final s in savedRoutes) {
+      if ((s.name != null && s.name == route.title) ||
+          ((s.startLat - route.startLat).abs() < 0.0005 &&
+              (s.startLng - route.startLng).abs() < 0.0005 &&
+              (s.endLat - route.endLat).abs() < 0.0005 &&
+              (s.endLng - route.endLng).abs() < 0.0005)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _toggleSaveRoute(SharedRouteEntity route) async {
+    if (_isSaving) return;
+    HapticFeedback.selectionClick();
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final savedProvider = context.read<SavedRouteProvider>();
+    final existing = _findSavedRoute(savedProvider.routes, route);
+
+    setState(() => _isSaving = true);
+    try {
+      if (existing != null) {
+        await savedProvider.delete(existing.id);
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.routeRemoved),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        );
+      } else {
+        final draft = SavedRouteEntity(
+          id: 0,
+          name: route.title,
+          startLabel: route.startCity?.trim().isNotEmpty == true
+              ? route.startCity!.trim()
+              : route.title,
+          startLat: route.startLat,
+          startLng: route.startLng,
+          endLabel: route.endCity?.trim().isNotEmpty == true
+              ? route.endCity!.trim()
+              : route.title,
+          endLat: route.endLat,
+          endLng: route.endLng,
+          stops: const [],
+          routeGeometry: route.polyline ?? '',
+          distanceMeters: route.distanceKm * 1000,
+          durationSeconds: route.durationSeconds,
+          savedAt: DateTime.now(),
+        );
+        await savedProvider.save(draft);
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.routeSavedToMyRoutes),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -79,7 +180,11 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
             _myUserId != null &&
             route.owner.id == _myUserId;
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Scaffold(
+          backgroundColor: isDark
+              ? AppColors.darkBackground
+              : const Color(0xFFF6F6F8),
           body: route == null
               ? _buildLoadingOrError(state)
               : _buildContent(context, route, state, isOwner),
@@ -198,9 +303,17 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildTitleBlock(colorScheme, route),
-                const SizedBox(height: 12),
-                _buildActionRow(context, colorScheme, route),
                 const SizedBox(height: 14),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.06),
+                ),
+                const SizedBox(height: 4),
+                _buildActionRow(context, colorScheme, route),
+                const SizedBox(height: 12),
                 _RatingSection(route: route, isOwner: isOwner),
                 const SizedBox(height: 16),
                 RouteStatsGrid(route: route),
@@ -209,13 +322,42 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => _planThisRoute(context, route),
-                    icon: const Icon(Icons.alt_route_rounded),
-                    label: Text(AppLocalizations.of(context)!.planThisRoute),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
+                  height: 52,
+                  child: Builder(
+                    builder: (context) {
+                      final isDark =
+                          Theme.of(context).brightness == Brightness.dark;
+                      return TextButton.icon(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          _planThisRoute(context, route);
+                        },
+                        icon: const Icon(Icons.alt_route_rounded, size: 20),
+                        label: Text(
+                          AppLocalizations.of(context)!.planThisRoute,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          backgroundColor: isDark
+                              ? AppColors.darkPrimarySoftFill
+                              : AppColors.lightPrimarySoftFill,
+                          foregroundColor: isDark
+                              ? AppColors.darkPrimarySoftText
+                              : AppColors.lightPrimarySoftText,
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: isDark
+                                  ? AppColors.darkPrimarySoftBorder
+                                  : AppColors.lightPrimarySoftBorder,
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -227,33 +369,120 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
   }
 
   Widget _buildTitleBlock(ColorScheme colorScheme, SharedRouteEntity route) {
-    final label = route.routeLabel;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          route.title,
-          style: AppTextStyles.h2.copyWith(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.bold,
-          ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final pillBg = isDark
+        ? AppColors.darkSurfaceContainer
+        : const Color(0xFFF2F2F5);
+    final pillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
+    final startCity = route.startCity?.trim() ?? '';
+    final endCity = route.endCity?.trim() ?? '';
+    final startLocation = (startCity.isNotEmpty &&
+            !_rawCoordPattern.hasMatch(startCity))
+        ? startCity
+        : ((endCity.isNotEmpty && !_rawCoordPattern.hasMatch(endCity))
+            ? endCity
+            : null);
+
+    final h = route.duration.inHours;
+    final m = route.duration.inMinutes.remainder(60);
+    final durationLabel = h > 0 ? '${h}s $m dk' : '$m dk';
+    final distanceLabel = '${route.distanceKm.toStringAsFixed(1)} km';
+
+    final subtitle = (route.description?.trim().isNotEmpty == true &&
+            !_rawCoordPattern.hasMatch(route.description!.trim()))
+        ? route.description!.trim()
+        : (route.routeLabel.trim().isNotEmpty &&
+                  !_rawCoordPattern.hasMatch(route.routeLabel.trim())
+              ? route.routeLabel.trim()
+              : '');
+
+    Widget infoPill(IconData icon, String label) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: pillBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: pillBorder, width: 1),
         ),
-        const SizedBox(height: 6),
-        Row(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.route_outlined, size: 15, color: colorScheme.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Expanded(
+            Icon(icon, size: 13.5, color: secondaryText),
+            const SizedBox(width: 5),
+            Flexible(
               child: Text(
-                [
-                  if (label.isNotEmpty) label,
-                  _formatDate(context, route.createdAt),
-                ].join(' · '),
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Urbanist',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: primaryText.withValues(alpha: 0.85),
                 ),
               ),
             ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                route.title,
+                style: AppTextStyles.h2.copyWith(
+                  fontSize: 23,
+                  color: primaryText,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              _formatDate(context, route.createdAt),
+              style: AppTextStyles.bodySmall.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: secondaryText,
+              ),
+            ),
+          ],
+        ),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontSize: 14,
+              height: 1.4,
+              color: secondaryText,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            if (startLocation != null)
+              infoPill(Icons.location_on_outlined, startLocation),
+            infoPill(Icons.timer_outlined, durationLabel),
+            infoPill(Icons.add_road_rounded, distanceLabel),
           ],
         ),
         if (route.routeTypes.isNotEmpty) ...[
@@ -269,32 +498,29 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      color: isDark
+                          ? AppColors.darkPrimarySoftFill
+                          : AppColors.lightPrimarySoftFill,
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: colorScheme.primary.withValues(alpha: 0.35),
+                        color: isDark
+                            ? AppColors.darkPrimarySoftBorder
+                            : AppColors.lightPrimarySoftBorder,
                       ),
                     ),
                     child: Text(
                       t.label(AppLocalizations.of(context)!),
                       style: TextStyle(
-                        color: colorScheme.primary,
-                        fontSize: 12,
+                        color: isDark
+                            ? AppColors.darkPrimarySoftText
+                            : AppColors.lightPrimarySoftText,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 )
                 .toList(),
-          ),
-        ],
-        if (route.description != null && route.description!.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            route.description!,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: colorScheme.onSurface.withValues(alpha: 0.85),
-            ),
           ),
         ],
       ],
@@ -306,28 +532,40 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
     ColorScheme colorScheme,
     SharedRouteEntity route,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final savedColor = isDark
+        ? AppColors.darkPrimarySoftText
+        : AppColors.lightPrimarySoftText;
+    final savedRoutes = context.watch<SavedRouteProvider>().routes;
+    final isSaved = _findSavedRoute(savedRoutes, route) != null;
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+
     return Row(
       children: [
         _DetailAction(
           icon: route.likedByMe
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          color: route.likedByMe ? Colors.redAccent : colorScheme.onSurfaceVariant,
+          color: route.likedByMe ? const Color(0xFFFF4D5A) : secondaryText,
           label: route.likeCount > 0
               ? '${route.likeCount}'
               : AppLocalizations.of(context)!.like,
-          onTap: () => context.read<RouteDetailBloc>().add(
-            const RouteDetailLikeToggled(),
-          ),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            context.read<RouteDetailBloc>().add(const RouteDetailLikeToggled());
+          },
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         _DetailAction(
-          icon: Icons.mode_comment_outlined,
-          color: colorScheme.onSurfaceVariant,
+          icon: Icons.chat_bubble_outline_rounded,
+          color: secondaryText,
           label: route.commentCount > 0
               ? '${route.commentCount}'
-              : AppLocalizations.of(context)!.comment,
+              : (isTr ? 'Yorum Yap' : AppLocalizations.of(context)!.comment),
           onTap: () {
+            HapticFeedback.selectionClick();
             final bloc = context.read<RouteDetailBloc>();
             RouteCommentsSheet.show(
               context,
@@ -339,17 +577,27 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
             );
           },
         ),
-        const SizedBox(width: 8),
+        const Spacer(),
         _DetailAction(
           icon: Icons.share_outlined,
-          color: colorScheme.onSurfaceVariant,
-          label: AppLocalizations.of(context)!.share,
-          // Görsel kart — metin paylaşımı kart ekranındaki ikincil butonda.
-          onTap: () => ShareCardPage.open(
-            context,
-            load: () async => ShareCardData.fromSharedRoute(route),
-            fileBaseName: route.title,
-          ),
+          color: secondaryText,
+          label: '',
+          onTap: () {
+            HapticFeedback.selectionClick();
+            ShareCardPage.open(
+              context,
+              load: () async => ShareCardData.fromSharedRoute(route),
+              fileBaseName: route.title,
+            );
+          },
+        ),
+        _DetailAction(
+          icon: isSaved
+              ? Icons.bookmark_rounded
+              : Icons.bookmark_border_rounded,
+          color: isSaved ? savedColor : secondaryText,
+          label: '',
+          onTap: _isSaving ? () {} : () => _toggleSaveRoute(route),
         ),
       ],
     );
@@ -828,27 +1076,63 @@ class _OwnerCard extends StatelessWidget {
     final avatar = owner.avatarUrl;
     final hasAvatar = avatar != null && avatar.isNotEmpty;
 
-    return Material(
-      color: colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: owner.id > 0
-            ? () => context.push('/profile/${owner.id}')
-            : null,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline, width: 1),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: owner.id > 0
+              ? () => context.push('/profile/${owner.id}')
+              : null,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
-                backgroundImage: hasAvatar
-                    ? CachedNetworkImageProvider(avatar.toAbsoluteImageUrl())
-                    : null,
-                child: hasAvatar
-                    ? null
-                    : Icon(Icons.person_rounded, color: colorScheme.primary),
+              ClipOval(
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: hasAvatar
+                      ? CachedNetworkImage(
+                          imageUrl: avatar.toAbsoluteImageUrl(),
+                          fit: BoxFit.cover,
+                          memCacheWidth: 144,
+                          memCacheHeight: 144,
+                          placeholder: (_, _) => ColoredBox(
+                            color: colorScheme.primary.withValues(alpha: 0.15),
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          errorWidget: (_, _, _) => ColoredBox(
+                            color: colorScheme.primary.withValues(alpha: 0.15),
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        )
+                      : ColoredBox(
+                          color: colorScheme.primary.withValues(alpha: 0.15),
+                          child: Icon(
+                            Icons.person_rounded,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -884,6 +1168,7 @@ class _OwnerCard extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -914,11 +1199,18 @@ class _RatingSection extends StatelessWidget {
         : (route.averageRating?.round() ?? 0);
     final hasRating = ownerStars > 0;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline, width: 1),
       ),
       child: Row(
         children: [
@@ -974,27 +1266,30 @@ class _DetailAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Material(
-      color: colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(12),
+      color: Colors.transparent,
+      shape: const StadiumBorder(),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+              Icon(icon, size: 19, color: color),
+              if (label.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
