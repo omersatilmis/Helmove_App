@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
@@ -266,6 +267,8 @@ class SubscriptionServiceImpl implements SubscriptionService {
       final activeProductIds =
           info.activeSubscriptions
               .where(SubscriptionProducts.isKnownProductId)
+              .map(SubscriptionProducts.normalizeProductId)
+              .toSet()
               .toList()
             ..sort((a, b) {
               return SubscriptionProducts.sortIndex(
@@ -342,7 +345,9 @@ class SubscriptionServiceImpl implements SubscriptionService {
           !appUserId.startsWith(r'$RCAnonymousID:')) {
         return appUserId;
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('SubscriptionService Purchases.appUserID failed: $e');
+    }
 
     final sessionUserId = _appSession.currentUserId;
     if (sessionUserId != null && sessionUserId > 0) {
@@ -360,8 +365,14 @@ class SubscriptionServiceImpl implements SubscriptionService {
     final priority = [proEntitlementId, plusEntitlementId];
     for (final id in priority) {
       if (activeEntitlements.contains(id)) {
-        final expiryStr = info.entitlements.active[id]?.expirationDate;
-        if (expiryStr != null) return DateTime.tryParse(expiryStr);
+        final direct = info.entitlements.active[id]?.expirationDate;
+        if (direct != null) return DateTime.tryParse(direct);
+        for (final entry in info.entitlements.active.entries) {
+          if (entry.key.trim().toLowerCase().startsWith(id) &&
+              entry.value.expirationDate != null) {
+            return DateTime.tryParse(entry.value.expirationDate!);
+          }
+        }
       }
     }
     return null;
@@ -377,9 +388,10 @@ class SubscriptionServiceImpl implements SubscriptionService {
 
     for (final key in info.entitlements.active.keys) {
       final normalized = key.trim().toLowerCase();
-      if (normalized == proEntitlementId) {
+      if (normalized == proEntitlementId || normalized.startsWith('pro_')) {
         entitlements.add(proEntitlementId);
-      } else if (normalized == plusEntitlementId) {
+      } else if (normalized == plusEntitlementId ||
+          normalized.startsWith('plus')) {
         entitlements.add(plusEntitlementId);
       }
     }

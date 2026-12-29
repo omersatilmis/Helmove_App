@@ -186,11 +186,16 @@ class MessageSignalRService {
     });
 
     _hubConnection!.on("MessageDeleted", (arguments) {
-      if (arguments != null && arguments.isNotEmpty) {
-        final messageId = arguments[0] as int;
-        AppLogger.info("SignalR: MessageDeleted");
-        _messageDeletedController.add(messageId);
+      if (arguments == null || arguments.isEmpty) return;
+      // Backend sends: MessageDeleted(senderId, messageId); fall back if only 1 arg.
+      final rawId = arguments.length >= 2 ? arguments[1] : arguments[0];
+      final messageId = rawId is int ? rawId : int.tryParse(rawId.toString());
+      if (messageId == null || messageId <= 0) {
+        AppLogger.warning("SignalR: MessageDeleted invalid payload: $arguments");
+        return;
       }
+      AppLogger.info("SignalR: MessageDeleted id=$messageId");
+      _messageDeletedController.add(messageId);
     });
 
     // ── Presence Event Handlers ──────────────────────────────────────────────
@@ -230,6 +235,23 @@ class MessageSignalRService {
       AppLogger.info("SignalR: HeartbeatResponse received");
       _heartbeatResponseController.add(null);
     });
+  }
+
+  /// Arka plandan / ekran uyanışından dönüşte manuel backoff timer'ını
+  /// beklemeden hemen bağlantıyı kontrol edip başlatır.
+  Future<void> ensureConnected() async {
+    if (_intentionalStop) return;
+    if (isConnected) return;
+    if (_hubConnection == null) {
+      await init();
+      return;
+    }
+    if (_hubConnection!.state != HubConnectionState.Disconnected) return;
+    _manualReconnectTimer?.cancel();
+    await start();
+    if (!isConnected) {
+      _scheduleManualReconnect();
+    }
   }
 
   Future<void> start() async {

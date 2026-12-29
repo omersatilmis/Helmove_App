@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'dart:math';
 
 import 'package:geolocator/geolocator.dart'
@@ -118,7 +119,9 @@ class RideRecordingServiceImpl implements RideRecordingService {
     if (_points.isEmpty) {
       try {
         await _bufferFile?.delete();
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('RideRecording empty buffer delete failed: $e');
+      }
       _bufferFile = null;
       return null;
     }
@@ -130,7 +133,9 @@ class RideRecordingServiceImpl implements RideRecordingService {
 
     try {
       await _bufferFile?.delete();
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('RideRecording buffer delete after stop failed: $e');
+    }
     _bufferFile = null;
     _points.clear();
     _startedAt = null;
@@ -213,10 +218,13 @@ class RideRecordingServiceImpl implements RideRecordingService {
       _bufferFile = file;
 
       return _buildEntity();
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('RideRecording recovery parse failed: $e');
       try {
         await file.delete();
-      } catch (_) {}
+      } catch (deleteError) {
+        AppLogger.warning('RideRecording corrupt buffer delete failed: $deleteError');
+      }
       return null;
     }
   }
@@ -225,7 +233,9 @@ class RideRecordingServiceImpl implements RideRecordingService {
   Future<void> discardRecovery() async {
     try {
       await _bufferFile?.delete();
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('RideRecording discard buffer delete failed: $e');
+    }
     _bufferFile = null;
     _points.clear();
     _startedAt = null;
@@ -283,7 +293,9 @@ class RideRecordingServiceImpl implements RideRecordingService {
             .toList(),
       };
       await file.writeAsString(jsonEncode(data));
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('RideRecording buffer flush failed: $e');
+    }
   }
 
   static double _haversine(RidePoint a, RidePoint b) {

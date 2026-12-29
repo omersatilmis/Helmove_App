@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
@@ -40,6 +41,10 @@ import 'package:helmove/features/presence/utils/timeago_setup.dart';
 import 'package:helmove/features/intercom/domain/intercom_engine.dart';
 import 'package:helmove/features/intercom/domain/intercom_models.dart';
 import 'package:helmove/core/services/app_background_service.dart';
+import 'package:helmove/core/services/signalr_service.dart';
+import 'package:helmove/core/services/message_signalr_service.dart';
+import 'package:helmove/features/group_ride/presentation/live_ride/live_ride_controller.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:helmove/core/localization/app_l10n_holder.dart';
 
 void main() async {
@@ -49,6 +54,16 @@ void main() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarContrastEnforced: false,
+          statusBarColor: Colors.transparent,
+        ),
+      );
 
       // ── Firebase Initialization ──
       try {
@@ -124,7 +139,11 @@ void main() async {
                   debugPrint('❌ RevenueCat session sync failed: $e');
                   try {
                     await sl<SubscriptionService>().getBackendStatus();
-                  } catch (_) {}
+                  } catch (statusError) {
+                    AppLogger.warning(
+                      'Startup subscription status fallback failed: $statusError',
+                    );
+                  }
                 }
               }());
             }
@@ -134,7 +153,8 @@ void main() async {
         } else {
           sl<AppSession>().clearSession();
         }
-      } catch (_) {
+      } catch (e) {
+        AppLogger.warning('Auth bootstrap failed, clearing session: $e');
         sl<AppSession>().clearSession();
       } finally {
         authBootstrapGate.complete();
@@ -265,17 +285,59 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           final callBloc = sl<CallBloc>();
           callBloc.add(const CallAppResumedSyncRequested());
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('CallBloc resume sync dispatch failed: $e');
+      }
 
+      _reconnectRealtimeOnResume();
       _syncSubscriptionOnResume();
       _notifyPresenceForeground();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      _notifyPresenceBackground();
+      // Aktif görüşme / interkom / canlı sürüş varken kullanıcıyı offline
+      // işaretleme ve presence heartbeat'i kesme.
+      if (!_hasActiveRealtimeSession()) {
+        _notifyPresenceBackground();
+      }
     }
 
     // Sesli iletişim: engine'e lifecycle bildir + Android'de foreground service garantile
     _notifyIntercomLifecycle(state);
+  }
+
+  void _reconnectRealtimeOnResume() {
+    try {
+      if (!sl.isRegistered<AppSession>() || !sl<AppSession>().hasValidToken) {
+        return;
+      }
+      if (sl.isRegistered<SignalRService>()) {
+        unawaited(sl<SignalRService>().ensureConnected());
+      }
+      if (sl.isRegistered<MessageSignalRService>()) {
+        unawaited(sl<MessageSignalRService>().ensureConnected());
+      }
+    } catch (e) {
+      AppLogger.warning('Realtime resume reconnect failed: $e');
+    }
+  }
+
+  bool _hasActiveRealtimeSession() {
+    try {
+      if (sl.isRegistered<IntercomEngine>() &&
+          sl<IntercomEngine>().snapshot.transport != IntercomTransport.none) {
+        return true;
+      }
+      if (sl.isRegistered<CallBloc>() && sl<CallBloc>().hasActiveCall) {
+        return true;
+      }
+      if (sl.isRegistered<LiveRideController>() &&
+          sl<LiveRideController>().isActive) {
+        return true;
+      }
+    } catch (e) {
+      AppLogger.warning('Active realtime session check failed: $e');
+    }
+    return false;
   }
 
   void _syncSubscriptionOnResume() {
@@ -293,10 +355,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           debugPrint('❌ Subscription resume sync failed: $e');
           try {
             await sl<SubscriptionService>().getBackendStatus();
-          } catch (_) {}
+          } catch (statusError) {
+            AppLogger.warning(
+              'Resume subscription status fallback failed: $statusError',
+            );
+          }
         }
       }());
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('Resume subscription sync setup failed: $e');
+    }
   }
 
   void _notifyIntercomLifecycle(AppLifecycleState state) {
@@ -320,23 +388,35 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
       unawaited(engine.onLifecycleChanged(engineState));
 
-      // Android: ekran kapanınca / arkaplanda aktif görüşme varsa foreground service garantile
-      if (Platform.isAndroid &&
+      // Android: ekran kapanınca / arkaplanda aktif grup interkom veya 1:1 arama
+      // varsa foreground service garantile
+      if (!kIsWeb &&
+          Platform.isAndroid &&
           (state == AppLifecycleState.paused ||
               state == AppLifecycleState.inactive)) {
         if (engine.snapshot.transport != IntercomTransport.none) {
-          unawaited(AppBackgroundService.start());
+          unawaited(AppBackgroundService.start(holder: 'intercom'));
+        }
+        if (sl.isRegistered<CallBloc>() && sl<CallBloc>().hasActiveCall) {
+          unawaited(AppBackgroundService.start(holder: 'call'));
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('Intercom lifecycle notify failed: $e');
+    }
   }
 
   void _notifyPresenceForeground() {
     try {
+      if (!sl.isRegistered<AppSession>() || !sl<AppSession>().hasValidToken) {
+        return;
+      }
       if (sl.isRegistered<PresenceController>()) {
         sl<PresenceController>().onForeground();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('Presence foreground notify failed: $e');
+    }
   }
 
   void _notifyPresenceBackground() {
@@ -344,7 +424,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       if (sl.isRegistered<PresenceController>()) {
         sl<PresenceController>().onBackground();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning('Presence background notify failed: $e');
+    }
   }
 
   @override

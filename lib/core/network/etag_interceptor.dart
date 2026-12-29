@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ETagInterceptor extends Interceptor {
@@ -178,7 +179,9 @@ class ETagInterceptor extends Interceptor {
             etag: etag.trim(),
             data: response.data,
           );
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.warning('EtagInterceptor cache write failed: $e');
+        }
       }
 
       if (statusCode == 304 && _shouldTransform304(options)) {

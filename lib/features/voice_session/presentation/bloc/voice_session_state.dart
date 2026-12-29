@@ -29,6 +29,7 @@ enum VoiceSessionErrorKind {
   removedFromSession,
   groupGoneSafeExit,
   inviteAcceptFailed,
+  voiceConnectionLost,
 }
 
 class VoiceSessionState extends Equatable {

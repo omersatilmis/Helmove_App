@@ -19,7 +19,7 @@ class LiveKitApi {
     required String roomName,
     required String identity,
     String? displayName,
-    int ttlMinutes = 360,
+    int ttlMinutes = 120,
   }) async {
     try {
       final response = await _dio.post(

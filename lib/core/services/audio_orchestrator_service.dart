@@ -17,11 +17,8 @@ class AudioOrchestratorService {
   bool _initialized = false;
   bool _isDucking = false;
   StreamSubscription? _routeChangeSub;
-  Timer? _routeWatchdogTimer;
-  DateTime? _lastRouteEventAt;
   DateTime? _lastSilentRecoveryAt;
 
-  static const Duration _routeWatchdogInterval = Duration(seconds: 7);
   static const Duration _routeRecoveryCooldown = Duration(seconds: 8);
 
   /// iOS AVAudioSession.setActive durumunu takip eder.
@@ -32,7 +29,6 @@ class AudioOrchestratorService {
   bool _sessionActive = false;
 
   AudioMixingMode _currentMixingMode = AudioMixingMode.auto;
-  bool _preferWiredMic = false;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -55,7 +51,6 @@ class AudioOrchestratorService {
         orElse: () => AudioMixingMode.auto,
       );
     }
-    _preferWiredMic = prefs.getBool('prefer_wired_mic') ?? false;
   }
 
   Future<void> setAudioMixingMode(AudioMixingMode mode) async {
@@ -75,13 +70,6 @@ class AudioOrchestratorService {
     }
 
     await _configureSession();
-  }
-
-  Future<void> setPreferWiredMic(bool enable) async {
-    _preferWiredMic = enable;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('prefer_wired_mic', enable);
-    // Logic to switch input device would go here or be triggered
   }
 
   Future<void> _configureSession() async {
@@ -172,14 +160,12 @@ class AudioOrchestratorService {
     if (active) {
       // Her modda session'ı aktifleştir (iOS arkaplan için zorunlu).
       await activateSession();
-      _startRouteWatchdog();
       // 'always' modunda ducking hemen başlar; 'auto' modunda VAD tetikler.
       if (_currentMixingMode == AudioMixingMode.always) {
         await startDucking();
       }
     } else {
       // Ses tamamen durduruluyor — session'ı kapat.
-      _stopRouteWatchdog();
       await deactivateSession();
     }
   }
@@ -232,80 +218,29 @@ class AudioOrchestratorService {
   void _subscribeRouteChanges() {
     _routeChangeSub?.cancel();
     _routeChangeSub = _session?.devicesChangedEventStream.listen((event) {
-      _lastRouteEventAt = DateTime.now();
+      if (!_sessionActive) return;
 
-      final removed = event.devicesRemoved
-          .map((d) => d.toString().toLowerCase())
-          .join('|');
-      final added = event.devicesAdded
-          .map((d) => d.toString().toLowerCase())
-          .join('|');
+      // Sadece Bluetooth cihaz KOPTUĞUNDA recovery çalıştır.
+      // Bağlanma sırasında WebRTC/LiveKit'in native yönlendirmesini bozma.
+      if (!_containsBluetooth(event.devicesRemoved)) return;
 
-      final bluetoothChange =
-          removed.contains('bluetooth') ||
-          removed.contains('a2dp') ||
-          removed.contains('hfp') ||
-          added.contains('bluetooth') ||
-          added.contains('a2dp') ||
-          added.contains('hfp');
-
-      if (!bluetoothChange || !_sessionActive) return;
-
-      final btRemoved =
-          removed.contains('bluetooth') ||
-          removed.contains('a2dp') ||
-          removed.contains('hfp');
-
-      _silentRouteRecovery(
-        reason: btRemoved ? 'route_bt_removed' : 'route_bt_changed',
-        preferSpeakerFallback: btRemoved,
-      );
+      _silentRouteRecovery(reason: 'route_bt_removed');
     });
   }
 
-  void _startRouteWatchdog() {
-    _routeWatchdogTimer?.cancel();
-    _routeWatchdogTimer = Timer.periodic(_routeWatchdogInterval, (_) {
-      _verifyRouteHealth();
-    });
-  }
-
-  void _stopRouteWatchdog() {
-    _routeWatchdogTimer?.cancel();
-    _routeWatchdogTimer = null;
-  }
-
-  Future<void> _verifyRouteHealth() async {
-    if (!_sessionActive || _session == null) return;
-
-    final now = DateTime.now();
-    final sinceRouteEvent = _lastRouteEventAt == null
-        ? null
-        : now.difference(_lastRouteEventAt!);
-
-    // Periyodik doğrulama: oturumun aktifliğini doğrula. Sadece sessionActive false ise
-    // yeniden aktifleştir/yapılandır. WebRTC/LiveKit zaten kendi capture bağlantılarıyla
-    // oturumu canlı tuttuğu için her 7 saniyede bir koşulsuz configureSession ve
-    // setActive(true) çağrıları seste mikro-kesilmelere (stutter) yol açar.
-    if (!_sessionActive) {
-      try {
-        await _configureSession();
-        await _session!.setActive(true);
-        _sessionActive = true;
-      } catch (e) {
-        await _silentRouteRecovery(
-          reason: 'route_watchdog_config_failed',
-          preferSpeakerFallback: true,
-        );
-        return;
+  bool _containsBluetooth(Iterable<AudioDevice> devices) {
+    for (final device in devices) {
+      final desc = device.toString().toLowerCase();
+      if (desc.contains('bluetooth') ||
+          desc.contains('a2dp') ||
+          desc.contains('hfp')) {
+        return true;
       }
     }
+    return false;
   }
 
-  Future<void> _silentRouteRecovery({
-    required String reason,
-    required bool preferSpeakerFallback,
-  }) async {
+  Future<void> _silentRouteRecovery({required String reason}) async {
     if (_session == null) return;
 
     final now = DateTime.now();
@@ -320,22 +255,12 @@ class AudioOrchestratorService {
     );
 
     try {
-      // Sessiz reconnect: deactivate -> configure -> activate
-      try {
-        await _session!.setActive(false);
-      } catch (_) {}
-
       await _configureSession();
       await _session!.setActive(true);
       _sessionActive = true;
 
-      // Fallback sırası: speaker -> earpiece.
       if (Platform.isAndroid || Platform.isIOS) {
-        if (preferSpeakerFallback) {
-          await Helper.setSpeakerphoneOn(true);
-        } else {
-          await Helper.setSpeakerphoneOn(false);
-        }
+        await Helper.setSpeakerphoneOn(true);
       }
     } catch (e) {
       AppLogger.error(
@@ -343,12 +268,16 @@ class AudioOrchestratorService {
         e,
       );
 
-      // 2. fallback: earpiece
-      try {
-        if (Platform.isAndroid || Platform.isIOS) {
+      // Fallback: ahizeye dön.
+      if (Platform.isAndroid || Platform.isIOS) {
+        try {
           await Helper.setSpeakerphoneOn(false);
+        } catch (fallbackError) {
+          AppLogger.warning(
+            'AudioOrchestratorService: Earpiece fallback failed: $fallbackError',
+          );
         }
-      } catch (_) {}
+      }
     }
   }
 
@@ -367,19 +296,7 @@ class AudioOrchestratorService {
   Stream<AudioInterruptionEvent> get interruptionStream =>
       _session?.interruptionEventStream ?? const Stream.empty();
 
-  /// Force Helmic Type-C input and Bluetooth A2DP output
-  /// Note: This is an architectural hook for native optimizations if needed.
-  /// flutter_webrtc's Helper class is also used to switch outputs.
-  Future<void> optimizeForHelmic() async {
-    AppLogger.info(
-      "AudioOrchestratorService: Optimizing for Helmic device... Wired=$_preferWiredMic",
-    );
-    // Future native implementations using MethodChannels could go here
-    // For now, we rely on AudioSession's voiceChat mode and WEBRTC's internal routing.
-  }
-
   Future<void> dispose() async {
-    _stopRouteWatchdog();
     await _routeChangeSub?.cancel();
     _routeChangeSub = null;
   }

@@ -1,3 +1,4 @@
+import 'package:helmove/core/utils/app_logger.dart';
 import 'package:helmove/features/plan/domain/entities/subscription_plan_entity.dart';
 import 'dart:convert';
 
@@ -53,7 +54,8 @@ class SubscriptionPlanModel extends SubscriptionPlanEntity {
           if (decoded is List) {
             return decoded.map((e) => e.toString()).toList();
           }
-        } catch (_) {
+        } catch (e) {
+          AppLogger.warning('SubscriptionPlanModel: failed parsing featuresJson: $e');
           return const [];
         }
       }

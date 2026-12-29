@@ -178,12 +178,14 @@ class QuickActionsBottomSheet {
 
     if (roaming.isActive) {
       await roaming.stop();
+      if (!rootContext.mounted) return;
       _showSnackBar(rootContext, l10n.roamingModeTurnedOff);
       return;
     }
 
     final hasPermission = await _ensureLocationPermission();
     if (!hasPermission) {
+      if (!rootContext.mounted) return;
       _showSnackBar(
         rootContext,
         l10n.roamingModeNeedsLocation,

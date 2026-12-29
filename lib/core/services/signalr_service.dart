@@ -1694,14 +1694,14 @@ class SignalRService {
       )) {
         return null;
       }
-      
+
       // Data field is sometimes flattened or nested, map directly or extract data
       Map<String, dynamic> dataMap = mapped;
       if (mapped.containsKey('data') && mapped['data'] is Map) {
-         final nested = Map<String, dynamic>.from(mapped['data']);
-         dataMap = {...mapped, ...nested};
+        final nested = Map<String, dynamic>.from(mapped['data']);
+        dataMap = {...mapped, ...nested};
       }
-      
+
       final payload = VoiceSessionEndedRealtimePayload.fromMap(dataMap);
       if (payload.sessionId > 0) {
         return payload;
@@ -1721,9 +1721,33 @@ class SignalRService {
 
   void _logIncomingSignal(String eventName, List<Object?> arguments) {
     final data = arguments.length == 1 ? arguments[0] : arguments;
-    AppLogger.error(
+    AppLogger.debug(
       "SIGNAL RECEIVED [$eventName]: $data - Type: ${data.runtimeType}",
     );
+  }
+
+  /// Arka plandan / ekran uyanışından dönüşte manuel backoff timer'ını
+  /// beklemeden hemen bağlantıyı kontrol edip başlatır.
+  Future<void> ensureConnected() async {
+    if (_intentionalStop || !_startupConnectionAllowed) return;
+    if (isConnected) return;
+    if (_hubConnection == null) {
+      await init();
+      return;
+    }
+    if (_hubConnection!.state != HubConnectionState.Disconnected) return;
+    _manualReconnectTimer?.cancel();
+    try {
+      await start();
+      if (isConnected) {
+        _connectionStateController.add(HubConnectionState.Connected);
+      } else {
+        _scheduleManualReconnect();
+      }
+    } catch (e) {
+      AppLogger.warning("SignalR: Resume reconnect failed: $e");
+      _scheduleManualReconnect();
+    }
   }
 
   Future<void> start() async {
@@ -1882,8 +1906,8 @@ class SignalRService {
             'lng': lng,
             'visibility': visibility.wireValue,
             'isGhost': isGhost,
-            if (motoType != null) 'motoType': motoType,
-            if (ridingStyle != null) 'ridingStyle': ridingStyle,
+            'motoType': ?motoType,
+            'ridingStyle': ?ridingStyle,
           },
         ],
       );
@@ -2103,9 +2127,9 @@ class SignalRService {
   Future<void> sendOffer(String targetUserId, String sdp) async {
     if (!isConnected) {
       AppLogger.warning(
-        "SignalR: Offer gonderilemedi - BAGLANTI YOK! Fallback (HTTP) deneniyor... target=$targetUserId",
+        "SignalR: Offer gonderilemedi - baglanti yok. target=$targetUserId",
       );
-      return await _fallbackSendSignal('SendOffer', targetUserId, 'offer', sdp);
+      throw StateError('SignalR not connected while sending offer');
     }
     if (sdp.trim().isEmpty) {
       throw ArgumentError.value(sdp, 'sdp', 'Offer SDP is empty');
@@ -2129,14 +2153,9 @@ class SignalRService {
   Future<void> sendAnswer(String targetUserId, String sdp) async {
     if (!isConnected) {
       AppLogger.warning(
-        "SignalR: Answer gonderilemedi - BAGLANTI YOK! Fallback (HTTP) deneniyor... target=$targetUserId",
+        "SignalR: Answer gonderilemedi - baglanti yok. target=$targetUserId",
       );
-      return await _fallbackSendSignal(
-        'SendAnswer',
-        targetUserId,
-        'answer',
-        sdp,
-      );
+      throw StateError('SignalR not connected while sending answer');
     }
     if (sdp.trim().isEmpty) {
       throw ArgumentError.value(sdp, 'sdp', 'Answer SDP is empty');
@@ -2157,35 +2176,6 @@ class SignalRService {
   }
 
   /// SDP Offer/Answer payloadini tek kontratla gonderir.
-  // [NEW] Fallback Sinyallesme (HTTP POST via Dio)
-  Future<void> _fallbackSendSignal(
-    String method,
-    String targetUserId,
-    String type,
-    String sdp,
-  ) async {
-    try {
-      final payload = {'type': type, 'sdp': sdp};
-
-      // Backend'de "/api/communication/fallback" veya benzer bir endpoint oldugu varsayilir.
-      // Eger yoksa 404 yiyecektir ancak sistem cokertecek throw atilmaz, gracefull fallback saglar.
-      await _dio.post(
-        'api/communication/fallback',
-        data: {
-          'method': method,
-          'targetUserId': targetUserId,
-          'payload': payload,
-        },
-      );
-      AppLogger.info(
-        "SignalR: Fallback HTTP Sinyali basariyla iletildi -> $targetUserId ($method)",
-      );
-    } catch (e) {
-      AppLogger.error("SignalR: HTTP Fallback Sinyali de basarisiz oldu!", e);
-      // Hata firlatmak yerine gracefully durduruyoruz, boylece P2P cokuyorsa SFU'ya dusme isler.
-    }
-  }
-
   Future<void> _sendSessionDescriptionSignal({
     required String methodName,
     required String targetUserId,

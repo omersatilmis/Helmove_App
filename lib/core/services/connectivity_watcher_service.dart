@@ -61,6 +61,13 @@ class ConnectivityWatcherService {
   }
 
   bool _hasSignalRConnectedOnce = false;
+  Timer? _graceTimer;
+  ConnectionStatus? _pendingStatus;
+
+  /// Kısa ekran uyanma / arka plan dönüş geçişlerinde "Sunucu bağlantısı
+  /// yenileniyor..." banner'ının her seferinde yanıp sönmesini önlemek için
+  /// sessiz bekleme süresi.
+  static const Duration _transientBannerGrace = Duration(seconds: 3);
 
   void _init() {
     CombineLatestStream.combine3(
@@ -77,15 +84,51 @@ class ConnectivityWatcherService {
       ) {
         return _calculateStatus(net, sig, lk);
       },
-    ).listen((status) {
-      _statusController.add(status);
-    });
+    ).listen(_handleCalculatedStatus);
 
     // Network type stream: WiFi/Mobile/None changes
     Connectivity().onConnectivityChanged.listen((results) {
       final type = _mapNetworkType(results);
       if (type != _networkTypeController.value) {
         _networkTypeController.add(type);
+      }
+    });
+  }
+
+  void _handleCalculatedStatus(ConnectionStatus status) {
+    if (_statusController.isClosed) return;
+
+    final isTransient =
+        status.kind == ConnectionStatusKind.serverReconnecting ||
+        status.kind == ConnectionStatusKind.serverLost ||
+        status.kind == ConnectionStatusKind.voiceConnecting;
+
+    if (!isTransient) {
+      _graceTimer?.cancel();
+      _graceTimer = null;
+      _pendingStatus = null;
+      _statusController.add(status);
+      return;
+    }
+
+    // Banner zaten görünüyorsa geciktirmeden güncel durumu yansıt.
+    if (_statusController.value.kind != ConnectionStatusKind.none) {
+      _graceTimer?.cancel();
+      _graceTimer = null;
+      _pendingStatus = null;
+      _statusController.add(status);
+      return;
+    }
+
+    // Geçici kopmada ilk 3 sn sessiz kal; ardışık geçişlerde sayacı sıfırlama.
+    _pendingStatus = status;
+    if (_graceTimer != null) return;
+    _graceTimer = Timer(_transientBannerGrace, () {
+      _graceTimer = null;
+      final pending = _pendingStatus;
+      _pendingStatus = null;
+      if (pending != null && !_statusController.isClosed) {
+        _statusController.add(pending);
       }
     });
   }
@@ -172,12 +215,18 @@ class ConnectivityWatcherService {
   /// yeniden true olur.
   void resetForLogout() {
     _hasSignalRConnectedOnce = false;
+    _graceTimer?.cancel();
+    _graceTimer = null;
+    _pendingStatus = null;
     if (!_statusController.isClosed) {
       _statusController.add(ConnectionStatus.none);
     }
   }
 
   void dispose() {
+    _graceTimer?.cancel();
+    _graceTimer = null;
+    _pendingStatus = null;
     _statusController.close();
     _networkTypeController.close();
   }

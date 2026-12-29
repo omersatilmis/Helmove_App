@@ -113,10 +113,11 @@ class GroupRideApi implements GroupRideRemoteDataSource {
         data: {
           if (title != null && title.isNotEmpty) 'title': title,
           if (location != null && location.isNotEmpty) 'location': location,
-          if (difficulty != null) 'difficulty': difficulty,
-          if (ridingStyle != null) 'ridingStyle': ridingStyle,
-          if (status != null) 'status': status,
-          if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+          'difficulty': ?difficulty,
+          'ridingStyle': ?ridingStyle,
+          'status': ?status,
+          if (startDate != null)
+            'startDate': startDate.toUtc().toIso8601String(),
           if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
           'page': page,
           'pageSize': pageSize,
@@ -169,10 +170,11 @@ class GroupRideApi implements GroupRideRemoteDataSource {
       final meta = body['meta'];
       if (meta is Map<String, dynamic>) {
         final page = (meta['page'] as num?)?.toInt() ?? requestedPage;
-        final pageSize = (meta['pageSize'] as num?)?.toInt() ?? requestedPageSize;
-        final totalCount = (meta['totalCount'] as num?)?.toInt() ?? items.length;
-        final hasMore =
-            meta['hasMore'] as bool? ?? (items.length >= pageSize);
+        final pageSize =
+            (meta['pageSize'] as num?)?.toInt() ?? requestedPageSize;
+        final totalCount =
+            (meta['totalCount'] as num?)?.toInt() ?? items.length;
+        final hasMore = meta['hasMore'] as bool? ?? (items.length >= pageSize);
         return GroupRideSearchResult(
           items: items,
           page: page,

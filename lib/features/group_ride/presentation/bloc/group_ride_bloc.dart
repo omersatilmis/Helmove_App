@@ -16,6 +16,7 @@ import 'package:helmove/features/attendance_management/domain/usecases/leave_gro
 import 'package:helmove/core/services/communication_realtime_bus.dart';
 import 'package:helmove/core/services/communication_refresh_coordinator.dart';
 import 'package:helmove/core/services/signalr_service.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 import 'group_ride_event.dart';
 import 'group_ride_state.dart';
 
@@ -353,6 +354,24 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
     });
   }
 
+  void _scheduleDelayedGroupLeave(int rideId, int? sessionId) {
+    // Kısa gecikme: `RideTerminated` gibi uçuş halindeki broadcast'lerin
+    // VoiceSessionBloc'a ulaşmasına fırsat tanır.
+    Future.delayed(const Duration(seconds: 2), () async {
+      if (isClosed) return;
+      try {
+        await signalRService.leaveRideGroup(rideId.toString());
+        if (sessionId != null && sessionId > 0) {
+          await signalRService.leaveVoiceSessionGroup(sessionId.toString());
+        }
+      } catch (e) {
+        AppLogger.warning(
+          'GroupRideBloc delayed SignalR leave failed (ride=$rideId): $e',
+        );
+      }
+    });
+  }
+
   Future<void> _onDeleteGroupRide(
     DeleteGroupRideEvent event,
     Emitter<GroupRideState> emit,
@@ -368,21 +387,7 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
     await result.fold((failure) async => emit(GroupRideFailure(failure.message)), (
       _,
     ) async {
-      // [FIX] SignalR Delay: We do not leave the SignalR group immediately.
-      // We delay leaving for 2 seconds so that the current user can receive the
-      // `RideTerminated` socket broadcast, which ensures other blocs like VoiceSessionBloc
-      // get notified to reliably tear down if they haven't already.
-      Future.delayed(const Duration(seconds: 2), () async {
-        try {
-          await signalRService.leaveRideGroup(event.rideId.toString());
-          if (signalrSessionId != null && signalrSessionId > 0) {
-            await signalRService.leaveVoiceSessionGroup(
-              signalrSessionId.toString(),
-            );
-          }
-        } catch (_) {}
-      });
-
+      _scheduleDelayedGroupLeave(event.rideId, signalrSessionId);
       _rideSessionCache.remove(event.rideId);
       emit(GroupRideDeleted(rideId: event.rideId));
     });
@@ -403,20 +408,7 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
     await result.fold(
       (failure) async => emit(GroupRideFailure(failure.message)),
       (_) async {
-        // [FIX] SignalR Delay: Just like in delete, we delay leaving the SignalR
-        // group to allow any in-flight socket events to reach our client
-        // before we fully sever the connection.
-        Future.delayed(const Duration(seconds: 2), () async {
-          try {
-            await signalRService.leaveRideGroup(event.rideId.toString());
-            if (signalrSessionId != null && signalrSessionId > 0) {
-              await signalRService.leaveVoiceSessionGroup(
-                signalrSessionId.toString(),
-              );
-            }
-          } catch (_) {}
-        });
-
+        _scheduleDelayedGroupLeave(event.rideId, signalrSessionId);
         _rideSessionCache.remove(event.rideId);
         emit(GroupRideLeft(rideId: event.rideId));
       },
@@ -565,6 +557,7 @@ class GroupRideBloc extends Bloc<GroupRideEvent, GroupRideState> {
       }
 
       await Future.delayed(Duration(seconds: 1 << attempt));
+      if (isClosed) return;
     }
   }
 

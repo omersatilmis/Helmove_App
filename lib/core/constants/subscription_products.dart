@@ -35,8 +35,17 @@ class SubscriptionProducts {
 
   static const List<String> displayOrder = plusProductIds;
 
+  /// Android Google Play Billing v5+ / RevenueCat ürün kimliğini
+  /// `plus_monthly_1:plusm1` şeklinde döndürür; karşılaştırma öncesi
+  /// `:basePlanId` sonekini atar.
+  static String normalizeProductId(String productId) {
+    final trimmed = productId.trim();
+    final colonIndex = trimmed.indexOf(':');
+    return colonIndex > 0 ? trimmed.substring(0, colonIndex) : trimmed;
+  }
+
   static bool isKnownProductId(String productId) {
-    return paidProductIds.contains(productId);
+    return paidProductIds.contains(normalizeProductId(productId));
   }
 
   /// Tier + süre → ürün kimliği. Ücretsiz planın ürünü yoktur.
@@ -50,7 +59,7 @@ class SubscriptionProducts {
   }
 
   static PlanPeriod? periodForProductId(String productId) {
-    return switch (productId) {
+    return switch (normalizeProductId(productId)) {
       plusMonthly1 => PlanPeriod.monthly,
       plusMonthly6 => PlanPeriod.sixMonths,
       plusYearly1 => PlanPeriod.yearly,
@@ -59,13 +68,15 @@ class SubscriptionProducts {
   }
 
   static UserTier tierForProductId(String productId) {
-    if (plusProductIds.contains(productId)) return UserTier.plus;
+    if (plusProductIds.contains(normalizeProductId(productId))) {
+      return UserTier.plus;
+    }
     return UserTier.free;
   }
 
   /// Ürün adı — aktif dile göre. Store'dan ad gelmediğinde kullanılır.
   static String titleForProductId(String productId, AppLocalizations l10n) {
-    return switch (productId) {
+    return switch (normalizeProductId(productId)) {
       plusMonthly1 => l10n.planPlusMonthly,
       plusMonthly6 => l10n.planPlusSixMonths,
       plusYearly1 => l10n.planPlusYearly,
@@ -77,7 +88,7 @@ class SubscriptionProducts {
     String productId,
     AppLocalizations l10n,
   ) {
-    return switch (productId) {
+    return switch (normalizeProductId(productId)) {
       plusMonthly1 => l10n.perMonth,
       plusMonthly6 => l10n.perSixMonths,
       plusYearly1 => l10n.perYear,
@@ -86,12 +97,12 @@ class SubscriptionProducts {
   }
 
   static int sortIndex(String productId) {
-    final index = displayOrder.indexOf(productId);
+    final index = displayOrder.indexOf(normalizeProductId(productId));
     return index == -1 ? displayOrder.length : index;
   }
 
   static List<String> entitlementsForProducts(Iterable<String> productIds) {
-    final ids = productIds.toSet();
+    final ids = productIds.map(normalizeProductId).toSet();
     return ids.any(plusProductIds.contains) ? const ['plus'] : const [];
   }
 }

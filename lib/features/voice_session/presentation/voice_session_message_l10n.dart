@@ -14,6 +14,7 @@ extension VoiceSessionMessageL10n on VoiceSessionState {
     VoiceSessionErrorKind.inviteAcceptFailed => l10n.inviteAcceptError(
       message ?? '',
     ),
+    VoiceSessionErrorKind.voiceConnectionLost => l10n.voiceConnectionLost,
     null => message,
   };
 }

@@ -39,7 +39,7 @@ class NotificationService {
   final CallKitIncomingService _callKitIncomingService;
   final SosAlertListenerService _sosAlertListenerService;
   final Dio _dio;
-  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  FirebaseMessaging get _fcm => FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
 
   bool _isInitialized = false;
@@ -52,6 +52,7 @@ class NotificationService {
   );
 
   Future<void> ensureInitialized() async {
+    if (kIsWeb || Firebase.apps.isEmpty) return;
     if (_isInitialized) return;
     if (_initializeFuture != null) return _initializeFuture!;
 
@@ -186,6 +187,7 @@ class NotificationService {
   }
 
   Future<void> login(String userId) async {
+    if (kIsWeb || Firebase.apps.isEmpty) return;
     try {
       final token = await _safeGetFcmToken();
       if (token != null) {
@@ -240,6 +242,7 @@ class NotificationService {
   }
 
   Future<void> logout() async {
+    if (kIsWeb || Firebase.apps.isEmpty) return;
     try {
       AppLogger.info('NotificationService: logout - should unregister FCM token on backend');
     } catch (e, st) {

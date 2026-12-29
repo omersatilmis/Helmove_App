@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 
 /// Diğer sürücüler için harita marker bitmap'leri üretir:
 /// - dairesel profil fotoğrafı (foto yoksa baş harf) + renkli çerçeve
@@ -30,7 +31,7 @@ class RiderMarkerFactory {
     required String displayName,
     required Color ringColor,
   }) async {
-    final key = '$userId|${photoUrl ?? ''}|${ringColor.value}';
+    final key = '$userId|${photoUrl ?? ''}|${ringColor.toARGB32()}';
     final cached = _avatarCache[key];
     if (cached != null) return cached;
 
@@ -115,7 +116,7 @@ class RiderMarkerFactory {
 
   /// Yön oku bitmap'i (yukarı bakar; iconRotate ile döndürülür).
   static Future<Uint8List> buildArrow({required Color color}) async {
-    final key = '${color.value}';
+    final key = '${color.toARGB32()}';
     final cached = _arrowCache[key];
     if (cached != null) return cached;
 
@@ -154,24 +155,25 @@ class RiderMarkerFactory {
   static Future<Uint8List?> _loadImageBytes(String url) async {
     final cached = _imageCache[url];
     if (cached != null) return cached;
+    final client = HttpClient();
     try {
-      final client = HttpClient();
       final request = await client.getUrl(Uri.parse(url));
       final response = await request.close();
       if (response.statusCode != 200) {
-        client.close();
         return null;
       }
       final builder = BytesBuilder(copy: false);
       await for (final chunk in response) {
         builder.add(chunk);
       }
-      client.close();
       final bytes = builder.toBytes();
       _imageCache[url] = bytes;
       return bytes;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('RiderMarkerFactory avatar download failed: $e');
       return null;
+    } finally {
+      client.close();
     }
   }
 

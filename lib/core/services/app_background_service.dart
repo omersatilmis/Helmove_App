@@ -18,10 +18,13 @@ class AppBackgroundService {
       'Keeps voice communication active in background.';
   static const int _notificationId = 888;
   static bool _isConfigured = false;
+  static bool _batteryOptPrompted = false;
+  static final Set<String> _activeHolders = <String>{};
   static Completer<void>? _initializeCompleter;
   static Completer<void>? _startCompleter;
 
   static bool get _isMainIsolate => RootIsolateToken.instance != null;
+  static bool get hasActiveHolders => _activeHolders.isNotEmpty;
 
   /// Configure background service. Must run on UI isolate.
   static Future<void> initialize() async {
@@ -87,8 +90,9 @@ class AppBackgroundService {
     }
   }
 
-  /// Start foreground service and request battery optimization ignore. Must run on UI isolate.
-  static Future<void> start() async {
+  /// Start foreground service for [holder] and request battery optimization
+  /// ignore once per app launch. Must run on UI isolate.
+  static Future<void> start({String holder = 'intercom'}) async {
     if (!Platform.isAndroid) return;
     if (!_isMainIsolate) {
       AppLogger.warning(
@@ -96,6 +100,7 @@ class AppBackgroundService {
       );
       return;
     }
+    _activeHolders.add(holder);
     if (_startCompleter != null) {
       return _startCompleter!.future;
     }
@@ -105,15 +110,23 @@ class AppBackgroundService {
     try {
       // ── Pil Optimizasyonu Muafiyeti (Doze Mode Koruması) ──
       // Arka planda ağ erişiminin (SignalR/WebRTC) kopmasını engellemek için
-      // pil tasarrufu listesinden çıkarılma (Ignore Battery Optimizations) talep edilir.
-      try {
-        final status = await Permission.ignoreBatteryOptimizations.status;
-        if (!status.isGranted) {
-          AppLogger.info('BackgroundService: Requesting ignoreBatteryOptimizations.');
-          await Permission.ignoreBatteryOptimizations.request();
+      // pil tasarrufu listesinden çıkarılma (Ignore Battery Optimizations)
+      // oturum başına bir kez talep edilir.
+      if (!_batteryOptPrompted) {
+        _batteryOptPrompted = true;
+        try {
+          final status = await Permission.ignoreBatteryOptimizations.status;
+          if (!status.isGranted) {
+            AppLogger.info(
+              'BackgroundService: Requesting ignoreBatteryOptimizations.',
+            );
+            await Permission.ignoreBatteryOptimizations.request();
+          }
+        } catch (e) {
+          AppLogger.warning(
+            'BackgroundService: battery optimization request failed: $e',
+          );
         }
-      } catch (e) {
-        AppLogger.warning('BackgroundService: battery optimization request failed: $e');
       }
 
       if (!_isConfigured) {
@@ -122,7 +135,9 @@ class AppBackgroundService {
 
       final service = FlutterBackgroundService();
       if (!await service.isRunning()) {
-        AppLogger.info('BackgroundService: starting foreground service.');
+        AppLogger.info(
+          'BackgroundService: starting foreground service (holder=$holder).',
+        );
         await service.startService();
       }
 
@@ -135,12 +150,22 @@ class AppBackgroundService {
     }
   }
 
-  /// Stop foreground service. Must run on UI isolate.
-  static Future<void> stop() async {
+  /// Release [holder]. Stops foreground service only when no active holder
+  /// remains (so ending a 1:1 call never kills an active group intercom).
+  static Future<void> stop({String holder = 'intercom'}) async {
     if (!Platform.isAndroid) return;
     if (!_isMainIsolate) {
       AppLogger.warning(
         'AppBackgroundService.stop ignored: not on main isolate.',
+      );
+      return;
+    }
+
+    _activeHolders.remove(holder);
+    if (_activeHolders.isNotEmpty) {
+      AppLogger.info(
+        'BackgroundService: kept alive after removing $holder '
+        '(remaining=$_activeHolders).',
       );
       return;
     }
@@ -151,9 +176,6 @@ class AppBackgroundService {
       service.invoke('stopService');
     }
   }
-
-  /// Background isolate entrypoint. Use only ServiceInstance here.
-  @pragma('vm:entry-point')
 
   /// Uygulama adı — marka, çevrilmez.
   static const String _appName = 'Moto Comm';
@@ -187,6 +209,8 @@ class AppBackgroundService {
     return AppLocalizations.delegate.load(locale);
   }
 
+  /// Background isolate entrypoint. Use only ServiceInstance here.
+  @pragma('vm:entry-point')
   static void _onStart(ServiceInstance service) async {
     // [CLEANUP] Arka plan isolate'inde herhangi bir iş mantığı veya API isteği
     // çalışmadığı için gereksiz bellek tüketimini önlemek adına DI kaydı kaldırıldı.

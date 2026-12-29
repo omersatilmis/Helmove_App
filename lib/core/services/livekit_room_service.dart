@@ -58,15 +58,15 @@ class LiveKitRoomService {
     // Room oluştur
     _room = Room(
       roomOptions: RoomOptions(
+        adaptiveStream: true,
+        dynacast: true,
         // Sadece ses — video yok
         defaultAudioPublishOptions: AudioPublishOptions(
           encoding: AudioEncoding(
             maxBitrate: maxBitrate ?? 24000,
           ),
-          dtx: false,
-        ),
-        defaultVideoPublishOptions: VideoPublishOptions(
-          videoEncoding: VideoEncoding(maxBitrate: 0, maxFramerate: 0),
+          dtx: true,
+          red: true,
         ),
         // Audio işleme
         defaultAudioCaptureOptions: AudioCaptureOptions(
@@ -80,17 +80,9 @@ class LiveKitRoomService {
     // Room event listener
     _room!.addListener(_onRoomEvent);
 
-    // Sunucuya bağlan
+    // Sunucuya bağlan (mikrofon audio session oturduktan sonra açılır)
     try {
-      await _room!.connect(
-        url,
-        token,
-        fastConnectOptions: FastConnectOptions(
-          microphone: const TrackOption(enabled: true),
-          camera: const TrackOption(enabled: false),
-          screen: const TrackOption(enabled: false),
-        ),
-      );
+      await _room!.connect(url, token);
 
       _localParticipant = _room!.localParticipant;
 
@@ -162,31 +154,6 @@ class LiveKitRoomService {
         autoGainControl: noiseSuppression,
       ),
     );
-  }
-
-  /// Adaptif bitrate controller tarafından çağrılır.
-  /// Aktif oturumda ses track'inin bitrate'ini dinamik olarak günceller.
-  /// [bps] — hedef bitrate (örn: 16000, 32000).
-  Future<void> updateBitrate(int bps) async {
-    if (_localParticipant == null || _room == null) return;
-
-    try {
-      // Mevcut audio track'in publish options'ını güncelle
-      for (final pub in _localParticipant!.audioTrackPublications) {
-        final track = pub.track;
-        if (track != null) {
-          await _localParticipant!.publishAudioTrack(
-            track,
-            publishOptions: AudioPublishOptions(
-              encoding: AudioEncoding(maxBitrate: bps),
-              dtx: false,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      // Intentionally ignored.
-    }
   }
 
   /// Mikrofon şu an açık mı?

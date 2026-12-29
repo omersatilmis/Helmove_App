@@ -26,17 +26,15 @@ class AppAvatar extends StatelessWidget {
       return _buildCurrentUserAvatar(context);
     }
 
-    // Check if this avatar happens to be the current user
     final authProvider = context.read<AuthProvider>();
     if (userId != null && userId == authProvider.currentUser?.id) {
       return _buildCurrentUserAvatar(context);
     }
 
-    return _buildAvatar(overrideImageUrl);
+    return _buildAvatar(context, overrideImageUrl);
   }
 
   Widget _buildCurrentUserAvatar(BuildContext context) {
-    // Listen to ProfileProvider to get the absolute latest profile picture immediately when it changes
     final profileProvider = context.watch<ProfileProvider>();
     final authProvider = context.watch<AuthProvider>();
 
@@ -44,24 +42,42 @@ class AppAvatar extends StatelessWidget {
         profileProvider.profileImageUrl ??
         authProvider.currentUser?.profileImageUrl;
 
-    return _buildAvatar(profileImageUrl);
+    return _buildAvatar(context, profileImageUrl);
   }
 
-  Widget _buildAvatar(String? imageUrl) {
-    ImageProvider imageProvider;
+  Widget _buildAvatar(BuildContext context, String? imageUrl) {
+    final cs = Theme.of(context).colorScheme;
+    final diameter = radius * 2;
+    final cacheSize = (diameter * 3).round().clamp(48, 360);
     final absoluteUrl = imageUrl?.toAbsoluteImageUrl();
-    if (absoluteUrl != null && absoluteUrl.isNotEmpty) {
-      imageProvider = CachedNetworkImageProvider(
-        absoluteUrl.toAvatarThumbnail(),
-      );
-    } else {
-      imageProvider = const AssetImage('assets/icons/ic_profile.png');
-    }
+    final hasImage = absoluteUrl != null && absoluteUrl.isNotEmpty;
 
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: Colors.grey.shade300,
-      backgroundImage: imageProvider,
+    final fallback = ColoredBox(
+      color: cs.surfaceContainerHighest,
+      child: Center(
+        child: Icon(
+          Icons.person_rounded,
+          size: radius * 1.1,
+          color: cs.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    return ClipOval(
+      child: SizedBox(
+        width: diameter,
+        height: diameter,
+        child: hasImage
+            ? CachedNetworkImage(
+                imageUrl: absoluteUrl.toAvatarThumbnail(),
+                fit: BoxFit.cover,
+                memCacheWidth: cacheSize,
+                memCacheHeight: cacheSize,
+                placeholder: (_, _) => fallback,
+                errorWidget: (_, _, _) => fallback,
+              )
+            : fallback,
+      ),
     );
   }
 }

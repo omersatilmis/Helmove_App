@@ -95,7 +95,11 @@ class AuthProvider extends ChangeNotifier {
           AppLogger.error("Post-login subscription sync failed: $e");
           try {
             await subscriptionService.getBackendStatus();
-          } catch (_) {}
+          } catch (statusError) {
+            AppLogger.warning(
+              'Post-login subscription status fallback failed: $statusError',
+            );
+          }
         }
         try {
           await _notificationService.ensureInitialized();
@@ -155,7 +159,11 @@ class AuthProvider extends ChangeNotifier {
           AppLogger.error("Post-social-login subscription sync failed: $e");
           try {
             await subscriptionService.getBackendStatus();
-          } catch (_) {}
+          } catch (statusError) {
+            AppLogger.warning(
+              'Post-social-login subscription status fallback failed: $statusError',
+            );
+          }
         }
         try {
           await _notificationService.ensureInitialized();
@@ -497,7 +505,11 @@ class AuthProvider extends ChangeNotifier {
         AppLogger.error("Subscription identity sync failed: $e");
         try {
           await subscriptionService.getBackendStatus();
-        } catch (_) {}
+        } catch (statusError) {
+          AppLogger.warning(
+            'Subscription identity status fallback failed: $statusError',
+          );
+        }
       }
     }());
   }

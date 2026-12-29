@@ -68,9 +68,10 @@ class _PlanViewState extends State<_PlanView> {
       ...offerings.all.values,
     ]) {
       for (final package in offering.availablePackages) {
-        final productId = package.storeProduct.identifier;
-        if (SubscriptionProducts.isKnownProductId(productId)) {
-          byId.putIfAbsent(productId, () => package);
+        final rawId = package.storeProduct.identifier;
+        final normalizedId = SubscriptionProducts.normalizeProductId(rawId);
+        if (SubscriptionProducts.isKnownProductId(normalizedId)) {
+          byId.putIfAbsent(normalizedId, () => package);
         }
       }
     }

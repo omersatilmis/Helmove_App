@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:helmove/core/widgets/app_input_field.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:helmove/core/di/injection_container.dart';
 import 'package:helmove/core/error/app_error_code.dart';
@@ -345,28 +347,16 @@ class _Composer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: TextField(
+            child: AppInputField(
               controller: controller,
+              size: AppInputSize.small,
+              hint: hint,
               minLines: 1,
               maxLines: 4,
-              maxLength: 2000,
-              textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
-              decoration: InputDecoration(
-                hintText: hint,
-                counterText: '',
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              onFieldSubmitted: (_) => onSend(),
+              inputFormatters: [LengthLimitingTextInputFormatter(2000)],
+              verticalPadding: 11,
             ),
           ),
           const SizedBox(width: 8),

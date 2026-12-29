@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import '../../../../core/services/subscription_service.dart';
 import '../../../../core/usecases/usecase.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../domain/usecases/get_plans_usecase.dart';
 import '../../domain/usecases/subscribe_usecase.dart';
 import 'subscription_event.dart';
@@ -77,7 +78,8 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
           isPremium: snapshot.isPremium,
         ),
       );
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warning('SubscriptionBloc: syncWithBackend failed, falling back to backend status: $e');
       try {
         final snapshot = await subscriptionService.getBackendStatus();
         emit(
@@ -86,7 +88,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
             isPremium: snapshot.isPremium,
           ),
         );
-      } catch (_) {}
+      } catch (fallbackError) {
+        AppLogger.error('SubscriptionBloc: getBackendStatus fallback failed', fallbackError);
+      }
     }
   }
 
@@ -104,9 +108,10 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
           isPremium: snapshot.isPremium,
         ),
       );
-    } catch (_) {
+    } catch (e) {
       // CustomerInfo listener is best-effort; explicit purchase/restore flows
       // surface sync errors to the UI.
+      AppLogger.warning('SubscriptionBloc: customerInfo sync failed: $e');
     }
   }
 

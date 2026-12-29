@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import '../../../../core/services/app_background_service.dart';
 import '../../../../core/services/callkit_incoming_service.dart'; // Added
 import '../../../../core/services/signalr_service.dart';
 import '../../../../core/services/webrtc_service.dart';
@@ -340,6 +341,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
         );
       }
 
+      unawaited(AppBackgroundService.start(holder: 'call'));
       emit(
         CallOutgoing(
           targetUserId: event.targetUserId,
@@ -425,18 +427,18 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     if (resolvedDisplayName == null || event.callId == null) {
       try {
         final pendingCalls = await getPendingCallsUseCase.execute();
-        final match = pendingCalls.firstWhere(
-          (c) =>
-              (event.callId != null && c.callId == event.callId) ||
-              c.callerId == event.callerId,
-          orElse: () => throw Exception('Pending call not found for caller'),
-        );
-
-        _currentCallId ??= match.callId;
-        resolvedDisplayName ??= match.callerDisplayName?.trim();
-        resolvedProfileImageUrl ??= match.callerProfileImageUrl?.trim();
-      } catch (_) {
-        // Fallback silently
+        for (final match in pendingCalls) {
+          final matchesCall =
+              (event.callId != null && match.callId == event.callId) ||
+              match.callerId == event.callerId;
+          if (!matchesCall) continue;
+          _currentCallId ??= match.callId;
+          resolvedDisplayName ??= match.callerDisplayName?.trim();
+          resolvedProfileImageUrl ??= match.callerProfileImageUrl?.trim();
+          break;
+        }
+      } catch (e) {
+        AppLogger.warning('CallBloc: Pending call lookup failed: $e');
       }
     }
 
@@ -500,6 +502,14 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     return s is CallIncoming || s is CallConnecting || s is CallActive;
   }
 
+  bool get hasActiveCall {
+    final s = state;
+    return s is CallOutgoing ||
+        s is CallIncoming ||
+        s is CallConnecting ||
+        s is CallActive;
+  }
+
   Future<void> _onCallAccepted(
     CallAccepted event,
     Emitter<CallState> emit,
@@ -550,6 +560,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
           nameCaller: _callKitLabel,
         );
 
+        unawaited(AppBackgroundService.start(holder: 'call'));
         emit(CallConnecting(remoteUserId: remoteUserId));
         _cancelOutgoingTimeout();
         _startConnectingTimeout();
@@ -653,6 +664,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
           'CallBloc: CallAcceptedByRemote signal=${event.targetUserId}, resolvedRemote=$remoteUserId',
         );
 
+        unawaited(AppBackgroundService.start(holder: 'call'));
         emit(CallConnecting(remoteUserId: remoteUserId));
         _cancelOutgoingTimeout();
         _startConnectingTimeout();
@@ -694,10 +706,25 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     emit(CallEnded(reason: event.reason ?? 'Arama reddedildi'));
   }
 
+  bool get _hasActiveCallContext =>
+      state is CallOutgoing ||
+      state is CallIncoming ||
+      state is CallConnecting ||
+      state is CallActive ||
+      (_remoteUserId != null && _remoteUserId! > 0) ||
+      (_currentCallId != null && _currentCallId! > 0);
+
   Future<void> _onOfferReceived(
     OfferReceived event,
     Emitter<CallState> emit,
   ) async {
+    if (!_hasActiveCallContext) {
+      AppLogger.debug(
+        'CallBloc: Offer ignored (no active DM call context; likely group intercom). callerId=${event.callerId}',
+      );
+      return;
+    }
+
     try {
       await _enqueueSignaling('OfferReceived', () async {
         if (_lastRemoteOfferSdp == event.sdp) {
@@ -752,6 +779,13 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     AnswerReceived event,
     Emitter<CallState> emit,
   ) async {
+    if (!_hasActiveCallContext) {
+      AppLogger.debug(
+        'CallBloc: Answer ignored (no active DM call context; likely group intercom). targetUserId=${event.targetUserId}',
+      );
+      return;
+    }
+
     try {
       await _enqueueSignaling('AnswerReceived', () async {
         if (_lastRemoteAnswerSdp == event.sdp) {
@@ -780,6 +814,10 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     IceCandidateReceived event,
     Emitter<CallState> emit,
   ) async {
+    if (!_hasActiveCallContext) {
+      return;
+    }
+
     try {
       await _enqueueSignaling('IceCandidateReceived', () async {
         await webRTCService.addIceCandidate(
@@ -794,18 +832,9 @@ class CallBloc extends Bloc<CallEvent, CallState> {
   }
 
   Future<void> _onCallHangUp(CallHangUp event, Emitter<CallState> emit) async {
-    final hasActiveCallState =
-        state is CallOutgoing ||
-        state is CallIncoming ||
-        state is CallConnecting ||
-        state is CallActive;
-    final hasCallContext =
-        (_remoteUserId != null && _remoteUserId! > 0) ||
-        (_currentCallId != null && _currentCallId! > 0);
-
     // CallKit timeout/ended gibi sinyaller arka arkaya gelebiliyor.
     // Aktif çağrı bağlamı yoksa bu HangUp'u yok sayarak duplicate terminal state'i engelle.
-    if (!hasActiveCallState && !hasCallContext) {
+    if (!_hasActiveCallContext) {
       AppLogger.info('CallBloc: HangUp ignored (no active call context)');
       return;
     }
@@ -1303,10 +1332,13 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     if (_activeCallKitId != null) {
       try {
         await callKitIncomingService.endCall(_activeCallKitId!);
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning('CallBloc: CallKit end warning: $e');
+      }
       _activeCallKitId = null;
     }
 
+    unawaited(AppBackgroundService.stop(holder: 'call'));
     await webRTCService.dispose();
   }
 

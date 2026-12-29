@@ -13,6 +13,11 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: 'Urbanist',
+      // Material 3'ün beyaz noktalı InkSparkle shader parıltısını kapat —
+      // Apple / Swiss minimal basılma efekti.
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: const Color(0x0A000000),
 
       // Renk Şeması
       colorScheme: const ColorScheme.light(
@@ -47,64 +52,120 @@ class AppTheme {
         systemOverlayStyle: SystemUiOverlayStyle.dark, // Saat/Pil siyah olsun
       ),
 
-      // Buton Teması (Dolu)
+      // Buton Teması (Dolu — Soft Tinted Full Rounded)
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.lightPrimarySoftFill,
+          foregroundColor: AppColors.lightPrimarySoftText,
+          disabledBackgroundColor: AppColors.lightNeutralSoftFill,
+          disabledForegroundColor:
+              AppColors.lightTextSecondary.withValues(alpha: 0.55),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shadowColor: Colors.transparent,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.lightPrimarySoftBorder, width: 1),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Urbanist',
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 15,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
         ),
       ),
 
-      // Outlined Button Teması (Kenarlıklı - Message butonu vb.)
+      // FilledButton Teması (Soft Tinted Full Rounded — sert #FF6F00 yerine)
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.lightPrimarySoftFill,
+          foregroundColor: AppColors.lightPrimarySoftText,
+          disabledBackgroundColor: AppColors.lightNeutralSoftFill,
+          disabledForegroundColor:
+              AppColors.lightTextSecondary.withValues(alpha: 0.55),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.lightPrimarySoftBorder, width: 1),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
+        ),
+      ),
+
+      // Outlined Button Teması (Kenarlıklı Pill)
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary, // Yazı ve İkon Rengi
-          side: const BorderSide(color: AppColors.primary), // Kenarlık Rengi
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          foregroundColor: AppColors.lightPrimarySoftText,
+          side: const BorderSide(
+            color: AppColors.lightPrimarySoftBorder,
+            width: 1,
           ),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(
             fontFamily: 'Urbanist',
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 15,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
         ),
       ),
 
-      // Input (TextField) Teması - Global Ayar
+      // TextButton Teması (Pill)
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.lightPrimarySoftText,
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+        ),
+      ),
+
+      // Input (TextField) Teması - Full Rounded Pill
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightSurfaceContainer,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 20,
-          vertical: 16,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.lightNeutralSoftBorder,
+            width: 1,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.lightNeutralSoftBorder,
+            width: 1,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.lightPrimarySoftBorder,
+            width: 1.4,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(999),
           borderSide: const BorderSide(color: AppColors.error, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.4),
         ),
         labelStyle: const TextStyle(color: AppColors.lightTextSecondary),
         hintStyle: TextStyle(
@@ -121,7 +182,7 @@ class AppTheme {
           return Colors.transparent;
         }),
         side: const BorderSide(color: AppColors.lightTextSecondary, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
     );
   }
@@ -134,6 +195,11 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: 'Urbanist',
+      // Material 3'ün beyaz noktalı InkSparkle shader parıltısını kapat —
+      // Apple / Swiss minimal basılma efekti.
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: const Color(0x0DFFFFFF),
 
       // Renk Şeması
       colorScheme: const ColorScheme.dark(
@@ -168,64 +234,120 @@ class AppTheme {
         systemOverlayStyle: SystemUiOverlayStyle.light, // Saat/Pil beyaz olsun
       ),
 
-      // Buton Teması (Dolu)
+      // Buton Teması (Dolu — Soft Tinted Full Rounded)
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.darkPrimarySoftFill,
+          foregroundColor: AppColors.darkPrimarySoftText,
+          disabledBackgroundColor: AppColors.darkNeutralSoftFill,
+          disabledForegroundColor:
+              AppColors.darkTextSecondary.withValues(alpha: 0.5),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shadowColor: Colors.transparent,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.darkPrimarySoftBorder, width: 1),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Urbanist',
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 15,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
         ),
       ),
 
-      // Outlined Button Teması (Kenarlıklı - Message butonu vb.)
+      // FilledButton Teması (Soft Tinted Full Rounded — sert #FF6F00 yerine)
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.darkPrimarySoftFill,
+          foregroundColor: AppColors.darkPrimarySoftText,
+          disabledBackgroundColor: AppColors.darkNeutralSoftFill,
+          disabledForegroundColor:
+              AppColors.darkTextSecondary.withValues(alpha: 0.5),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.darkPrimarySoftBorder, width: 1),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
+        ),
+      ),
+
+      // Outlined Button Teması (Kenarlıklı Pill)
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary, // Yazı ve İkon Rengi
-          side: const BorderSide(color: AppColors.primary), // Kenarlık Rengi
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          foregroundColor: AppColors.darkPrimarySoftText,
+          side: const BorderSide(
+            color: AppColors.darkPrimarySoftBorder,
+            width: 1,
           ),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(
             fontFamily: 'Urbanist',
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 15,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 22),
         ),
       ),
 
-      // Input (TextField) Teması - Dark Mode Uyumu
+      // TextButton Teması (Pill)
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.darkPrimarySoftText,
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+        ),
+      ),
+
+      // Input (TextField) Teması - Dark Mode Full Rounded Pill
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.darkSurfaceContainer, // Koyu zeminli input
+        fillColor: AppColors.darkSurface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 20,
-          vertical: 16,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.darkNeutralSoftBorder,
+            width: 1,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.darkNeutralSoftBorder,
+            width: 1,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppColors.darkPrimarySoftBorder,
+            width: 1.4,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(999),
           borderSide: const BorderSide(color: AppColors.error, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.4),
         ),
         labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
         hintStyle: TextStyle(color: AppColors.darkTextSecondary.withAlpha(150)),
@@ -240,7 +362,7 @@ class AppTheme {
           return Colors.transparent;
         }),
         side: const BorderSide(color: AppColors.darkTextSecondary, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
     );
   }

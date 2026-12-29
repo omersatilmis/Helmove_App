@@ -14,15 +14,6 @@ class AuthEndpoints {
   static const String refreshCurrentUser = 'api/auth/refresh-current-user';
   static const String googleLogin = 'api/auth/google';
   static const String appleLogin = 'api/auth/apple';
-  static const String socialLogin = 'api/auth/social-login';
   static const String sendRegisterOtp = 'api/auth/send-register-otp';
   static const String confirmRegister = 'api/auth/confirm-register';
-
-  // Some backend branches use alternative naming for social auth.
-  // We try these as fallback when the primary path returns 404.
-  static const List<String> socialLoginFallbacks = [
-    'api/auth/social-signin',
-    'api/auth/social-sign-in',
-    'api/auth/external-login',
-  ];
 }

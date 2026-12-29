@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -54,7 +55,9 @@ class LiveRideController extends ChangeNotifier {
 
   /// İki konum yayını arası minimum süre (server-side throttle ile uyumlu).
   static const Duration _minSendInterval = Duration(seconds: 3);
-  static const int _gpsDistanceFilterMeters = 12;
+
+  /// Motosiklet sürüş hızında gereksiz GPS/pil tüketimini azaltmak için 25 m.
+  static const int _gpsDistanceFilterMeters = 25;
 
   // ── Public getters ───────────────────────────────────────────────────────────
   bool get isActive => _activeRideId != null;
@@ -342,13 +345,40 @@ class LiveRideController extends ChangeNotifier {
     if (!_isSharingLocation) return;
     await _gpsSub?.cancel();
     try {
-      const settings = LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: _gpsDistanceFilterMeters,
-      );
+      final LocationSettings settings;
+      if (Platform.isAndroid) {
+        // Android: ekran kapanınca / başka uygulamaya geçilince grup sürüşü
+        // konum akışı ve CPU uyumasın diye Foreground Service + WakeLock.
+        settings = AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: _gpsDistanceFilterMeters,
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'Helmove Grup Sürüşü',
+            notificationText: 'Canlı sürüş konumu paylaşılıyor...',
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        );
+      } else if (Platform.isIOS) {
+        settings = AppleSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: _gpsDistanceFilterMeters,
+          activityType: ActivityType.automotiveNavigation,
+          pauseLocationUpdatesAutomatically: false,
+          allowBackgroundLocationUpdates: true,
+          showBackgroundLocationIndicator: true,
+        );
+      } else {
+        settings = const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: _gpsDistanceFilterMeters,
+        );
+      }
       _gpsSub = Geolocator.getPositionStream(locationSettings: settings).listen(
         _onGpsPosition,
-        onError: (_) {},
+        onError: (Object e) {
+          AppLogger.warning("LiveRide: GPS stream error: $e");
+        },
       );
     } catch (e) {
       AppLogger.warning("LiveRide: GPS stream başlatılamadı: $e");

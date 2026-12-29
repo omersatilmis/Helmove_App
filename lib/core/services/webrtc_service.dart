@@ -2,34 +2,6 @@ import 'dart:async';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../utils/app_logger.dart';
 
-class WebRtcNetworkMetrics {
-  final double packetLossPercent;
-  final double jitterMs;
-  final double rttMs;
-
-  const WebRtcNetworkMetrics({
-    required this.packetLossPercent,
-    required this.jitterMs,
-    required this.rttMs,
-  });
-}
-
-class WebRtcUplinkStats {
-  final int bytesDelta;
-  final int packetsDelta;
-  final double bitrateKbps;
-  final bool silenceLikely;
-  final bool dtxEnabled;
-
-  const WebRtcUplinkStats({
-    required this.bytesDelta,
-    required this.packetsDelta,
-    required this.bitrateKbps,
-    required this.silenceLikely,
-    required this.dtxEnabled,
-  });
-}
-
 /// P2P (Mode A) 1v1 arama iÃ§in WebRTC motoru.
 ///
 /// Bu servis UI'dan tamamen baÄŸÄ±msÄ±zdÄ±r. Sadece ÅŸunlarÄ± yapar:
@@ -54,7 +26,7 @@ class WebRTCService {
   final List<RTCIceCandidate> _pendingCandidates = [];
   // Sabit ses bitrate'i (24 kbps). Adaptif sistem kapatıldığı için
   // bitrate hiçbir zaman değiştirilmez; SDP munging bu değeri kullanır.
-  int _currentBitrate = 24000;
+  static const int _currentBitrate = 24000;
   bool _isInitializing = false;
 
   // ============================================================
@@ -84,39 +56,6 @@ class WebRTCService {
       StreamController<RTCIceGatheringState>.broadcast();
   Stream<RTCIceGatheringState> get iceGatheringState$ =>
       _iceGatheringStateController.stream;
-
-  // [NEW] Connection Quality Stream
-  final _connectionQualityController = StreamController<String>.broadcast();
-  Stream<String> get connectionQualityStream =>
-      _connectionQualityController.stream;
-  final _networkMetricsController =
-      StreamController<WebRtcNetworkMetrics>.broadcast();
-  Stream<WebRtcNetworkMetrics> get networkMetricsStream =>
-      _networkMetricsController.stream;
-  final _uplinkStatsController =
-      StreamController<WebRtcUplinkStats>.broadcast();
-  Stream<WebRtcUplinkStats> get uplinkStatsStream =>
-      _uplinkStatsController.stream;
-  Timer? _statsTimer;
-  int _lowQualityCount = 0;
-
-  // [STABILIZE] Anlık metrik dalgalanmaları quality flapping'e yol açıyordu
-  // (ultra↔high↔balanced). Metrikler EMA ile yumuşatılır; quality yükselişi
-  // ancak ardışık kararlı ölçümlerden sonra yayınlanır (düşüş hemen).
-  double? _emaLossPercent;
-  double? _emaJitterMs;
-  double? _emaRttMs;
-  String _lastEmittedQuality = 'BALANCED';
-  String? _pendingUpgradeQuality;
-  int _pendingUpgradeCount = 0;
-  static const double _metricsEmaAlpha = 0.35;
-  static const int _upgradeStabilityTicks = 4; // 4 x 2sn = 8sn kararlılık
-  static const Map<String, int> _qualityRank = {
-    'LOW': 0,
-    'BALANCED': 1,
-    'HIGH': 2,
-    'ULTRA': 3,
-  };
 
   // ============================================================
   // GETTERS
@@ -267,9 +206,6 @@ class WebRTCService {
   void _registerPeerConnectionCallbacks() {
     final pc = _peerConnection;
     if (pc == null) return;
-
-    // Start Stats Polling
-    _startStatsTimer();
 
     // ICE Candidate Ã¼retildiÄŸinde â†’ SignalR ile karÅŸÄ± tarafa gÃ¶nderilecek
     pc.onIceCandidate = (RTCIceCandidate candidate) {
@@ -483,44 +419,6 @@ class WebRTCService {
       );
     } catch (e) {
       AppLogger.error('WebRTC: Ses ayarları güncellenirken hata oluştu', e);
-    }
-  }
-
-  // ──────────────────────────────────────────────────────────────────
-  // KALDIRILDI: setAudioQuality(CallAudioQuality) ve CallAudioQuality enum
-  // Bitrate yönetimi artık tek noktadan: AdaptiveBitrateController
-  // üzerinden yapılıyor. Tavan (ceiling) değişiklikleri:
-  //   Settings → IntercomEngine.onAudioSettingsChanged()
-  //     → AdaptiveBitrateController.updateCeilingFromKey()
-  //       → bitrate$ → WebRTCService.setBitrate() / LiveKit.updateBitrate()
-  // ──────────────────────────────────────────────────────────────────
-
-  /// Adaptif bitrate controller tarafından çağrılır.
-  /// Mevcut bağlantıda bitrate'i değiştirmek için SDP renegotiation yapar.
-  /// [bps] — hedef bitrate (örn: 16000, 32000, 48000).
-  Future<void> setBitrate(int bps) async {
-    _currentBitrate = bps;
-    AppLogger.info('WebRTC: Adaptive bitrate -> $bps bps');
-
-    // Aktif bağlantı varsa SDP renegotiation yap
-    final pc = _peerConnection;
-    if (pc == null) return;
-
-    try {
-      // Sender üzerinden maxBitrate ayarla (SDP renegotiation yerine daha hafif)
-      final senders = await pc.getSenders();
-      for (final sender in senders) {
-        if (sender.track?.kind == 'audio') {
-          final params = sender.parameters;
-          if (params.encodings != null && params.encodings!.isNotEmpty) {
-            params.encodings![0].maxBitrate = bps;
-            await sender.setParameters(params);
-            AppLogger.info('WebRTC: Sender bitrate updated -> $bps bps');
-          }
-        }
-      }
-    } catch (e) {
-      AppLogger.error('WebRTC: setBitrate failed', e);
     }
   }
 
@@ -828,8 +726,6 @@ class WebRTCService {
   /// TÃ¼m kaynaklarÄ± serbest bÄ±rakÄ±r. Arama bittiÄŸinde Ã§aÄŸrÄ±lmalÄ±.
   Future<void> dispose() async {
     AppLogger.info('WebRTC: Kaynaklar temizleniyor...');
-    _statsTimer?.cancel();
-    _statsTimer = null;
 
     // Yerel stream'i kapat
     if (_localStream != null) {
@@ -869,9 +765,6 @@ class WebRTCService {
     _iceCandidateController.close();
     _connectionStateController.close();
     _iceGatheringStateController.close();
-    _connectionQualityController.close();
-    _networkMetricsController.close();
-    _uplinkStatsController.close();
 
     AppLogger.info('WebRTC: Service destroy edildi.');
   }
@@ -945,206 +838,5 @@ class WebRTCService {
 
     // fmtp satırı varsa değiştir
     return sdp.replaceAll(fmtpRegex, newParams);
-  }
-
-  // [NEW] Stats Tracking for Seamless Fallback
-  // Delta hesaplama için önceki kümülatif değerler
-  int _prevPacketsLost = 0;
-  int _prevPacketsReceived = 0;
-  int _prevBytesSent = 0;
-  int _prevPacketsSent = 0;
-  bool _hasOutboundBaseline = false;
-
-  void _startStatsTimer() {
-    _prevPacketsLost = 0;
-    _prevPacketsReceived = 0;
-    _prevBytesSent = 0;
-    _prevPacketsSent = 0;
-    _hasOutboundBaseline = false;
-    _emaLossPercent = null;
-    _emaJitterMs = null;
-    _emaRttMs = null;
-    _lastEmittedQuality = 'BALANCED';
-    _pendingUpgradeQuality = null;
-    _pendingUpgradeCount = 0;
-    _statsTimer?.cancel();
-    _statsTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
-      final pc = _peerConnection;
-      if (pc == null ||
-          pc.connectionState !=
-              RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-        return;
-      }
-
-      try {
-        final stats = await pc.getStats();
-
-        double? packetLossPercent;
-        double? jitterMs;
-        double? rttMs;
-        int outboundBytesSent = 0;
-        int outboundPacketsSent = 0;
-
-        for (final stat in stats) {
-          if (stat.type == 'inbound-rtp' && stat.values['kind'] == 'audio') {
-            // Delta packet loss: son 2 saniyelik gerçek kayıp oranı
-            // (kümülatif değil — ağ iyileşince hemen yansır)
-            final cumLost =
-                (num.tryParse('${stat.values['packetsLost'] ?? 0}') ?? 0)
-                    .toInt();
-            final cumReceived =
-                (num.tryParse('${stat.values['packetsReceived'] ?? 0}') ?? 0)
-                    .toInt();
-            final deltaLost = (cumLost - _prevPacketsLost).clamp(0, 999999);
-            final deltaReceived = (cumReceived - _prevPacketsReceived).clamp(
-              0,
-              999999,
-            );
-            _prevPacketsLost = cumLost;
-            _prevPacketsReceived = cumReceived;
-            final deltaTotal = deltaLost + deltaReceived;
-            packetLossPercent = deltaTotal > 0
-                ? (deltaLost / deltaTotal) * 100.0
-                : 0.0;
-
-            final rawJitter =
-                (num.tryParse('${stat.values['jitter'] ?? 0}') ?? 0).toDouble();
-            jitterMs = rawJitter <= 1 ? rawJitter * 1000.0 : rawJitter;
-          }
-
-          if (rttMs == null && stat.type == 'remote-inbound-rtp') {
-            final rawRtt =
-                (num.tryParse('${stat.values['roundTripTime'] ?? 0}') ?? 0)
-                    .toDouble();
-            if (rawRtt > 0) {
-              rttMs = rawRtt <= 1 ? rawRtt * 1000.0 : rawRtt;
-            }
-          }
-
-          if (stat.type == 'candidate-pair') {
-            final currentRtt =
-                (num.tryParse('${stat.values['currentRoundTripTime'] ?? 0}') ??
-                        0)
-                    .toDouble();
-            if (currentRtt > 0) {
-              final currentRttMs = currentRtt <= 1
-                  ? currentRtt * 1000.0
-                  : currentRtt;
-              rttMs = currentRttMs;
-            }
-          }
-
-          if (stat.type == 'outbound-rtp' && stat.values['kind'] == 'audio') {
-            final bytes =
-                (num.tryParse('${stat.values['bytesSent'] ?? 0}') ?? 0).toInt();
-            final packets =
-                (num.tryParse('${stat.values['packetsSent'] ?? 0}') ?? 0)
-                    .toInt();
-            outboundBytesSent += bytes;
-            outboundPacketsSent += packets;
-          }
-        }
-
-        _emaLossPercent = _ema(_emaLossPercent, packetLossPercent ?? 0);
-        _emaJitterMs = _ema(_emaJitterMs, jitterMs ?? 0);
-        _emaRttMs = _ema(_emaRttMs, rttMs ?? 0);
-
-        final metrics = WebRtcNetworkMetrics(
-          packetLossPercent: _emaLossPercent!,
-          jitterMs: _emaJitterMs!,
-          rttMs: _emaRttMs!,
-        );
-        _networkMetricsController.add(metrics);
-        if (!_hasOutboundBaseline) {
-          _prevBytesSent = outboundBytesSent;
-          _prevPacketsSent = outboundPacketsSent;
-          _hasOutboundBaseline = true;
-        } else {
-          final bytesDelta = (outboundBytesSent - _prevBytesSent).clamp(
-            0,
-            1 << 30,
-          );
-          final packetsDelta = (outboundPacketsSent - _prevPacketsSent).clamp(
-            0,
-            1 << 30,
-          );
-          _prevBytesSent = outboundBytesSent;
-          _prevPacketsSent = outboundPacketsSent;
-          final bitrateKbps = (bytesDelta * 8) / 2 / 1000;
-          final silenceLikely = packetsDelta == 0 || bitrateKbps < 1.0;
-          _uplinkStatsController.add(
-            WebRtcUplinkStats(
-              bytesDelta: bytesDelta,
-              packetsDelta: packetsDelta,
-              bitrateKbps: bitrateKbps,
-              silenceLikely: silenceLikely,
-              dtxEnabled: false,
-            ),
-          );
-        }
-
-        // 4 seviyeli quality: ULTRA / HIGH / BALANCED / LOW
-        // EMA'lı metrikler üzerinden sınıflandır.
-        final loss = _emaLossPercent ?? 0;
-        final jit = _emaJitterMs ?? 0;
-        final rtt = _emaRttMs ?? 0;
-
-        String candidate;
-        if (loss >= 8.0 || jit >= 45.0 || rtt >= 260.0) {
-          _lowQualityCount++;
-          candidate = _lowQualityCount >= 2 ? 'LOW' : 'BALANCED';
-        } else {
-          _lowQualityCount = 0;
-          if (loss < 0.8 && jit < 10.0 && rtt < 80.0) {
-            candidate = 'ULTRA';
-          } else if (loss < 2.0 && jit < 22.0 && rtt < 140.0) {
-            candidate = 'HIGH';
-          } else {
-            candidate = 'BALANCED';
-          }
-        }
-        _emitStableQuality(candidate);
-      } catch (e) {
-        // Stats error ignored
-      }
-    });
-  }
-
-  double _ema(double? prev, double next) =>
-      prev == null ? next : prev + _metricsEmaAlpha * (next - prev);
-
-  /// Quality düşüşünü hemen, yükselişini ise [_upgradeStabilityTicks] ardışık
-  /// kararlı ölçümden sonra yayınlar — threshold etrafındaki flapping'i keser.
-  void _emitStableQuality(String candidate) {
-    if (candidate == _lastEmittedQuality) {
-      _pendingUpgradeQuality = null;
-      _pendingUpgradeCount = 0;
-      return;
-    }
-
-    final currentRank = _qualityRank[_lastEmittedQuality] ?? 1;
-    final candidateRank = _qualityRank[candidate] ?? 1;
-
-    if (candidateRank < currentRank) {
-      _lastEmittedQuality = candidate;
-      _pendingUpgradeQuality = null;
-      _pendingUpgradeCount = 0;
-      _connectionQualityController.add(candidate);
-      return;
-    }
-
-    if (_pendingUpgradeQuality == candidate) {
-      _pendingUpgradeCount++;
-    } else {
-      _pendingUpgradeQuality = candidate;
-      _pendingUpgradeCount = 1;
-    }
-
-    if (_pendingUpgradeCount >= _upgradeStabilityTicks) {
-      _lastEmittedQuality = candidate;
-      _pendingUpgradeQuality = null;
-      _pendingUpgradeCount = 0;
-      _connectionQualityController.add(candidate);
-    }
   }
 }

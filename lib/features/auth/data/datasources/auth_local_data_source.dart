@@ -79,7 +79,6 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
     if (token != null && token.isNotEmpty) return token;
 
     // Migration path: old builds stored access token in SharedPreferences.
-    await sharedPreferences.reload();
     final legacy = sharedPreferences.getString(_legacyAccessTokenKey);
     if (legacy != null && legacy.isNotEmpty) {
       await secureStorage.write(key: _accessTokenKey, value: legacy);
@@ -119,7 +118,6 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<int?> getUserId() async {
-    await sharedPreferences.reload();
     final idStr = sharedPreferences.getString(_userIdKey);
     if (idStr == null) return null;
     return int.tryParse(idStr);
@@ -131,10 +129,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<String?> getUsername() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getString(_usernameKey);
-  }
+  Future<String?> getUsername() async =>
+      sharedPreferences.getString(_usernameKey);
 
   @override
   Future<void> saveEmail(String email) async {
@@ -142,10 +138,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<String?> getEmail() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getString(_emailKey);
-  }
+  Future<String?> getEmail() async => sharedPreferences.getString(_emailKey);
 
   @override
   Future<void> saveFirstName(String? firstName) async {
@@ -157,10 +150,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<String?> getFirstName() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getString(_firstNameKey);
-  }
+  Future<String?> getFirstName() async =>
+      sharedPreferences.getString(_firstNameKey);
 
   @override
   Future<void> saveLastName(String? lastName) async {
@@ -172,10 +163,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<String?> getLastName() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getString(_lastNameKey);
-  }
+  Future<String?> getLastName() async =>
+      sharedPreferences.getString(_lastNameKey);
 
   @override
   Future<void> saveProfileImageUrl(String? profileImageUrl) async {
@@ -190,10 +179,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<String?> getProfileImageUrl() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getString(_profileImageUrlKey);
-  }
+  Future<String?> getProfileImageUrl() async =>
+      sharedPreferences.getString(_profileImageUrlKey);
 
   @override
   Future<void> saveFollowersCount(int count) async {
@@ -201,10 +188,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<int?> getFollowersCount() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getInt(_followersCountKey);
-  }
+  Future<int?> getFollowersCount() async =>
+      sharedPreferences.getInt(_followersCountKey);
 
   @override
   Future<void> saveFollowingCount(int count) async {
@@ -212,10 +197,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<int?> getFollowingCount() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getInt(_followingCountKey);
-  }
+  Future<int?> getFollowingCount() async =>
+      sharedPreferences.getInt(_followingCountKey);
 
   @override
   Future<void> saveFriendsCount(int count) async {
@@ -223,10 +206,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<int?> getFriendsCount() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getInt(_friendsCountKey);
-  }
+  Future<int?> getFriendsCount() async =>
+      sharedPreferences.getInt(_friendsCountKey);
 
   @override
   Future<void> saveIsPremium(bool isPremium) async {
@@ -234,10 +215,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<bool> getIsPremium() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getBool(_isPremiumKey) ?? false;
-  }
+  Future<bool> getIsPremium() async =>
+      sharedPreferences.getBool(_isPremiumKey) ?? false;
 
   @override
   Future<void> saveTier(UserTier tier) async {
@@ -247,11 +226,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<UserTier> getTier() async {
-    await sharedPreferences.reload();
-    final tierStr = sharedPreferences.getString(_tierKey);
-    return UserTier.fromString(tierStr);
-  }
+  Future<UserTier> getTier() async =>
+      UserTier.fromString(sharedPreferences.getString(_tierKey));
 
   @override
   Future<void> saveRememberMe(bool rememberMe) async {
@@ -259,26 +235,26 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<bool> getRememberMe() async {
-    await sharedPreferences.reload();
-    return sharedPreferences.getBool(_rememberMeKey) ?? true;
-  }
+  Future<bool> getRememberMe() async =>
+      sharedPreferences.getBool(_rememberMeKey) ?? true;
 
   @override
   Future<void> clearAuthData() async {
-    await deleteToken();
-    await deleteRefreshToken();
-    await sharedPreferences.remove(_userIdKey);
-    await sharedPreferences.remove(_usernameKey);
-    await sharedPreferences.remove(_emailKey);
-    await sharedPreferences.remove(_firstNameKey);
-    await sharedPreferences.remove(_lastNameKey);
-    await sharedPreferences.remove(_profileImageUrlKey);
-    await sharedPreferences.remove(_followersCountKey);
-    await sharedPreferences.remove(_followingCountKey);
-    await sharedPreferences.remove(_friendsCountKey);
-    await sharedPreferences.remove(_isPremiumKey);
-    await sharedPreferences.remove(_tierKey);
-    await sharedPreferences.remove(_rememberMeKey);
+    await Future.wait([
+      deleteToken(),
+      deleteRefreshToken(),
+      sharedPreferences.remove(_userIdKey),
+      sharedPreferences.remove(_usernameKey),
+      sharedPreferences.remove(_emailKey),
+      sharedPreferences.remove(_firstNameKey),
+      sharedPreferences.remove(_lastNameKey),
+      sharedPreferences.remove(_profileImageUrlKey),
+      sharedPreferences.remove(_followersCountKey),
+      sharedPreferences.remove(_followingCountKey),
+      sharedPreferences.remove(_friendsCountKey),
+      sharedPreferences.remove(_isPremiumKey),
+      sharedPreferences.remove(_tierKey),
+      sharedPreferences.remove(_rememberMeKey),
+    ]);
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:helmove/core/utils/app_logger.dart';
 
 import 'package:helmove/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:helmove/features/auth/data/dto/login_response_dto.dart';
@@ -55,13 +56,17 @@ class AuthInterceptor extends Interceptor {
       proceedToNext = false;
       try {
         handler.reject(DioException(requestOptions: options, error: e));
-      } catch (_) {}
+      } catch (rejectError) {
+        AppLogger.warning('AuthInterceptor handler.reject failed: $rejectError');
+      }
     }
 
     if (proceedToNext) {
       try {
         super.onRequest(options, handler);
-      } catch (_) {}
+      } catch (nextError) {
+        AppLogger.warning('AuthInterceptor onRequest next failed: $nextError');
+      }
     }
   }
 
@@ -121,7 +126,11 @@ class AuthInterceptor extends Interceptor {
           if (onAuthInvalidated != null) {
             await onAuthInvalidated();
           }
-        } catch (_) {}
+        } catch (cleanupError) {
+          AppLogger.warning(
+            'AuthInterceptor auth invalidation cleanup failed: $cleanupError',
+          );
+        }
       }
     }
 
@@ -131,7 +140,9 @@ class AuthInterceptor extends Interceptor {
       } else {
         super.onError(err, handler);
       }
-    } catch (_) {}
+    } catch (resolveError) {
+      AppLogger.warning('AuthInterceptor onError resolve failed: $resolveError');
+    }
   }
 
   bool _isAuthRequest(String path) {
@@ -189,7 +200,11 @@ class AuthInterceptor extends Interceptor {
       if (onTokenRefreshed != null) {
         try {
           await onTokenRefreshed(access);
-        } catch (_) {}
+        } catch (notifyError) {
+          AppLogger.warning(
+            'AuthInterceptor onTokenRefreshed callback failed: $notifyError',
+          );
+        }
       }
 
       completer.complete(true);

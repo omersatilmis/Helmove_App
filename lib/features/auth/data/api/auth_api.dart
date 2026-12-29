@@ -90,30 +90,8 @@ class AuthApi {
       }
     }
 
-    DioException? notFoundError;
-    final candidatePaths = <String>[
-      AuthEndpoints.socialLogin,
-      ...AuthEndpoints.socialLoginFallbacks,
-    ];
-
-    for (final path in candidatePaths) {
-      try {
-        final response = await _dio.post(path, data: request.toJson());
-        return LoginResponseDto.fromJson(response.data);
-      } on DioException catch (e) {
-        if (e.response?.statusCode == 404) {
-          notFoundError = e;
-          continue;
-        }
-        ErrorHandler.handleApiError(e);
-      } catch (e) {
-        throw ErrorHandler.asAppException(e);
-      }
-    }
-
-    final statusCode = notFoundError?.response?.statusCode;
-    // Metin UI'da hata kodundan üretilir; status kod tanılama için taşınır.
-    throw ServerException('', statusCode);
+    // Backend yalnızca POST api/auth/google ve POST api/auth/apple destekliyor.
+    throw const ServerException('Unsupported social login provider', 400);
   }
 
   Future<RegisterResponseDto> register(RegisterRequestDto request) async {

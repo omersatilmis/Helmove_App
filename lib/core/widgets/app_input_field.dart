@@ -1,6 +1,6 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helmove/core/theme/app_colors.dart';
 import 'package:helmove/l10n/app_localizations.dart';
 
 enum AppInputType {
@@ -45,7 +45,7 @@ class AppInputField extends StatefulWidget {
   final IconData? leadingIcon;
   final IconData? trailingIcon;
   final VoidCallback? onTrailingTap;
-  final double radius;
+  final double? radius;
   final Widget? prefixWidget;
   final Widget? suffixWidget;
   final bool showFocusBorder;
@@ -73,7 +73,7 @@ class AppInputField extends StatefulWidget {
     this.inputFormatters,
     this.autofillHints,
     this.focusNode,
-    this.radius = 16.0,
+    this.radius,
     this.prefixWidget,
     this.suffixWidget,
     this.showFocusBorder = true,
@@ -162,6 +162,19 @@ class _AppInputFieldState extends State<AppInputField>
             : _keyboardType;
 
     final label = widget.label ?? _defaultLabel;
+    // Tek satırlı alanlar tam yuvarlak (999), çok satırlılar yumuşak 22px.
+    final effectiveRadius = widget.radius ?? (isMultiline ? 22.0 : 999.0);
+    final fillColor = isDark
+        ? (_isFocused ? AppColors.darkSurfaceContainer : AppColors.darkSurface)
+        : (_isFocused
+              ? AppColors.lightBackground
+              : AppColors.lightSurfaceContainer);
+    final focusBorderColor = isDark
+        ? AppColors.darkPrimarySoftBorder
+        : AppColors.lightPrimarySoftBorder;
+    final neutralBorderColor = isDark
+        ? AppColors.darkNeutralSoftBorder
+        : AppColors.lightNeutralSoftBorder;
 
     return FormField<String>(
       key: _fieldKey,
@@ -193,23 +206,22 @@ class _AppInputFieldState extends State<AppInputField>
               ),
             ],
 
-            // ── INPUT CONTAINER ──
+            // ── INPUT CONTAINER (hafif GPU maliyetli — ağır BackdropFilter kaldırıldı) ──
             AnimatedBuilder(
               animation: _glowAnimation,
               builder: (context, child) {
                 final glowValue = _glowAnimation.value;
                 return Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(widget.radius),
-                    // Subtle outer glow on focus
-                    boxShadow: widget.showFocusBorder
+                    borderRadius: BorderRadius.circular(effectiveRadius),
+                    boxShadow: widget.showFocusBorder && glowValue > 0
                         ? [
                             BoxShadow(
                               color: cs.primary.withValues(
-                                alpha: 0.12 * glowValue,
+                                alpha: 0.14 * glowValue,
                               ),
-                              blurRadius: 12 * glowValue,
-                              spreadRadius: 1 * glowValue,
+                              blurRadius: 10 * glowValue,
+                              spreadRadius: 0.5 * glowValue,
                             ),
                           ]
                         : null,
@@ -217,34 +229,24 @@ class _AppInputFieldState extends State<AppInputField>
                   child: child,
                 );
               },
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(widget.radius),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOut,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? cs.surfaceContainerLow.withValues(
-                              alpha: _isFocused ? 0.6 : 0.45,
-                            )
-                          : cs.surfaceContainerLow.withValues(
-                              alpha: _isFocused ? 0.8 : 0.5,
-                            ),
-                      borderRadius: BorderRadius.circular(widget.radius),
-                      border: Border.all(
-                        color: hasError
-                            ? cs.error.withValues(alpha: 0.8)
-                            : (_isFocused && widget.showFocusBorder
-                                  ? cs.primary.withValues(alpha: 0.6)
-                                  : cs.outline.withValues(
-                                      alpha: isDark ? 0.08 : 0.12,
-                                    )),
-                        width: _isFocused || hasError ? 1.5 : 1,
-                      ),
-                    ),
-                    child: TextField(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                decoration: BoxDecoration(
+                  color: fillColor,
+                  borderRadius: BorderRadius.circular(effectiveRadius),
+                  border: Border.all(
+                    color: hasError
+                        ? cs.error.withValues(alpha: 0.85)
+                        : (_isFocused && widget.showFocusBorder
+                              ? focusBorderColor
+                              : neutralBorderColor),
+                    width: _isFocused || hasError ? 1.3 : 1,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(effectiveRadius),
+                  child: TextField(
                       controller: widget.controller,
                       focusNode: _focusNode,
                       enabled: widget.enabled,
@@ -313,7 +315,6 @@ class _AppInputFieldState extends State<AppInputField>
                   ),
                 ),
               ),
-            ),
 
             // ── ERROR TEXT ──
             if (hasError)
