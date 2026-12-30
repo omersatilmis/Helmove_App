@@ -93,14 +93,16 @@ class _UserPostsFeedPageState extends State<UserPostsFeedPage> {
                     );
                   },
                   onComment: () {
+                    final postsBloc = context.read<PostsBloc>();
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
+                      useRootNavigator: true,
                       backgroundColor: Colors.transparent,
-                      builder: (context) => CommentsSheet(
+                      builder: (_) => CommentsSheet(
                         contentId: post.id,
                         onCommentCountDelta: (delta) {
-                          context.read<PostsBloc>().add(
+                          postsBloc.add(
                             AdjustPostCommentCountEvent(
                               postId: post.id,
                               delta: delta,

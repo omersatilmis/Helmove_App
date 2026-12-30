@@ -1,18 +1,21 @@
-﻿import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:helmove/core/error/failure_l10n.dart';
 import 'package:helmove/l10n/app_localizations.dart';
+
 import '../../../../core/constants/report_enums.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/app_input_field.dart';
 import '../../../help/presentation/widgets/report_bottom_sheet.dart';
 import '../../domain/entities/comment_entity.dart';
 import '../bloc/comments_bloc.dart';
 import '../bloc/comments_event.dart';
 import '../bloc/comments_state.dart';
-import '../../../../core/widgets/app_input_field.dart';
-import 'package:helmove/core/error/failure_l10n.dart';
 
 const int _commentsPageSize = 10;
 
@@ -56,12 +59,11 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _handleReply(String username) {
-    setState(() {
-      _commentController.text = '@$username ';
-      _commentController.selection = TextSelection.fromPosition(
-        TextPosition(offset: _commentController.text.length),
-      );
-    });
+    final prefix = '@$username ';
+    _commentController.value = TextEditingValue(
+      text: prefix,
+      selection: TextSelection.collapsed(offset: prefix.length),
+    );
     _commentFocusNode.requestFocus();
   }
 
@@ -71,9 +73,18 @@ class _CommentsSheetState extends State<CommentsSheet> {
       future: _diReady,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox(
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          return Container(
             height: 220,
-            child: Center(child: CircularProgressIndicator()),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkBackground
+                  : AppColors.lightBackground,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+            ),
+            child: const Center(child: CircularProgressIndicator.adaptive()),
           );
         }
         return _buildSheet(context);
@@ -82,7 +93,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   Widget _buildSheet(BuildContext context) {
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetColor =
+        isDark ? AppColors.darkBackground : AppColors.lightBackground;
 
     return BlocProvider(
       create: (context) => sl<CommentsBloc>()
@@ -128,29 +141,23 @@ class _CommentsSheetState extends State<CommentsSheet> {
             },
           ),
         ],
-        child: MediaQuery.removeViewInsets(
-          context: context,
-          removeBottom: true,
+        child: _KeyboardInsetProvider(
           child: DraggableScrollableSheet(
-            initialChildSize: 0.75,
+            initialChildSize: 0.78,
             minChildSize: 0.5,
-            maxChildSize: 0.95,
+            maxChildSize: 0.94,
             expand: false,
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  // DİNAMİK ARKA PLAN RENGİ (Theme'den alır)
-                  color: Theme.of(context).scaffoldBackgroundColor,
+                  color: sheetColor,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
+                    top: Radius.circular(28),
                   ),
                 ),
                 child: Column(
                   children: [
                     const _SheetHeader(),
-                    // Divider kaldırıldı, daha ferah bir görünüm için padding kullanıldı.
-
-                    // Liste Alanı
                     Expanded(
                       child: _CommentsList(
                         scrollController: scrollController,
@@ -158,13 +165,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         onReply: _handleReply,
                       ),
                     ),
-
-                    // Input Alanı (yalnızca bu alan klavyeye göre hareket eder)
                     _CommentInputArea(
                       contentId: widget.contentId,
                       controller: _commentController,
                       focusNode: _commentFocusNode,
-                      keyboardInset: keyboardInset,
                     ),
                   ],
                 ),
@@ -178,6 +182,56 @@ class _CommentsSheetState extends State<CommentsSheet> {
 }
 
 // -----------------------------------------------------------------------------
+// KEYBOARD INSET BRIDGE
+// Only `_CommentInputArea` subscribes to keyboard frame updates so the
+// `DraggableScrollableSheet` and comments list never rebuild during animation.
+// -----------------------------------------------------------------------------
+class _KeyboardInsetProvider extends StatelessWidget {
+  final Widget child;
+
+  const _KeyboardInsetProvider({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+
+    return _KeyboardInsetScope(
+      keyboardInset: keyboardInset,
+      safeBottom: safeBottom,
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _KeyboardInsetScope extends InheritedWidget {
+  final double keyboardInset;
+  final double safeBottom;
+
+  const _KeyboardInsetScope({
+    required this.keyboardInset,
+    required this.safeBottom,
+    required super.child,
+  });
+
+  static _KeyboardInsetScope of(BuildContext context) {
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<_KeyboardInsetScope>();
+    assert(scope != null, 'No _KeyboardInsetScope found in context');
+    return scope!;
+  }
+
+  @override
+  bool updateShouldNotify(_KeyboardInsetScope oldWidget) =>
+      keyboardInset != oldWidget.keyboardInset ||
+      safeBottom != oldWidget.safeBottom;
+}
+
+// -----------------------------------------------------------------------------
 // 1. HEADER WIDGET
 // -----------------------------------------------------------------------------
 class _SheetHeader extends StatelessWidget {
@@ -185,55 +239,46 @@ class _SheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cs = theme.colorScheme;
+
     return BlocBuilder<CommentsBloc, CommentsState>(
+      buildWhen: (prev, curr) => prev.comments.length != curr.comments.length,
       builder: (context, state) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
           child: Column(
             children: [
-              // Gri Çubuk (Tutma yeri)
               Container(
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(2),
+                  color: cs.onSurface.withValues(alpha: isDark ? 0.22 : 0.16),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     AppLocalizations.of(context)!.commentsTitle,
                     style: AppTextStyles.h3.copyWith(
-                      fontSize: 16,
+                      fontSize: 16.5,
                       fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
+                      letterSpacing: -0.2,
+                      color: cs.onSurface,
                     ),
                   ),
                   if (state.comments.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        state.comments.length.toString(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                    const SizedBox(width: 7),
+                    Text(
+                      '${state.comments.length}',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.75),
                       ),
                     ),
                   ],
@@ -253,7 +298,7 @@ class _SheetHeader extends StatelessWidget {
 class _CommentsList extends StatelessWidget {
   final ScrollController scrollController;
   final int contentId;
-  final Function(String) onReply;
+  final ValueChanged<String> onReply;
 
   const _CommentsList({
     required this.scrollController,
@@ -263,58 +308,72 @@ class _CommentsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
     return BlocBuilder<CommentsBloc, CommentsState>(
       builder: (context, state) {
-        // Yükleniyor...
         if (state.status == CommentsStatus.loading && state.comments.isEmpty) {
           return const Center(child: CircularProgressIndicator.adaptive());
         }
 
-        // Hata
         if (state.status == CommentsStatus.failure && state.comments.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, size: 40, color: Colors.grey),
-                const SizedBox(height: 8),
-                Text(
-                  errorTextOr(state.errorMessage, AppLocalizations.of(context)!.errorOccurred),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 36,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.6),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  Text(
+                    errorTextOr(
+                      state.errorMessage,
+                      AppLocalizations.of(context)!.errorOccurred,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         }
 
-        // Boş Liste
         if (state.comments.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 60,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  AppLocalizations.of(context)!.noCommentsYet,
-                  style: AppTextStyles.h3.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 46,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.35),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    AppLocalizations.of(context)!.noCommentsYet,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         }
 
-        // Dolu Liste (Infinite Scroll Logic)
         return NotificationListener<ScrollNotification>(
           onNotification: (ScrollNotification scrollInfo) {
             if (!state.hasReachedMax &&
@@ -333,7 +392,8 @@ class _CommentsList extends StatelessWidget {
           },
           child: ListView.separated(
             controller: scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(18, 6, 10, 14),
             itemCount: state.hasReachedMax
                 ? state.comments.length
                 : state.comments.length + 1,
@@ -342,7 +402,7 @@ class _CommentsList extends StatelessWidget {
               if (index >= state.comments.length) {
                 return const Center(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
+                    padding: EdgeInsets.symmetric(vertical: 18),
                     child: CircularProgressIndicator.adaptive(),
                   ),
                 );
@@ -367,7 +427,7 @@ class _CommentsList extends StatelessWidget {
 class _CommentItem extends StatelessWidget {
   final CommentEntity comment;
   final int contentId;
-  final Function(String) onReply;
+  final ValueChanged<String> onReply;
 
   const _CommentItem({
     required this.comment,
@@ -377,91 +437,87 @@ class _CommentItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Gelişmiş AppAvatar Kullanımı
-          AppAvatar(
-            radius: 18,
+    final cs = Theme.of(context).colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: AppAvatar(
+            radius: 17,
             overrideImageUrl: comment.userAvatar,
             userId: comment.userId,
           ),
-          const SizedBox(width: 12),
-
-          // İçerik
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        comment.username,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      comment.username,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        letterSpacing: -0.1,
+                        color: cs.onSurface,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '•',
-                      style: TextStyle(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                        fontSize: 10,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _formatTimeAgo(context, comment.createdAt),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  comment.text,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 14,
-                    height: 1.4,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.9),
                   ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '·',
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formatTimeAgo(context, comment.createdAt),
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                comment.text,
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 14,
+                  height: 1.42,
+                  color: cs.onSurface.withValues(alpha: 0.92),
                 ),
-                const SizedBox(height: 8),
-                // Yanıtla Butonu (Artık Çalışıyor)
-                GestureDetector(
-                  onTap: () => onReply(comment.username),
+              ),
+              const SizedBox(height: 5),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onReply(comment.username),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     AppLocalizations.of(context)!.reply,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.68),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-
-          // Menü Butonu
-          _CommentMoreButton(comment: comment, contentId: contentId),
-        ],
-      ),
+        ),
+        _CommentMoreButton(comment: comment, contentId: contentId),
+      ],
     );
   }
 
@@ -469,17 +525,19 @@ class _CommentItem extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final difference = DateTime.now().difference(dateTime);
     if (difference.inDays > 7) {
-      return "${dateTime.day}/${dateTime.month}/${dateTime.year}";
+      return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
     }
     if (difference.inDays >= 1) return l10n.time_day_short(difference.inDays);
     if (difference.inHours >= 1) return l10n.time_hour_short(difference.inHours);
-    if (difference.inMinutes >= 1) return l10n.time_minute_short(difference.inMinutes);
+    if (difference.inMinutes >= 1) {
+      return l10n.time_minute_short(difference.inMinutes);
+    }
     return l10n.now;
   }
 }
 
 // -----------------------------------------------------------------------------
-// 4. SAMSUNG STYLE MORE BUTTON (ADAM EDİLEN KISIM)
+// 4. COMMENT MORE BUTTON
 // -----------------------------------------------------------------------------
 class _CommentMoreButton extends StatelessWidget {
   final CommentEntity comment;
@@ -489,36 +547,43 @@ class _CommentMoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cs = theme.colorScheme;
     final currentUserId = context.select(
       (CommentsBloc bloc) => bloc.state.currentUserId,
     );
 
-    // ZIRHLI SAHİPLİK KONTROLÜ
     final bool isOwner =
         currentUserId != null &&
         currentUserId > 0 &&
         currentUserId == comment.userId;
 
-    // SAMSUNG ONE UI STİLİ POPUP MENU
     return PopupMenuButton<String>(
-      icon: Icon(
-        Icons.more_vert_rounded, // Dikey 3 nokta (daha modern)
-        size: 18,
-        color: Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant, // İkon rengi dinamik
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 140),
+      icon: SizedBox(
+        width: 32,
+        height: 32,
+        child: Icon(
+          Icons.more_horiz_rounded,
+          size: 18,
+          color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+        ),
       ),
-      // Menü Arka Planı (Koyu tema için özel gri, açık tema için surface)
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF252525)
-          : Theme.of(context).colorScheme.surfaceContainerHighest,
-
+      color: isDark ? AppColors.darkSurface : AppColors.lightBackground,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ), // Yuvarlak köşeler
-      elevation: 4,
-      offset: const Offset(0, 30), // Hafif aşağıdan açıl
-
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isDark
+              ? AppColors.darkNeutralSoftBorder
+              : AppColors.lightNeutralSoftBorder,
+          width: 0.8,
+        ),
+      ),
+      elevation: isDark ? 6 : 3,
+      offset: const Offset(-6, 28),
       onSelected: (value) {
         if (value == 'delete') _showDeleteDialog(context);
         if (value == 'report') {
@@ -537,9 +602,11 @@ class _CommentMoreButton extends StatelessWidget {
           _buildPopupItem(
             context,
             'delete',
-            Icons.delete_outline,
+            Icons.delete_outline_rounded,
             AppLocalizations.of(context)!.delete,
-            color: AppColors.error,
+            color: isDark
+                ? AppColors.darkDangerSoftText
+                : AppColors.lightDangerSoftText,
           ),
         if (!isOwner)
           _buildPopupItem(
@@ -559,7 +626,6 @@ class _CommentMoreButton extends StatelessWidget {
     String label, {
     Color? color,
   }) {
-    // Menüdeki yazı rengi (Arka plan koyuysa beyaz, açıksa siyah)
     final textColor = color ?? Theme.of(context).colorScheme.onSurface;
 
     return PopupMenuItem(
@@ -567,8 +633,8 @@ class _CommentMoreButton extends StatelessWidget {
       height: 40,
       child: Row(
         children: [
-          Icon(icon, color: textColor, size: 20),
-          const SizedBox(width: 12),
+          Icon(icon, color: textColor, size: 19),
+          const SizedBox(width: 10),
           Text(
             label,
             style: TextStyle(
@@ -583,49 +649,59 @@ class _CommentMoreButton extends StatelessWidget {
   }
 
   void _showDeleteDialog(BuildContext context) {
-    // Bloc'u yakala
     final commentsBloc = context.read<CommentsBloc>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        // Diyalog Arka Planı
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF1C1C1C)
-            : Theme.of(context).colorScheme.surface,
-
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor:
+            isDark ? AppColors.darkSurface : AppColors.lightBackground,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: isDark
+                ? AppColors.darkNeutralSoftBorder
+                : AppColors.lightNeutralSoftBorder,
+            width: 0.8,
+          ),
+        ),
         title: Text(
           AppLocalizations.of(context)!.delete_comment_title,
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+            color: cs.onSurface,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text(
               AppLocalizations.of(context)!.cancel,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: cs.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               commentsBloc.add(
                 DeleteCommentEvent(commentId: comment.id, contentId: contentId),
               );
             },
             child: Text(
               AppLocalizations.of(context)!.delete,
-              style: const TextStyle(
-                color: AppColors.error,
-                fontWeight: FontWeight.bold,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkDangerSoftText
+                    : AppColors.lightDangerSoftText,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -636,19 +712,17 @@ class _CommentMoreButton extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// 5. INPUT AREA
+// 5. INPUT AREA (frame-locked 1:1 with OS keyboard, zero dip, no top border)
 // -----------------------------------------------------------------------------
 class _CommentInputArea extends StatefulWidget {
   final int contentId;
   final TextEditingController controller;
   final FocusNode focusNode;
-  final double keyboardInset;
 
   const _CommentInputArea({
     required this.contentId,
     required this.controller,
     required this.focusNode,
-    required this.keyboardInset,
   });
 
   @override
@@ -661,6 +735,7 @@ class _CommentInputAreaState extends State<_CommentInputArea> {
   @override
   void initState() {
     super.initState();
+    _isComposing = widget.controller.text.trim().isNotEmpty;
     widget.controller.addListener(_updateComposing);
   }
 
@@ -700,73 +775,105 @@ class _CommentInputAreaState extends State<_CommentInputArea> {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardInset = widget.keyboardInset.clamp(0.0, double.infinity);
-    final safeBottom = MediaQuery.of(context).padding.bottom;
-    final bottomInset = keyboardInset > 0 ? keyboardInset : safeBottom + 12;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cs = theme.colorScheme;
+    final insets = _KeyboardInsetScope.of(context);
+    final keyboardInset = insets.keyboardInset.clamp(0.0, double.infinity);
+    final safeBottom = insets.safeBottom.clamp(0.0, double.infinity);
+    // Monotonic tracking: never drops below resting position (safeBottom + 12)
+    // and rides 1:1 with the OS keyboard with zero extra animation lag.
+    final bottomInset = math.max(keyboardInset + 10, safeBottom + 12);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.fromLTRB(12, 12, 12, bottomInset),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          top: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Mevcut Kullanıcının Profil Fotoğrafı
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
-            child: AppAvatar(radius: 18, isCurrentUser: true),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: AppInputField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              minLines: 1,
-              maxLines: 5,
-              hint: AppLocalizations.of(context)!.add_comment_hint,
-              radius: 24,
-              size: AppInputSize.small,
+    return ColoredBox(
+      color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(14, 10, 14, bottomInset),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 4),
+              child: AppAvatar(radius: 17, isCurrentUser: true),
             ),
-          ),
-          const SizedBox(width: 8),
-          BlocBuilder<CommentsBloc, CommentsState>(
-            builder: (context, state) {
-              if (state.isPostingComment) {
-                return const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: CircularProgressIndicator(strokeWidth: 2),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppInputField(
+                controller: widget.controller,
+                focusNode: widget.focusNode,
+                minLines: 1,
+                maxLines: 5,
+                hint: AppLocalizations.of(context)!.add_comment_hint,
+                radius: 22,
+                size: AppInputSize.small,
+                verticalPadding: 10,
+              ),
+            ),
+            const SizedBox(width: 8),
+            BlocBuilder<CommentsBloc, CommentsState>(
+              buildWhen: (prev, curr) =>
+                  prev.isPostingComment != curr.isPostingComment,
+              builder: (context, state) {
+                if (state.isPostingComment) {
+                  return const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Padding(
+                      padding: EdgeInsets.all(10),
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                    ),
+                  );
+                }
+
+                final fillColor = _isComposing
+                    ? (isDark
+                        ? AppColors.darkPrimarySoftFill
+                        : AppColors.lightPrimarySoftFill)
+                    : (isDark
+                        ? AppColors.darkNeutralSoftFill
+                        : AppColors.lightNeutralSoftFill);
+                final borderColor = _isComposing
+                    ? (isDark
+                        ? AppColors.darkPrimarySoftBorder
+                        : AppColors.lightPrimarySoftBorder)
+                    : (isDark
+                        ? AppColors.darkNeutralSoftBorder
+                        : AppColors.lightNeutralSoftBorder);
+                final iconColor = _isComposing
+                    ? (isDark
+                        ? AppColors.darkPrimarySoftText
+                        : AppColors.lightPrimarySoftText)
+                    : cs.onSurfaceVariant.withValues(alpha: 0.45);
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 1),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _isComposing ? _submit : null,
+                      customBorder: const CircleBorder(),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: fillColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: borderColor, width: 1),
+                        ),
+                        child: Icon(
+                          Icons.arrow_upward_rounded,
+                          size: 20,
+                          color: iconColor,
+                        ),
+                      ),
+                    ),
                   ),
                 );
-              }
-              return AnimatedOpacity(
-                opacity: _isComposing ? 1.0 : 0.4,
-                duration: const Duration(milliseconds: 200),
-                child: IconButton(
-                  iconSize: 28,
-                  icon: Icon(
-                    Icons.arrow_circle_up_rounded,
-                    color: _isComposing
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  onPressed: _isComposing ? _submit : null,
-                ),
-              );
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -226,6 +226,7 @@ class _FeedViewState extends State<FeedView> {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
+                      useRootNavigator: true,
                       backgroundColor: Colors.transparent,
                       builder: (context) => CommentsSheet(
                         contentId: post.id,

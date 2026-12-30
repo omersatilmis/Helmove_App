@@ -358,20 +358,25 @@ class _DiscoveryFeedPageState extends State<DiscoveryFeedPage>
                                             );
                                           },
                                           onComment: () {
+                                            final discoverBloc =
+                                                context.read<DiscoverBloc>();
+                                            final postsBloc =
+                                                context.read<PostsBloc>();
                                             showModalBottomSheet(
                                               context: context,
                                               isScrollControlled: true,
+                                              useRootNavigator: true,
                                               backgroundColor: Colors.transparent,
-                                              builder: (context) => CommentsSheet(
+                                              builder: (_) => CommentsSheet(
                                                 contentId: post.id,
                                                 onCommentCountDelta: (delta) {
-                                                  context.read<DiscoverBloc>().add(
+                                                  discoverBloc.add(
                                                     AdjustDiscoverPostCommentCountEvent(
                                                       postId: post.id,
                                                       delta: delta,
                                                     ),
                                                   );
-                                                  context.read<PostsBloc>().add(
+                                                  postsBloc.add(
                                                     AdjustPostCommentCountEvent(
                                                       postId: post.id,
                                                       delta: delta,
@@ -399,20 +404,25 @@ class _DiscoveryFeedPageState extends State<DiscoveryFeedPage>
                                           );
                                         },
                                         onComment: () {
+                                          final discoverBloc =
+                                              context.read<DiscoverBloc>();
+                                          final postsBloc =
+                                              context.read<PostsBloc>();
                                           showModalBottomSheet(
                                             context: context,
                                             isScrollControlled: true,
+                                            useRootNavigator: true,
                                             backgroundColor: Colors.transparent,
-                                            builder: (context) => CommentsSheet(
+                                            builder: (_) => CommentsSheet(
                                               contentId: post.id,
                                               onCommentCountDelta: (delta) {
-                                                context.read<DiscoverBloc>().add(
+                                                discoverBloc.add(
                                                   AdjustDiscoverPostCommentCountEvent(
                                                     postId: post.id,
                                                     delta: delta,
                                                   ),
                                                 );
-                                                context.read<PostsBloc>().add(
+                                                postsBloc.add(
                                                   AdjustPostCommentCountEvent(
                                                     postId: post.id,
                                                     delta: delta,

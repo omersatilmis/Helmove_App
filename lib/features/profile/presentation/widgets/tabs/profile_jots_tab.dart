@@ -320,6 +320,7 @@ class _ProfileJotsTabState extends State<ProfileJotsTab>
                                 showModalBottomSheet(
                                   context: context,
                                   isScrollControlled: true,
+                                  useRootNavigator: true,
                                   backgroundColor: Colors.transparent,
                                   builder: (context) => CommentsSheet(
                                     contentId: jot.id,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:helmove/core/widgets/app_input_field.dart';
@@ -222,9 +224,12 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
     final colorScheme = theme.colorScheme;
     final media = MediaQuery.of(context);
 
+    final keyboardInset = media.viewInsets.bottom.clamp(0.0, double.infinity);
+    final viewPaddingBottom = media.viewPadding.bottom.clamp(0.0, double.infinity);
+
     return Padding(
       // Klavye açılınca giriş alanı görünür kalsın.
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: keyboardInset),
       child: Container(
         height: media.size.height * 0.7,
         decoration: BoxDecoration(
@@ -269,7 +274,7 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
             ),
             const SizedBox(height: 8),
             Expanded(child: _buildList(colorScheme)),
-            _buildInputBar(colorScheme, media),
+            _buildInputBar(colorScheme, keyboardInset, viewPaddingBottom),
           ],
         ),
       ),
@@ -345,54 +350,51 @@ class _RouteCommentsSheetBodyState extends State<_RouteCommentsSheetBody> {
     );
   }
 
-  Widget _buildInputBar(ColorScheme colorScheme, MediaQueryData media) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        10,
-        10,
-        10 + (media.viewInsets.bottom > 0 ? 0 : media.viewPadding.bottom),
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.onSurface.withValues(alpha: 0.08),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: AppInputField(
-              controller: _controller,
-              size: AppInputSize.small,
-              hint: AppLocalizations.of(context)!.writeCommentHint,
-              minLines: 1,
-              maxLines: 4,
-              inputFormatters: [LengthLimitingTextInputFormatter(500)],
-              onFieldSubmitted: (_) => _send(),
-              verticalPadding: 10,
+  Widget _buildInputBar(
+    ColorScheme colorScheme,
+    double keyboardInset,
+    double viewPaddingBottom,
+  ) {
+    final bottomPadding =
+        math.max(0.0, viewPaddingBottom - keyboardInset) + 10;
+
+    return ColoredBox(
+      color: colorScheme.surface,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 10, 10, bottomPadding),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppInputField(
+                controller: _controller,
+                size: AppInputSize.small,
+                hint: AppLocalizations.of(context)!.writeCommentHint,
+                minLines: 1,
+                maxLines: 4,
+                inputFormatters: [LengthLimitingTextInputFormatter(500)],
+                onFieldSubmitted: (_) => _send(),
+                verticalPadding: 10,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _sending
-              ? const Padding(
-                  padding: EdgeInsets.all(10),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+            const SizedBox(width: 8),
+            _sending
+                ? const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    onPressed: _send,
+                    icon: Icon(
+                      Icons.send_rounded,
+                      color: colorScheme.primary,
+                    ),
                   ),
-                )
-              : IconButton(
-                  onPressed: _send,
-                  icon: Icon(
-                    Icons.send_rounded,
-                    color: colorScheme.primary,
-                  ),
-                ),
-        ],
+          ],
+        ),
       ),
     );
   }
