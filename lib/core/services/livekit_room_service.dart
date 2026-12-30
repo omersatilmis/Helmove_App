@@ -8,6 +8,13 @@ class LiveKitRoomService {
   Room? _room;
   LocalParticipant? _localParticipant;
 
+  // Gereksiz stream/Bloc rebuild'lerini kesmek için son yayınlanan değerler.
+  ConnectionState? _lastConnectionState;
+  String? _lastParticipantSignature;
+  String? _lastSpeakerSignature;
+  bool? _lastMicEnabled;
+  String? _lastQualitySignature;
+
   // --- STREAM CONTROLLERS ---
   final _connectionStateController =
       StreamController<ConnectionState>.broadcast();
@@ -58,8 +65,9 @@ class LiveKitRoomService {
     // Room oluştur
     _room = Room(
       roomOptions: RoomOptions(
-        adaptiveStream: true,
-        dynacast: true,
+        // Ses odalarında video adaptiveStream/dynacast gereksiz CPU/sinyal yükü yaratır.
+        adaptiveStream: false,
+        dynacast: false,
         // Sadece ses — video yok
         defaultAudioPublishOptions: AudioPublishOptions(
           encoding: AudioEncoding(
@@ -105,6 +113,11 @@ class LiveKitRoomService {
       _room = null;
       _localParticipant = null;
     }
+    _lastConnectionState = null;
+    _lastParticipantSignature = null;
+    _lastSpeakerSignature = null;
+    _lastMicEnabled = null;
+    _lastQualitySignature = null;
   }
 
   // ============================================================
@@ -177,28 +190,46 @@ class LiveKitRoomService {
   // ============================================================
 
   void _onRoomEvent() {
-    if (_room == null) return;
+    final room = _room;
+    if (room == null) return;
 
-    // Bağlantı durumu
-    _connectionStateController.add(_room!.connectionState);
+    // Bağlantı durumu (yalnızca değiştiyse emit et).
+    final connState = room.connectionState;
+    if (connState != _lastConnectionState) {
+      _lastConnectionState = connState;
+      _connectionStateController.add(connState);
+    }
 
-    // Katılımcı değişimi
+    // Katılımcı değişimi.
     _emitParticipants();
 
-    // Aktif konuşmacılar
-    _activeSpeakersController.add(_room!.activeSpeakers);
+    // Aktif konuşmacılar.
+    final speakers = room.activeSpeakers;
+    final speakerSig = speakers.map((s) => s.identity).join(',');
+    if (speakerSig != _lastSpeakerSignature) {
+      _lastSpeakerSignature = speakerSig;
+      _activeSpeakersController.add(speakers);
+    }
 
-    // Bağlantı kaliteleri
+    // Bağlantı kaliteleri.
     _emitConnectionQualities();
   }
 
   void _emitParticipants() {
-    if (_room == null) return;
-    _participantsController.add(_room!.remoteParticipants.values.toList());
+    final room = _room;
+    if (room == null) return;
+    final participants = room.remoteParticipants.values.toList();
+    final sig = participants.map((p) => p.identity).join(',');
+    if (sig == _lastParticipantSignature) return;
+    _lastParticipantSignature = sig;
+    _participantsController.add(participants);
   }
 
   void _emitMicState() {
-    _isMicEnabledController.add(isMicrophoneEnabled);
+    final enabled = isMicrophoneEnabled;
+    if (enabled == _lastMicEnabled) return;
+    _lastMicEnabled = enabled;
+    _isMicEnabledController.add(enabled);
   }
 
   void _emitConnectionQualities() {
@@ -216,6 +247,11 @@ class LiveKitRoomService {
       qualities[local.identity] = local.connectionQuality;
     }
 
+    final sig = qualities.entries
+        .map((e) => '${e.key}:${e.value.index}')
+        .join(',');
+    if (sig == _lastQualitySignature) return;
+    _lastQualitySignature = sig;
     _qualityController.add(qualities);
   }
 

@@ -224,8 +224,18 @@ class IntercomEngineImpl implements IntercomEngine {
     // Guard covers connected, connecting, AND evaluating phases to prevent
     // the re-initialization loop where multiple attachSession calls tear down
     // an in-progress connection before it can reach 'connected'.
+    bool sameParticipantSet(List<int> a, List<int> b) {
+      if (a.length != b.length) return false;
+      final setA = a.toSet();
+      return setA.length == b.toSet().length && setA.containsAll(b);
+    }
+
     if (_context?.sessionId == context.sessionId &&
         _context?.activeCount == context.activeCount &&
+        sameParticipantSet(
+          _context?.activeParticipantUserIds ?? const <int>[],
+          context.activeParticipantUserIds,
+        ) &&
         (_state.phase == IntercomPhase.connected ||
             _state.phase == IntercomPhase.connecting ||
             _state.phase == IntercomPhase.evaluating)) {
@@ -289,10 +299,17 @@ class IntercomEngineImpl implements IntercomEngine {
     await _evaluateTransport(reason: IntercomDecisionReason.idle);
   }
 
+  void _invalidateLiveKitTokenCache() {
+    _cachedLiveKitToken = null;
+    _cachedLiveKitUrl = null;
+    _tokenTimestamp = null;
+  }
+
   @override
   Future<void> detachSession({bool stopAudio = true}) async {
     _transportGeneration++;
     _context = null;
+    _invalidateLiveKitTokenCache();
     _cancelTimers();
     _cancelReconnectWorkflow();
 
@@ -1055,19 +1072,7 @@ class IntercomEngineImpl implements IntercomEngine {
       return;
     }
 
-    _transportGeneration++;
-    _liveKitConnectionGen = _transportGeneration;
-
     final previousTransport = _state.transport;
-    _beginSwitchTelemetry(
-      to: IntercomTransport.sfu,
-      manualReason: manualReason,
-    );
-
-    _pendingStopTransport = previousTransport == IntercomTransport.p2p
-        ? IntercomTransport.p2p
-        : null;
-
     final permissionsOk = await permissionsService
         .ensureVoiceSessionPermissions(requestLocation: false);
     if (!permissionsOk) {
@@ -1094,6 +1099,20 @@ class IntercomEngineImpl implements IntercomEngine {
       return;
     }
 
+    // Generation yalnızca izin onaylandıktan sonra artırılır; izin reddedilirse
+    // çalışan P2P bağlantısının event dinleyicileri boşa düşmesin.
+    _transportGeneration++;
+    _liveKitConnectionGen = _transportGeneration;
+
+    _beginSwitchTelemetry(
+      to: IntercomTransport.sfu,
+      manualReason: manualReason,
+    );
+
+    _pendingStopTransport = previousTransport == IntercomTransport.p2p
+        ? IntercomTransport.p2p
+        : null;
+
     _emitState(
       _state.copyWith(
         transport: IntercomTransport.sfu,
@@ -1116,10 +1135,13 @@ class IntercomEngineImpl implements IntercomEngine {
           _tokenTimestamp != null &&
           now.difference(_tokenTimestamp!) < _tokenTtl;
 
-      // [FAST-SFU] Eger token ve url onceden prefetch edildiyse, LiveKit baglantisi 0 ms bekler.
-      if (useCache &&
+      final usedCachedToken =
+          useCache &&
           _cachedLiveKitToken != null &&
-          _cachedLiveKitUrl != null) {
+          _cachedLiveKitUrl != null;
+
+      // [FAST-SFU] Eger token ve url onceden prefetch edildiyse, LiveKit baglantisi 0 ms bekler.
+      if (usedCachedToken) {
         token = _cachedLiveKitToken!;
         url = _cachedLiveKitUrl!;
       } else {
@@ -1142,11 +1164,34 @@ class IntercomEngineImpl implements IntercomEngine {
         throw Exception('LiveKit token empty');
       }
 
-      await liveKitRoomService.connect(
-        url,
-        token,
-        maxBitrate: _fixedAudioBitrate,
-      );
+      try {
+        await liveKitRoomService.connect(
+          url,
+          token,
+          maxBitrate: _fixedAudioBitrate,
+        );
+      } catch (connectError) {
+        // Önbellekteki token bayatladıysa (ör. odadan çıkarılıp geri eklendiyse)
+        // cache'i temizle ve 1 kez taze token ile yeniden dene.
+        if (!usedCachedToken) rethrow;
+        _invalidateLiveKitTokenCache();
+        final freshData = await liveKitApi.getToken(
+          roomName: context.roomName,
+          identity: context.localUserId.toString(),
+          displayName: _contextDisplayName(context),
+        );
+        final freshToken = freshData['token'] ?? '';
+        final freshUrl = freshData['url'] ?? '';
+        if (freshToken.isEmpty || freshUrl.isEmpty) rethrow;
+        _cachedLiveKitToken = freshToken;
+        _cachedLiveKitUrl = freshUrl;
+        _tokenTimestamp = DateTime.now();
+        await liveKitRoomService.connect(
+          freshUrl,
+          freshToken,
+          maxBitrate: _fixedAudioBitrate,
+        );
+      }
       await audioOrchestratorService.manageAudioFocus(true);
       await liveKitRoomService.setMicrophoneEnabled(_state.micEnabled);
 
@@ -1157,6 +1202,7 @@ class IntercomEngineImpl implements IntercomEngine {
 
       _completeSwitchTelemetry(IntercomTransport.sfu);
     } catch (e, stack) {
+      _invalidateLiveKitTokenCache();
       _emitSwitchFailureTelemetry(IntercomTransport.sfu);
       // If we failed to switch to SFU, we try to recover or stay in P2P if possible?
       // For now, standard error handling:

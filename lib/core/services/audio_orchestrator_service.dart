@@ -104,16 +104,8 @@ class AudioOrchestratorService {
           flags: AndroidAudioFlags.none,
           usage: AndroidAudioUsage.voiceCommunication,
         ),
-        androidAudioFocusGainType: _currentMixingMode == AudioMixingMode.off
-            ? AndroidAudioFocusGainType
-                  .gain // Might pause if we take focus?
-            // Actually, to mix without ducking on Android we might want a different gain type
-            // or rely on Android not ducking if we don't ask for it.
-            // But voice communication usually demands focus.
-            // Let's stick to gainTransientMayDuck for Auto/Always.
-            // For Off, maybe gainTransient but that pauses.
-            // Let's use gainTransientMayDuck with 'androidWillPauseWhenDucked' false?
-            : AndroidAudioFocusGainType.gainTransientMayDuck,
+        // Tüm modlarda müzikle birlikte çalış (gainExclusive müziği durdurur).
+        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
         androidWillPauseWhenDucked: false,
       ),
     );
@@ -259,7 +251,10 @@ class AudioOrchestratorService {
       await _session!.setActive(true);
       _sessionActive = true;
 
-      if (Platform.isAndroid || Platform.isIOS) {
+      // Bluetooth cihaz zaten geri bağlandıysa hoparlöre zorlama.
+      final devices = await _session!.getDevices();
+      final btConnected = _containsBluetooth(devices);
+      if (!btConnected && (Platform.isAndroid || Platform.isIOS)) {
         await Helper.setSpeakerphoneOn(true);
       }
     } catch (e) {
