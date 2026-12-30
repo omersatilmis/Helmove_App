@@ -22,6 +22,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/error/app_error_code_l10n.dart';
 import '../../../../core/error/error_handler.dart';
 import '../../../group_ride/data/api/group_ride_route_api.dart';
+import '../../../friendship/domain/repositories/friendship_repository.dart';
 import '../../../map/presentation/models/route_plan_result.dart';
 
 // --- BACKEND BLOC & ENTITY İMPORTLARI ---
@@ -80,6 +81,9 @@ class _GroupPageState extends State<GroupPage>
   String? _lastVoiceErrorMessage;
   String? _lastVoiceInfoMessage;
   bool _didNavigateAway = false;
+  Set<int> _friendIds = const {};
+  Set<int> _pendingFriendIds = const {};
+  final Set<int> _sendingFriendIds = {};
 
   @override
   void initState() {
@@ -115,7 +119,107 @@ class _GroupPageState extends State<GroupPage>
     if (hasSessionId) {
       _loadSessionDetails();
     }
+    unawaited(_loadFriendshipState());
     _initConnectivityWatcher();
+  }
+
+  /// Grup ekranında tek seferde arkadaş ve gönderilmiş istek listesini çeker
+  /// (katılımcı başına N+1 API çağrısı yapmamak için).
+  Future<void> _loadFriendshipState() async {
+    try {
+      await di.initDeferredFeatures();
+      final repo = sl<FriendshipRepository>();
+      final friendsFuture = repo.getMyFriends();
+      final sentFuture = repo.getSentRequests();
+      final friendsResult = await friendsFuture;
+      final sentResult = await sentFuture;
+      if (!mounted) return;
+      final nextFriends = <int>{};
+      final nextPending = <int>{};
+      friendsResult.fold(
+        (_) {},
+        (list) => nextFriends.addAll(list.map((f) => f.userId)),
+      );
+      sentResult.fold(
+        (_) {},
+        (list) => nextPending.addAll(
+          list.map((r) => r.receiverId).whereType<int>(),
+        ),
+      );
+      setState(() {
+        _friendIds = nextFriends;
+        _pendingFriendIds = nextPending;
+      });
+    } catch (_) {
+      // Arkadaşlık durumu alınamazsa grup ekranı normal çalışmaya devam eder.
+    }
+  }
+
+  Future<void> _handleSendFriendRequest(
+    int targetUserId,
+    String userName,
+  ) async {
+    if (_sendingFriendIds.contains(targetUserId) ||
+        _friendIds.contains(targetUserId) ||
+        _pendingFriendIds.contains(targetUserId)) {
+      return;
+    }
+
+    setState(() => _sendingFriendIds.add(targetUserId));
+    try {
+      await di.initDeferredFeatures();
+      final repo = sl<FriendshipRepository>();
+      final result = await repo.sendFriendRequest(targetUserId, '');
+      if (!mounted) return;
+      result.fold(
+        (failure) {
+          final msg = failure.message.trim();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                msg.isNotEmpty ? msg : 'Arkadaşlık isteği gönderilemedi.',
+              ),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        },
+        (_) {
+          setState(() {
+            _pendingFriendIds = {..._pendingFriendIds, targetUserId};
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$userName adlı kişiye arkadaşlık isteği gönderildi.'),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              backgroundColor: const Color(0xFF1F3D2B),
+            ),
+          );
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Arkadaşlık isteği gönderilemedi.'),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sendingFriendIds.remove(targetUserId));
+      }
+    }
   }
 
   int get _effectiveRideId =>
@@ -308,6 +412,7 @@ class _GroupPageState extends State<GroupPage>
 
     _loadRideDetails();
     _loadSessionDetails();
+    unawaited(_loadFriendshipState());
   }
 
   int? _validatedSessionId({bool showMessage = false}) {
@@ -556,51 +661,6 @@ class _GroupPageState extends State<GroupPage>
     } finally {
       if (mounted) _isSavingRoute.value = false;
     }
-  }
-
-  /// Grup sohbetine giriş.
-  ///
-  /// Sesli interkom Plus'a özel; sohbet herkese açık — free kullanıcı grup
-  /// sürüşünde iletişimsiz kalmasın diye. Sürüş öncesi organizasyon içindir.
-  Widget _buildChatButton(ColorScheme colorScheme, AppLocalizations l10n) {
-    final rideId = _effectiveRideId;
-    if (rideId <= 0) return const SizedBox.shrink();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: TextButton.icon(
-          onPressed: () => context.push(
-            '/communication/group-chat',
-            extra: {'rideId': rideId, 'title': widget.data.groupName},
-          ),
-          icon: const Icon(Icons.forum_rounded, size: 19),
-          label: Text(
-            l10n.groupChatOpen,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
-          ),
-          style: TextButton.styleFrom(
-            backgroundColor: isDark
-                ? AppColors.darkNeutralSoftFill
-                : AppColors.lightNeutralSoftFill,
-            foregroundColor: isDark
-                ? AppColors.darkNeutralSoftText
-                : AppColors.lightNeutralSoftText,
-            shape: StadiumBorder(
-              side: BorderSide(
-                color: isDark
-                    ? AppColors.darkNeutralSoftBorder
-                    : AppColors.lightNeutralSoftBorder,
-                width: 1,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildInviteBanner(ColorScheme colorScheme) {
@@ -947,7 +1007,7 @@ class _GroupPageState extends State<GroupPage>
                           opacity: showResolvingLoader ? 0.0 : 1.0,
                           duration: const Duration(milliseconds: 280),
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20.0),
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -1010,6 +1070,10 @@ class _GroupPageState extends State<GroupPage>
                                           onTransferHost: _transferHost,
                                           onPromote: _promoteUser,
                                           onDemote: _demoteUser,
+                                          friendIds: _friendIds,
+                                          pendingFriendIds: _pendingFriendIds,
+                                          sendingFriendIds: _sendingFriendIds,
+                                          onAddFriend: _handleSendFriendRequest,
                                           joinRequestsButton: _isRideOrganizer(
                                             currentUserId,
                                           )
@@ -1018,6 +1082,7 @@ class _GroupPageState extends State<GroupPage>
                                                     'join-requests-$_effectiveRideId',
                                                   ),
                                                   rideId: _effectiveRideId,
+                                                  size: 36,
                                                 )
                                               : null,
                                         );
@@ -1071,11 +1136,7 @@ class _GroupPageState extends State<GroupPage>
                       ],
                     ),
                   ),
-                  // Grup sohbeti — sesli interkomun ücretsiz muadili, sürüş
-                  // öncesi organizasyon için. Ses barının hemen üstünde ki
-                  // ikisinin ilişkisi görünür olsun.
-                  _buildChatButton(colorScheme, l10n),
-                  // [ODA MODEL] Ses kontrol barı — her zaman erişilebilir.
+                  // [ODA MODEL] Kompakt yan yana Sohbet + Ses kontrol barı.
                   BlocBuilder<VoiceSessionBloc, VoiceSessionState>(
                     buildWhen: (previous, current) =>
                         previous.isInVoiceChannel != current.isInVoiceChannel ||
@@ -1083,6 +1144,7 @@ class _GroupPageState extends State<GroupPage>
                         previous.rtcStatus != current.rtcStatus ||
                         previous.activeSpeakers != current.activeSpeakers,
                     builder: (context, voiceState) {
+                      final rideId = _effectiveRideId;
                       return VoiceControlBar(
                         isInVoiceChannel: voiceState.isInVoiceChannel,
                         isMicOn: voiceState.isMicOn,
@@ -1091,6 +1153,16 @@ class _GroupPageState extends State<GroupPage>
                         onJoinVoice: _handleJoinVoice,
                         onLeaveVoice: _handleLeaveVoice,
                         onToggleMic: _handleToggleMic,
+                        onOpenChat: rideId > 0
+                            ? () => context.push(
+                                '/communication/group-chat',
+                                extra: {
+                                  'rideId': rideId,
+                                  'title': widget.data.groupName,
+                                },
+                              )
+                            : null,
+                        chatLabel: l10n.groupChatOpen,
                       );
                     },
                   ),

@@ -19,6 +19,8 @@ class VoiceControlBar extends StatelessWidget {
   final VoidCallback onJoinVoice;
   final VoidCallback onLeaveVoice;
   final VoidCallback onToggleMic;
+  final VoidCallback? onOpenChat;
+  final String? chatLabel;
 
   const VoiceControlBar({
     super.key,
@@ -29,47 +31,106 @@ class VoiceControlBar extends StatelessWidget {
     required this.onJoinVoice,
     required this.onLeaveVoice,
     required this.onToggleMic,
+    this.onOpenChat,
+    this.chatLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
-    const padding = EdgeInsets.fromLTRB(20, 8, 20, 6);
+    const padding = EdgeInsets.fromLTRB(16, 6, 16, 4);
 
     if (!isInVoiceChannel) {
+      final neutralFill = isDark
+          ? AppColors.darkNeutralSoftFill
+          : AppColors.lightNeutralSoftFill;
+      final neutralBorder = isDark
+          ? AppColors.darkNeutralSoftBorder
+          : AppColors.lightNeutralSoftBorder;
+      final neutralText = isDark
+          ? AppColors.darkNeutralSoftText
+          : AppColors.lightNeutralSoftText;
+
       return Padding(
         padding: padding,
-        child: SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: TextButton.icon(
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              onJoinVoice();
-            },
-            icon: const Icon(Icons.headset_mic_rounded, size: 22),
-            label: Text(
-              l10n.joinVoice,
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-            ),
-            style: TextButton.styleFrom(
-              backgroundColor: isDark
-                  ? AppColors.darkPrimarySoftFill
-                  : AppColors.lightPrimarySoftFill,
-              foregroundColor: isDark
-                  ? AppColors.darkPrimarySoftText
-                  : AppColors.lightPrimarySoftText,
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: isDark
-                      ? AppColors.darkPrimarySoftBorder
-                      : AppColors.lightPrimarySoftBorder,
-                  width: 1,
+        child: Row(
+          children: [
+            if (onOpenChat != null) ...[
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onOpenChat!();
+                    },
+                    icon: const Icon(Icons.forum_rounded, size: 17),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        chatLabel ?? l10n.groupChatOpen,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: neutralFill,
+                      foregroundColor: neutralText,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: StadiumBorder(
+                        side: BorderSide(color: neutralBorder, width: 1),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    onJoinVoice();
+                  },
+                  icon: const Icon(Icons.headset_mic_rounded, size: 18),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.joinVoice,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: isDark
+                        ? AppColors.darkPrimarySoftFill
+                        : AppColors.lightPrimarySoftFill,
+                    foregroundColor: isDark
+                        ? AppColors.darkPrimarySoftText
+                        : AppColors.lightPrimarySoftText,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.darkPrimarySoftBorder
+                            : AppColors.lightPrimarySoftBorder,
+                        width: 1,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       );
     }
@@ -81,30 +142,65 @@ class VoiceControlBar extends StatelessWidget {
 
     return Padding(
       padding: padding,
-      child: Container(
-        height: 62,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: dockBg,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: hairline, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+      child: Row(
+        children: [
+          if (onOpenChat != null) ...[
+            Material(
+              color: isDark
+                  ? AppColors.darkNeutralSoftFill
+                  : AppColors.lightNeutralSoftFill,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onOpenChat!();
+                },
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.darkNeutralSoftBorder
+                          : AppColors.lightNeutralSoftBorder,
+                      width: 1,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.forum_rounded,
+                    size: 19,
+                    color: isDark
+                        ? AppColors.darkNeutralSoftText
+                        : AppColors.lightNeutralSoftText,
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildStatusPill(isDark, l10n)),
             const SizedBox(width: 8),
-            _buildMicButton(isDark),
-            const SizedBox(width: 8),
-            _buildLeaveButton(isDark),
           ],
-        ),
+          Expanded(
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              decoration: BoxDecoration(
+                color: dockBg,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: hairline, width: 1),
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: _buildStatusPill(isDark, l10n)),
+                  const SizedBox(width: 6),
+                  _buildMicButton(isDark),
+                  const SizedBox(width: 6),
+                  _buildLeaveButton(isDark),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -216,8 +312,8 @@ class VoiceControlBar extends StatelessWidget {
           onToggleMic();
         },
         child: Container(
-          width: 48,
-          height: 48,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: border, width: 1),
@@ -225,7 +321,7 @@ class VoiceControlBar extends StatelessWidget {
           child: Icon(
             isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
             color: fg,
-            size: 22,
+            size: 19,
           ),
         ),
       ),
@@ -253,8 +349,8 @@ class VoiceControlBar extends StatelessWidget {
           onLeaveVoice();
         },
         child: Container(
-          width: 48,
-          height: 48,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: dangerBorder, width: 1),
@@ -262,7 +358,7 @@ class VoiceControlBar extends StatelessWidget {
           child: Icon(
             Icons.call_end_rounded,
             color: dangerText,
-            size: 21,
+            size: 19,
           ),
         ),
       ),

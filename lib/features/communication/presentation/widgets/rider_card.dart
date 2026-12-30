@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../attendance_management/domain/entities/group_role.dart';
@@ -13,6 +14,8 @@ class RiderCard extends StatelessWidget {
   final bool isMicOn;
   final bool isSpeaking;
   final bool isFriend;
+  final bool isFriendRequestSent;
+  final bool isSendingFriendRequest;
   final bool isConnected; // Odada mı?
   final bool isMe; // Ben miyim?
   final bool isRemoteMuted; // Admin tarafından mı susturuldu?
@@ -38,6 +41,8 @@ class RiderCard extends StatelessWidget {
     this.isMicOn = false,
     this.isSpeaking = false,
     this.isFriend = false,
+    this.isFriendRequestSent = false,
+    this.isSendingFriendRequest = false,
     this.isConnected = true,
     this.isMe = false,
     this.isRemoteMuted = false,
@@ -58,72 +63,105 @@ class RiderCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    // ESKİ RENK MANTIĞI: Arkaplan Rengi (SurfaceContainerLow + Opacity)
-    // Kendi kartımız ise çok hafif bir vurgu (Primary Tint) alabilir ama orijinali bozmadan.
-    Color cardColor = isMe
-        ? colorScheme.primary.withValues(alpha: 0.08)
-        : colorScheme.surfaceContainerLow.withValues(alpha: 0.9);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = isMe
+        ? (isDark
+              ? AppColors.darkPrimarySoftFill
+              : AppColors.lightPrimarySoftFill)
+        : (isDark ? AppColors.darkSurface : Colors.white);
+    final borderColor = isMe
+        ? (isDark
+              ? AppColors.darkPrimarySoftBorder
+              : AppColors.lightPrimarySoftBorder)
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06));
+    final primaryText =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20), // ESKİ: 20px radius korundu
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colorScheme.outline.withValues(alpha: 0.1),
-            width: 1,
-          ),
-        ),
-        child: Padding(
-          // ESKİ: Sıkı Padding (8.0) korundu
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-          child: Opacity(
-            opacity: isConnected ? 1.0 : 0.5,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // 1. SOL: Avatar Bölgesi (Pulse Animasyonlu)
-                _buildAvatarSection(colorScheme),
+    final ({String label, Color color}) statusMeta;
+    if (isRemoteMuted) {
+      statusMeta = (
+        label: l10n.mutedByAdmin,
+        color: isDark
+            ? AppColors.darkDangerSoftText
+            : AppColors.lightDangerSoftText,
+      );
+    } else if (isSpeaking) {
+      statusMeta = (label: 'Konuşuyor', color: const Color(0xFF34C759));
+    } else if (!isConnected) {
+      statusMeta = (
+        label: 'Bağlantı kesildi',
+        color: isDark
+            ? AppColors.darkPrimarySoftText
+            : AppColors.lightPrimarySoftText,
+      );
+    } else {
+      statusMeta = (label: 'Bağlı', color: secondaryText);
+    }
 
-                const SizedBox(width: 12),
-
-                // 2. ORTA: İsim, Rol ve Bilgiler
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // İsim ve Rol Rozeti Satırı
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              isMe
-                                  ? "${l10n.you} ($firstName)"
-                                  : "$firstName $lastName",
-                              style: AppTextStyles.medium.copyWith(
-                                // ESKİ: Medium Style
-                                color: colorScheme.onSurface,
-                                fontSize: 16,
-                                letterSpacing: 0.3,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 9.0),
+        child: Opacity(
+          opacity: isConnected ? 1.0 : 0.62,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _buildAvatarSection(colorScheme),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isMe
+                                ? "${l10n.you} ($firstName)"
+                                : "$firstName $lastName",
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          // Rol Rozeti Varsa Göster
-                          if (role != GroupRole.rider) ...[
-                            const SizedBox(width: 6),
-                            _buildRoleBadge(l10n),
-                          ],
+                        ),
+                        if (role != GroupRole.rider) ...[
+                          const SizedBox(width: 6),
+                          _buildRoleBadge(l10n),
                         ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      statusMeta.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: statusMeta.color,
+                        fontSize: 11.5,
+                        fontWeight: (isSpeaking || isRemoteMuted)
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                       ),
-
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
 
                 // 3. SAĞ: Aksiyonlar (Eski Buton Stilleriyle)
                 Row(
@@ -150,21 +188,47 @@ class RiderCard extends StatelessWidget {
                     ],
 
                     // --- ARKADAŞLIK BUTONU ---
-                    if (!isMe && !isFriend)
+                    if (!isMe && isFriend)
+                      Tooltip(
+                        message: 'Arkadaşsınız',
+                        child: const Padding(
+                          padding: EdgeInsets.only(right: 6.0),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 20,
+                            color: Color(0xFF34C759),
+                          ),
+                        ),
+                      )
+                    else if (!isMe && isSendingFriendRequest)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8.0),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      )
+                    else if (!isMe && isFriendRequestSent)
+                      Tooltip(
+                        message: 'İstek gönderildi',
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6.0),
+                          child: Icon(
+                            Icons.schedule_rounded,
+                            size: 19,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else if (!isMe && onFriendshipPressed != null)
                       _buildActionButton(
-                        icon: Icons.person_add,
+                        icon: Icons.person_add_rounded,
                         color: colorScheme.onSurfaceVariant,
                         onTap: onFriendshipPressed,
                         tooltip: l10n.addFriend,
-                      )
-                    else if (!isMe && isFriend)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 8.0),
-                        child: Icon(
-                          Icons.check_circle,
-                          size: 20,
-                          color: Colors.greenAccent,
-                        ),
                       ),
 
                     const SizedBox(width: 8),
@@ -177,8 +241,7 @@ class RiderCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildAvatarSection(ColorScheme colorScheme) {
@@ -203,7 +266,7 @@ class RiderCard extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: Colors.greenAccent,
+                    color: const Color(0xFF34C759),
                     shape: BoxShape.circle,
                     border: Border.all(color: colorScheme.surface, width: 1.5),
                   ),
@@ -242,12 +305,12 @@ class RiderCard extends StatelessWidget {
 
     switch (role) {
       case GroupRole.admin:
-        icon = Icons.workspace_premium; // Taç
-        color = const Color(0xFFFFD700); // Altın Sarısı
+        icon = Icons.workspace_premium_rounded;
+        color = const Color(0xFFFFD60A);
         break;
       case GroupRole.captain:
-        icon = Icons.shield; // Kalkan
-        color = Colors.blueAccent; // Mavi/Gümüş
+        icon = Icons.shield_rounded;
+        color = const Color(0xFF0A84FF);
         break;
       default:
         return const SizedBox.shrink();

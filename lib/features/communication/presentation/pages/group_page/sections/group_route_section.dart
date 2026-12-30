@@ -147,7 +147,7 @@ class GroupRouteSection extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Rota',
+                      AppLocalizations.of(context)!.routeLabel,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: primaryText,
                         fontWeight: FontWeight.w700,
@@ -183,13 +183,20 @@ class GroupRouteSection extends StatelessWidget {
                   label: ride.startLocation,
                   textColor: primaryText,
                 ),
-                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 3.5),
+                  child: Container(
+                    width: 1.5,
+                    height: 10,
+                    color: hairline,
+                  ),
+                ),
                 _endpointRow(
                   color: const Color(0xFFFF453A),
                   label: ride.endLocation,
                   textColor: primaryText,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 if (!_hasRoute)
                   _buildNoRouteActions(
                     context,
@@ -203,18 +210,18 @@ class GroupRouteSection extends StatelessWidget {
                     children: [
                       Expanded(
                         child: SizedBox(
-                          height: 44,
+                          height: 40,
                           child: TextButton.icon(
                             onPressed: () {
                               HapticFeedback.selectionClick();
                               onPreview();
                             },
-                            icon: const Icon(Icons.map_rounded, size: 17),
+                            icon: const Icon(Icons.map_rounded, size: 16),
                             label: Text(
                               AppLocalizations.of(context)!.inspectRoute,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 13.5,
+                                fontSize: 13,
                               ),
                             ),
                             style: TextButton.styleFrom(
@@ -233,7 +240,7 @@ class GroupRouteSection extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: SizedBox(
-                          height: 44,
+                          height: 40,
                           child: TextButton.icon(
                             onPressed: () {
                               HapticFeedback.selectionClick();
@@ -241,13 +248,13 @@ class GroupRouteSection extends StatelessWidget {
                             },
                             icon: const Icon(
                               Icons.navigation_rounded,
-                              size: 17,
+                              size: 16,
                             ),
                             label: Text(
                               AppLocalizations.of(context)!.navigationLabel,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
+                                fontSize: 13,
                               ),
                             ),
                             style: TextButton.styleFrom(

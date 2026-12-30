@@ -577,6 +577,7 @@ GoRouter createRouter(AuthProvider authProvider, bool hasShownOnboarding) {
                 routes: [
                   GoRoute(
                     path: 'create-group-ride',
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const CreateGroupRide(),
                   ),
                   // Rota planlayıcı (grup sürüşü oluştururken başlangıç+hedef+

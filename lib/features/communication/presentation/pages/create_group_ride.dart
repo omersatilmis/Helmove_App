@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -271,8 +273,8 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
                       padding: EdgeInsets.only(
                         top: 6.0,
                         bottom: bottomInset > 0
-                            ? bottomInset + 100
-                            : bottomPadding + 104,
+                            ? bottomInset + 88
+                            : bottomPadding + 92,
                         left: 20.0,
                         right: 20.0,
                       ),
@@ -420,50 +422,74 @@ class _CreateGroupRideState extends State<CreateGroupRide> {
                     ),
                   ),
 
-                  // --- 3. Floating Soft Tinted Capsule Button ---
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeOutCubic,
-                    bottom: bottomInset > 0
-                        ? bottomInset + 16
-                        : bottomPadding + 20,
-                    left: 20,
-                    right: 20,
-                    child: SizedBox(
-                      height: 54,
-                      child: TextButton(
-                        onPressed: _proceeding ? null : _onProceed,
-                        style: TextButton.styleFrom(
-                          backgroundColor: isDark
-                              ? AppColors.darkPrimarySoftFill
-                              : AppColors.lightPrimarySoftFill,
-                          foregroundColor: isDark
-                              ? AppColors.darkPrimarySoftText
-                              : AppColors.lightPrimarySoftText,
-                          shape: StadiumBorder(
-                            side: BorderSide(
-                              color: isDark
-                                  ? AppColors.darkPrimarySoftBorder
-                                  : AppColors.lightPrimarySoftBorder,
-                              width: 1,
+                  // --- 3. Pinned Frosted Glass Bottom Dock ---
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: bottomInset > 0 ? bottomInset : 0,
+                    child: ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                        child: Container(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            12,
+                            20,
+                            bottomInset > 0 ? 12 : bottomPadding + 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (isDark
+                                    ? AppColors.darkBackground
+                                    : const Color(0xFFF6F6F8))
+                                .withValues(alpha: isDark ? 0.68 : 0.72),
+                            border: Border(
+                              top: BorderSide(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.black.withValues(alpha: 0.06),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: TextButton(
+                              onPressed: _proceeding ? null : _onProceed,
+                              style: TextButton.styleFrom(
+                                backgroundColor: isDark
+                                    ? AppColors.darkPrimarySoftFill
+                                    : AppColors.lightPrimarySoftFill,
+                                foregroundColor: isDark
+                                    ? AppColors.darkPrimarySoftText
+                                    : AppColors.lightPrimarySoftText,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? AppColors.darkPrimarySoftBorder
+                                        : AppColors.lightPrimarySoftBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: _proceeding
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator.adaptive(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Text(
+                                      l10n.inviteUsers,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
-                        child: _proceeding
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator.adaptive(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(
-                                l10n.inviteUsers,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15.5,
-                                ),
-                              ),
                       ),
                     ),
                   ),

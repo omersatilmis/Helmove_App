@@ -104,10 +104,10 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
         _buildHeader(context, colorScheme),
         if (widget.isLoadingRide && widget.rideDetails == null)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
+            padding: EdgeInsets.symmetric(vertical: 6.0),
             child: LinearProgressIndicator(minHeight: 2),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -144,10 +144,10 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
           ],
         ),
         if (widget.isInVoice) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
           _buildIntercomBanner(context),
         ],
-        const SizedBox(height: 30),
+        const SizedBox(height: 14),
       ],
     );
   }
@@ -159,32 +159,36 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
         : AppColors.lightPrimarySoftText;
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         AppFrostedButton(
           icon: Icons.arrow_back_ios_new_rounded,
-          size: 44,
+          size: 38,
+          iconSize: 17,
           onTap: widget.onBack,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 widget.rideDetails?.title ?? widget.sessionDetails?.title ?? widget.data.groupName,
-                style: AppTextStyles.h2.copyWith(
+                style: AppTextStyles.h3.copyWith(
                   color: colorScheme.onSurface,
+                  fontSize: 17.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.3,
+                  height: 1.15,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                   color: isDark
                       ? AppColors.darkPrimarySoftFill
@@ -200,30 +204,33 @@ class _GroupHeaderSectionState extends State<GroupHeaderSection> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      widget.data.sessionDuration ?? "00:00",
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: softAccent,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
+                    if ((widget.data.sessionDuration?.isNotEmpty ?? false) &&
+                        widget.data.sessionDuration != '00:00') ...[
+                      Text(
+                        widget.data.sessionDuration!,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: softAccent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 7),
-                    Container(
-                      width: 3,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: softAccent.withValues(alpha: 0.55),
-                        shape: BoxShape.circle,
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 3,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: softAccent.withValues(alpha: 0.55),
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 7),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
                       "${widget.sessionDetails?.activeParticipantCount ?? (widget.data.currentParticipants ?? 0)} / ${widget.rideDetails?.maxParticipants ?? widget.data.maxParticipants ?? 0}",
                       style: AppTextStyles.bodySmall.copyWith(
                         color: softAccent,
                         fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
+                        fontSize: 10.5,
                       ),
                     ),
                   ],

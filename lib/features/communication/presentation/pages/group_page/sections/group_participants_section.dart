@@ -35,6 +35,10 @@ class GroupParticipantsSection extends StatelessWidget {
   final void Function(int targetUserId, String userName) onTransferHost;
   final void Function(int targetUserId, String userName) onPromote;
   final void Function(int targetUserId, String userName) onDemote;
+  final Set<int> friendIds;
+  final Set<int> pendingFriendIds;
+  final Set<int> sendingFriendIds;
+  final void Function(int targetUserId, String userName)? onAddFriend;
 
   const GroupParticipantsSection({
     super.key,
@@ -57,6 +61,10 @@ class GroupParticipantsSection extends StatelessWidget {
     required this.onTransferHost,
     required this.onPromote,
     required this.onDemote,
+    this.friendIds = const {},
+    this.pendingFriendIds = const {},
+    this.sendingFriendIds = const {},
+    this.onAddFriend,
   });
 
   @override
@@ -82,27 +90,27 @@ class GroupParticipantsSection extends StatelessWidget {
               children: [
                 AppFrostedButton(
                   icon: Icons.refresh,
-                  size: 40,
-                  iconSize: 20,
+                  size: 36,
+                  iconSize: 18,
                   onTap: onRefresh,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 AppFrostedButton(
                   icon: Icons.person_add,
-                  size: 40,
-                  iconSize: 20,
+                  size: 36,
+                  iconSize: 18,
                   onTap: onInvite,
                 ),
                 if (joinRequestsButton != null) ...[
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   joinRequestsButton!,
                 ],
                 if (showSettingsButton) ...[
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   AppFrostedButton(
                     icon: Icons.settings,
-                    size: 40,
-                    iconSize: 20,
+                    size: 36,
+                    iconSize: 18,
                     onTap: onSettings,
                   ),
                 ],
@@ -110,7 +118,7 @@ class GroupParticipantsSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (isLoadingSession)
           const Padding(
             padding: EdgeInsets.all(20.0),
@@ -164,6 +172,10 @@ class GroupParticipantsSection extends StatelessWidget {
         final isMe = participant.userId == currentUserId;
         final role = participant.role;
 
+        final isFriend = friendIds.contains(participant.userId);
+        final isPendingFriend = pendingFriendIds.contains(participant.userId);
+        final isSendingFriend = sendingFriendIds.contains(participant.userId);
+
         return RiderCard(
           key: ValueKey(participant.userId),
           firstName: participant.firstName ?? '',
@@ -171,12 +183,27 @@ class GroupParticipantsSection extends StatelessWidget {
           profileImageUrl: participant.profileImage,
           isMicOn: isMe ? isCurrentUserMicOn : false,
           isSpeaking: activeSpeakers.contains(participant.userId.toString()),
+          isFriend: isFriend,
+          isFriendRequestSent: isPendingFriend,
+          isSendingFriendRequest: isSendingFriend,
           isConnected: isConnected,
           isMe: isMe,
           isRemoteMuted: participant.isRemoteMuted,
           role: role,
           viewerRole: viewerRole,
-          onMicPressed: (isMe && isInVoice) ? onToggleMic : null,
+          // Mikrofon kontrolü yalnızca alt VoiceControlBar dock'unda durur
+          // (çift buton olmasın); kart sadece uzaktan susturma/konuşma gösterir.
+          onMicPressed: null,
+          onFriendshipPressed: (!isMe &&
+                  !isFriend &&
+                  !isPendingFriend &&
+                  !isSendingFriend &&
+                  onAddFriend != null)
+              ? () => onAddFriend!(
+                    participant.userId,
+                    participant.firstName ?? l10n.defaultUserName,
+                  )
+              : null,
           onKickUser:
               ((viewerRole == GroupRole.admin ||
                       viewerRole == GroupRole.captain) &&

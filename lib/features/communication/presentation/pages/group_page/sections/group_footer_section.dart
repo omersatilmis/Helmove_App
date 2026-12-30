@@ -18,30 +18,31 @@ class GroupFooterSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         children: [
           AppFrostedTextButton(
             text: l10n.leaveRide,
             onPressed: onLeave,
-            height: 52,
+            height: 42,
             backgroundColor: colorScheme.error.withValues(alpha: 0.1),
             textColor: colorScheme.error,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Icon(
                 Icons.warning_amber_rounded,
                 color: Colors.amber,
-                size: 18,
+                size: 16,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 l10n.rideSafeWarning,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: colorScheme.onSurfaceVariant,
+                  fontSize: 11.5,
                 ),
               ),
             ],

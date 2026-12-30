@@ -40,10 +40,10 @@ class GroupLifecycleSection extends StatelessWidget {
           _buildTerminalBanner(visual, status, isDark, l10n),
         ],
         if (isOrganizer && !status.isTerminal) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _buildOrganizerControls(context, ride, status, isDark),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
       ],
     );
   }
@@ -55,7 +55,7 @@ class GroupLifecycleSection extends StatelessWidget {
     bool isDark,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: visual.color.withValues(alpha: isDark ? 0.14 : 0.10),
         borderRadius: BorderRadius.circular(999),
@@ -67,23 +67,23 @@ class GroupLifecycleSection extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(visual.icon, color: visual.color, size: 16),
-          const SizedBox(width: 7),
+          Icon(visual.icon, color: visual.color, size: 14),
+          const SizedBox(width: 5),
           Text(
             visual.label,
             style: AppTextStyles.bodySmall.copyWith(
               color: visual.color,
               fontWeight: FontWeight.w700,
-              fontSize: 12.5,
+              fontSize: 11.5,
             ),
           ),
           if (status.isStartable) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Text(
               _formatDateTime(ride.startDateTime),
               style: AppTextStyles.bodySmall.copyWith(
                 color: visual.color.withValues(alpha: 0.78),
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -171,20 +171,21 @@ class GroupLifecycleSection extends StatelessWidget {
     if (status.isLive) {
       return SizedBox(
         width: double.infinity,
-        height: 52,
+        height: 40,
         child: TextButton.icon(
           onPressed: () {
             HapticFeedback.selectionClick();
             GroupPageActions.completeRide(context: context, rideId: ride.id);
           },
-          icon: const Icon(Icons.flag_rounded, size: 20),
+          icon: const Icon(Icons.flag_rounded, size: 17),
           label: Text(
             l10n.endRideTitle,
-            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
           style: TextButton.styleFrom(
             backgroundColor: primaryFill,
             foregroundColor: primaryText,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             shape: StadiumBorder(
               side: BorderSide(color: primaryBorder, width: 1),
             ),
@@ -193,96 +194,103 @@ class GroupLifecycleSection extends StatelessWidget {
       );
     }
 
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: TextButton.icon(
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              GroupPageActions.startRide(context: context, rideId: ride.id);
-            },
-            icon: const Icon(Icons.play_arrow_rounded, size: 22),
-            label: Text(
-              l10n.startRideTitle,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-              ),
+    Widget compactPill({
+      required VoidCallback onTap,
+      required IconData icon,
+      required String label,
+      required Color fill,
+      required Color border,
+      required Color fg,
+      bool bold = false,
+      double iconSize = 15,
+    }) {
+      return SizedBox(
+        height: 38,
+        child: TextButton(
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          style: TextButton.styleFrom(
+            backgroundColor: fill,
+            foregroundColor: fg,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: StadiumBorder(
+              side: BorderSide(color: border, width: 1),
             ),
-            style: TextButton.styleFrom(
-              backgroundColor: primaryFill,
-              foregroundColor: primaryText,
-              shape: StadiumBorder(
-                side: BorderSide(color: primaryBorder, width: 1),
-              ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: iconSize, color: fg),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                    color: fg,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 46,
-                child: TextButton.icon(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    GroupPageActions.postponeRide(
-                      context: context,
-                      rideId: ride.id,
-                    );
-                  },
-                  icon: const Icon(Icons.schedule_rounded, size: 18),
-                  label: Text(
-                    l10n.postponeAction,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    backgroundColor: neutralFill,
-                    foregroundColor: neutralText,
-                    shape: StadiumBorder(
-                      side: BorderSide(color: neutralBorder, width: 1),
-                    ),
-                  ),
-                ),
-              ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: compactPill(
+            onTap: () => GroupPageActions.startRide(
+              context: context,
+              rideId: ride.id,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 46,
-                child: TextButton.icon(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    GroupPageActions.cancelRide(
-                      context: context,
-                      rideId: ride.id,
-                    );
-                  },
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: Text(
-                    l10n.cancelAction,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    backgroundColor: dangerFill,
-                    foregroundColor: dangerText,
-                    shape: StadiumBorder(
-                      side: BorderSide(color: dangerBorder, width: 1),
-                    ),
-                  ),
-                ),
-              ),
+            icon: Icons.play_arrow_rounded,
+            label: l10n.startRideTitle,
+            fill: primaryFill,
+            border: primaryBorder,
+            fg: primaryText,
+            bold: true,
+            iconSize: 18,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 3,
+          child: compactPill(
+            onTap: () => GroupPageActions.postponeRide(
+              context: context,
+              rideId: ride.id,
             ),
-          ],
+            icon: Icons.schedule_rounded,
+            label: l10n.postponeAction,
+            fill: neutralFill,
+            border: neutralBorder,
+            fg: neutralText,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 3,
+          child: compactPill(
+            onTap: () => GroupPageActions.cancelRide(
+              context: context,
+              rideId: ride.id,
+            ),
+            icon: Icons.close_rounded,
+            label: l10n.cancelAction,
+            fill: dangerFill,
+            border: dangerBorder,
+            fg: dangerText,
+          ),
         ),
       ],
     );
